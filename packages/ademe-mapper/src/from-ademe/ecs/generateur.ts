@@ -473,28 +473,24 @@ export function mapAnneeInstallation(
 }
 
 export namespace stockage {
-	export function mapStockage(props: Props): ecs.generateur.Stockage {
+	export function mapStockage(props: Props): ecs.generateur.Stockage | null {
 		const volume = mapVolume(props.generateur);
-		return volume === 0
-			? { volume: 0, type: null, position_volume_chauffe: null }
-			: {
-					volume,
-					type:
-						mapType(props.generateur) ??
-						ecs.generateur.TypeStockage.enum.integre,
-					position_volume_chauffe: mapPositionVolumeChauffe(props) ?? false,
-				};
+		if (!volume) return null;
+		return {
+			volume,
+			type:
+				mapType(props.generateur) ?? ecs.generateur.TypeStockage.enum.integre,
+			position_volume_chauffe: mapPositionVolumeChauffe(props) ?? false,
+		};
 	}
 
-	export function mapVolume(
-		props: GenerateurEcs,
-	): ecs.generateur.Stockage["volume"] {
+	export function mapVolume(props: GenerateurEcs): number | null {
 		return props.donnee_entree.volume_stockage ?? null;
 	}
 
 	export function mapType(
 		props: GenerateurEcs,
-	): ecs.generateur.Stockage["type"] {
+	): ecs.generateur.TypeStockage | null {
 		switch (props.donnee_entree.enum_type_stockage_ecs_id) {
 			case "1":
 				return null;
@@ -507,9 +503,7 @@ export namespace stockage {
 		}
 	}
 
-	export function mapPositionVolumeChauffe(
-		props: Props,
-	): ecs.generateur.Stockage["position_volume_chauffe"] {
+	export function mapPositionVolumeChauffe(props: Props): boolean | null {
 		const type = mapType(props.generateur);
 
 		switch (type) {

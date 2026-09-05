@@ -60,15 +60,15 @@ export namespace position {
 }
 
 export namespace vitrage {
-	export function mapVitrage(props: PorteProps): enveloppe.porte.Vitrage {
-		const value: enveloppe.porte.VitrageBase = {
-			surface: mapSurface(props),
+	export function mapVitrage(
+		props: PorteProps,
+	): enveloppe.porte.Vitrage | null {
+		const surface = mapSurface(props);
+		if (surface === 0) return null;
+		return {
+			surface,
 			type: mapType(props.paroi),
 		};
-
-		if (enveloppe.porte.isVitrageSansVitrage(value)) value.type = null;
-
-		return value;
 	}
 
 	export function mapType(props: Porte): enveloppe.porte.TypeVitrage | null {
