@@ -50,36 +50,12 @@ export const Menuiserie = z.object({
 
 export type Menuiserie = z.infer<typeof Menuiserie>;
 
-/**
- * @see https://schemas.open-dpe.fr/enveloppe/porte#/$defs/vitrage
- * Point de vigilance schéma : la branche « Porte avec vitrage » utilise le mot-clé
- * `minimumExclusive` (inexistant en JSON Schema — le bon mot-clé est
- * `exclusiveMinimum`), donc sans effet réel dans le schéma actuel : `surface` n'y
- * est contrainte qu'à `>= 0`, ce qui la fait chevaucher la branche « sans vitrage »
- * (`surface: 0`) et rend le `oneOf` ambigu pour `{surface: 0, type: null}`. Modélisé
- * ici avec l'intention corrigée (`surface > 0`, via `nombre_positif`) plutôt que le
- * mot-clé sans effet — à corriger côté schéma (`minimumExclusive` → `exclusiveMinimum`).
- */
-export const VitrageBase = z.object({
-	surface: z.number().min(0),
+export const Vitrage = z.object({
+	surface: nombre_positif,
 	type: TypeVitrage.nullable().default(null),
 });
 
-export const VitrageSansVitrage = VitrageBase.extend({
-	surface: z.literal(0),
-	type: non_applicable,
-});
-
-export const VitrageAvecVitrage = VitrageBase.extend({
-	surface: nombre_positif,
-});
-
-export const Vitrage = z.union([VitrageSansVitrage, VitrageAvecVitrage]);
-
 export type Vitrage = z.infer<typeof Vitrage>;
-export type VitrageBase = z.infer<typeof VitrageBase>;
-export type VitrageSansVitrage = z.infer<typeof VitrageSansVitrage>;
-export type VitrageAvecVitrage = z.infer<typeof VitrageAvecVitrage>;
 
 export const PorteData = z.object({
 	sdep: z.number(),
@@ -104,7 +80,7 @@ export const Porte = z.object({
 	u: nombre_positif.nullable().default(null),
 	position: Position,
 	menuiserie: Menuiserie,
-	vitrage: Vitrage,
+	vitrage: Vitrage.nullable(),
 });
 
 export const PorteWithData = z.intersection(

@@ -29,6 +29,9 @@ properties:
     $ref: "#/$defs/menuiserie"
   vitrage:
     $ref: "#/$defs/vitrage"
+    oneOf:
+      - $ref: "#/$defs/vitrage"
+      - const: null
   data:
     $ref: "#/$defs/data"
 
@@ -95,8 +98,7 @@ $defs:
       surface:
         title: Surface de vitrage en m²
         description: Une porte avec un taux de vitrage supérieur à 60% est à considérer comme une porte-fenètre avec soubassement
-        type: number
-        minimum: 0
+        $ref: /common#/$defs/nombre_positif
       type:
         title: Type de vitrage
         type: [string, "null"]
@@ -105,23 +107,6 @@ $defs:
     required:
       - surface
       - type
-    oneOf:
-      - title: Porte sans vitrage
-        properties:
-          surface:
-            const: 0
-          type:
-            $ref: "/common#/$defs/non_applicable"
-        required:
-          - surface
-          - type
-      - title: Porte avec vitrage
-        properties:
-          surface:
-            type: number
-            exclusiveMinimum: 0
-        required:
-          - surface
 
   data:
     title: Données calculées

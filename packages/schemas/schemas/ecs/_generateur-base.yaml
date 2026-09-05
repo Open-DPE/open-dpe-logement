@@ -50,7 +50,9 @@ properties:
   position:
     $ref: "#/$defs/position"
   stockage:
-    $ref: "#/$defs/stockage"
+    oneOf:
+      - $ref: "#/$defs/stockage"
+      - const: null
   signaletique:
     $ref: "#/$defs/signaletique"
   data:
@@ -125,45 +127,21 @@ $defs:
     properties:
       volume:
         title: Volume de stockage en l
-        type: [integer, "null"]
-        minimum: 0
+        oneOf:
+          - $ref: "/common#/$defs/nombre_positif"
+          - const: null
       type:
         title: Type de stockage
-        type: [string, "null"]
+        type: string
         x-enum: ecs:type-stockage
-        enum: [integre, independant, null]
+        enum: [integre, independant]
       position_volume_chauffe:
         title: Position à l'intérieur volume chauffé
-        type: [boolean, "null"]
+        type: boolean
     required:
       - volume
-
-    oneOf:
-      - title: Absence de stockage
-        type: object
-        properties:
-          volume:
-            const: 0
-          type:
-            $ref: "/common#/$defs/non_applicable"
-          position_volume_chauffe:
-            $ref: "/common#/$defs/non_applicable"
-        required:
-          - volume
-      - title: Présence de stockage
-        type: object
-        properties:
-          volume:
-            not:
-              const: 0
-          type:
-            type: string
-          position_volume_chauffe:
-            type: boolean
-        required:
-          - volume
-          - type
-          - position_volume_chauffe
+      - type
+      - position_volume_chauffe
 
   signaletique:
     title: Fiche signalétique

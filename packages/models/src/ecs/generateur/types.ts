@@ -37,27 +37,11 @@ export const Position = z.object({
 	reseau_chaleur_id: z.string().nullable(),
 });
 
-/**
- * @see https://schemas.open-dpe.fr/ecs/generateur-base#/$defs/stockage
- * `volume` est un entier (`type: [integer, "null"]`) — branche « présence » :
- * `not: {const: 0}` combiné au `minimum: 0` de la propriété de base équivaut à
- * `volume > 0`, sans exclure `null` (le mot-clé `not`/`minimum` ne contraint pas
- * les instances non numériques) : `volume` reste donc nullable même en présence
- * de stockage dans le texte actuel du schéma.
- */
-export const SansStockage = z.object({
-	volume: z.literal(0),
-	type: non_applicable,
-	position_volume_chauffe: non_applicable,
-});
-
-export const AvecStockage = z.object({
-	volume: nombre_positif.int().nullable(),
+export const Stockage = z.object({
+	volume: nombre_positif,
 	type: TypeStockage,
 	position_volume_chauffe: z.boolean(),
 });
-
-export const Stockage = z.union([SansStockage, AvecStockage]);
 
 /**
  * @see https://schemas.open-dpe.fr/ecs/generateur-base#/$defs/signaletique
@@ -100,7 +84,7 @@ export const GenerateurBase = z.object({
 	energie: EnergieEcs.nullable(),
 	bienergie: Bienergie.nullable(),
 	position: Position,
-	stockage: Stockage,
+	stockage: Stockage.nullable(),
 	signaletique: Signaletique,
 });
 
@@ -379,8 +363,6 @@ export type GenerateurWithData = z.infer<typeof GenerateurWithData>;
 export type GenerateurData = z.infer<typeof GenerateurData>;
 export type Position = z.infer<typeof Position>;
 export type Stockage = z.infer<typeof Stockage>;
-export type SansStockage = z.infer<typeof SansStockage>;
-export type AvecStockage = z.infer<typeof AvecStockage>;
 export type Signaletique = z.infer<typeof Signaletique>;
 export type GenerateurBase = z.infer<typeof GenerateurBase>;
 export type GenerateurCombustion = z.infer<typeof GenerateurCombustion>;

@@ -6,10 +6,7 @@ import {
 	Vitrage,
 	isPositionLocalNonChauffe,
 	isPositionAutres,
-	isVitrageSansVitrage,
-	isVitrageAvecVitrage,
 	type PositionBase,
-	type VitrageBase,
 } from "../../src/enveloppe/porte/index.js";
 
 const POSITION_EXTERIEUR: Position = {
@@ -30,8 +27,7 @@ const POSITION_LNC: Position = {
 	type_pose: "nu_interieur",
 };
 
-const VITRAGE_SANS: Vitrage = { surface: 0, type: null };
-const VITRAGE_AVEC: Vitrage = { surface: 0.5, type: "simple_vitrage" };
+const VITRAGE: Vitrage = { surface: 0.5, type: "simple_vitrage" };
 
 const PORTE_VALIDE: Porte = {
 	id: "550e8400-e29b-41d4-a716-446655440001",
@@ -41,8 +37,12 @@ const PORTE_VALIDE: Porte = {
 	annee_installation: 2015,
 	u: 1.5,
 	position: POSITION_EXTERIEUR,
-	menuiserie: { largeur_dormant: null, presence_joint: null, presence_retour_isolation: null },
-	vitrage: VITRAGE_SANS,
+	menuiserie: {
+		largeur_dormant: null,
+		presence_joint: null,
+		presence_retour_isolation: null,
+	},
+	vitrage: VITRAGE,
 };
 
 const PORTE_LNC: Porte = {
@@ -60,29 +60,36 @@ describe("Porte.position — branches LocalNonChauffe / Autres", () => {
 	});
 
 	it("rejette mitoyennete=local_non_chauffe avec local_non_chauffe_id=null", () => {
-		const invalide = { ...PORTE_LNC, position: { ...POSITION_LNC, local_non_chauffe_id: null } };
+		const invalide = {
+			...PORTE_LNC,
+			position: { ...POSITION_LNC, local_non_chauffe_id: null },
+		};
 		expect(Porte.safeParse(invalide).success).toBe(false);
 	});
 
 	it("rejette mitoyennete=exterieur avec local_non_chauffe_id renseigné (non_applicable non respecté)", () => {
 		const invalide = {
 			...PORTE_VALIDE,
-			position: { ...POSITION_EXTERIEUR, local_non_chauffe_id: "550e8400-e29b-41d4-a716-446655440099" },
+			position: {
+				...POSITION_EXTERIEUR,
+				local_non_chauffe_id: "550e8400-e29b-41d4-a716-446655440099",
+			},
 		};
 		expect(Porte.safeParse(invalide).success).toBe(false);
 	});
 });
 
 describe("Porte.vitrage — branches SansVitrage / AvecVitrage", () => {
-	it.each([
-		["sans vitrage (surface=0)", VITRAGE_SANS],
-		["avec vitrage (surface>0)", VITRAGE_AVEC],
-	] as const)("%s valide", (_label, vitrage) => {
-		expect(Porte.safeParse({ ...PORTE_VALIDE, vitrage }).success).toBe(true);
+	it("sans vitrage valide", () => {
+		const valide = { ...PORTE_VALIDE, vitrage: null };
+		expect(Porte.safeParse(valide).success).toBe(true);
 	});
 
-	it("rejette surface=0 avec un type renseigné (non_applicable non respecté)", () => {
-		const invalide = { ...PORTE_VALIDE, vitrage: { surface: 0, type: "simple_vitrage" } };
+	it("rejette surface=0", () => {
+		const invalide = {
+			...PORTE_VALIDE,
+			vitrage: { surface: 0, type: "simple_vitrage" },
+		};
 		expect(Porte.safeParse(invalide).success).toBe(false);
 	});
 
@@ -98,21 +105,20 @@ describe("Guards Porte", () => {
 		expect(isPositionAutres(POSITION_LNC as PositionBase)).toBe(false);
 		expect(isPositionAutres(POSITION_EXTERIEUR as PositionBase)).toBe(true);
 	});
-
-	it("isVitrageSansVitrage / isVitrageAvecVitrage", () => {
-		expect(isVitrageSansVitrage(VITRAGE_SANS as VitrageBase)).toBe(true);
-		expect(isVitrageAvecVitrage(VITRAGE_SANS as VitrageBase)).toBe(false);
-		expect(isVitrageAvecVitrage(VITRAGE_AVEC as VitrageBase)).toBe(true);
-	});
 });
 
 describe("Porte — champs propres", () => {
 	it("accepte materiau/isolation nuls", () => {
-		expect(Porte.safeParse({ ...PORTE_VALIDE, materiau: null, isolation: null }).success).toBe(true);
+		expect(
+			Porte.safeParse({ ...PORTE_VALIDE, materiau: null, isolation: null })
+				.success,
+		).toBe(true);
 	});
 
 	it("rejette materiau hors enum", () => {
-		expect(Porte.safeParse({ ...PORTE_VALIDE, materiau: "invalide" }).success).toBe(false);
+		expect(
+			Porte.safeParse({ ...PORTE_VALIDE, materiau: "invalide" }).success,
+		).toBe(false);
 	});
 
 	it("rejette u négatif ou nul", () => {

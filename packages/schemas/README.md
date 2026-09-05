@@ -141,7 +141,7 @@ required: [foo, bar]
 ```yaml
 solaire_thermique:
   oneOf:
-    - $ref: "#/$defs/solaire"   # défini = connu (partiellement ou totalement) ou inconnu
+    - $ref: "#/$defs/solaire"     # défini = connu (partiellement ou totalement) ou inconnu
     - const: null                 # absence / non applicable
 ```
 

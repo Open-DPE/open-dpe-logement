@@ -29,7 +29,6 @@ import {
 	ReseauChaleur,
 	GenerateurCollectifInconnu,
 	Generateur,
-	AvecStockage,
 } from "../../src/ecs/generateur/index.js";
 import { SolaireThermique } from "../../src/ecs/installation/index.js";
 import type { Systeme } from "../../src/ecs/systeme/types.js";
@@ -57,7 +56,7 @@ const CHAUDIERE_COMBUSTION: ChaudiereCombustion = {
 		generateur_mixte_id: null,
 		reseau_chaleur_id: null,
 	},
-	stockage: { volume: 0, type: null, position_volume_chauffe: null },
+	stockage: null,
 	signaletique: {
 		pn: 24,
 		cop: null,
@@ -113,7 +112,7 @@ const CHAUFFE_EAU_GAZ: ChauffeEauGaz = {
 		generateur_mixte_id: null,
 		reseau_chaleur_id: null,
 	},
-	stockage: { volume: 0, type: null, position_volume_chauffe: null },
+	stockage: null,
 	signaletique: {
 		pn: 20,
 		cop: null,
@@ -141,7 +140,7 @@ const CHAUDIERE_ELECTRIQUE: ChaudiereElectrique = {
 		generateur_mixte_id: null,
 		reseau_chaleur_id: null,
 	},
-	stockage: { volume: 0, type: null, position_volume_chauffe: null },
+	stockage: null,
 	signaletique: {
 		pn: 18,
 		cop: null,
@@ -225,7 +224,7 @@ const PAC_DOUBLE_SERVICE: PacDoubleService = {
 		generateur_mixte_id: null,
 		reseau_chaleur_id: null,
 	},
-	stockage: { volume: 0, type: null, position_volume_chauffe: null },
+	stockage: null,
 	signaletique: {
 		pn: 8,
 		cop: 3.5,
@@ -253,7 +252,7 @@ const PAC_DOUBLE_SERVICE_HYBRIDE: PacDoubleServiceHybride = {
 		generateur_mixte_id: null,
 		reseau_chaleur_id: null,
 	},
-	stockage: { volume: 0, type: null, position_volume_chauffe: null },
+	stockage: null,
 	signaletique: {
 		pn: 8,
 		cop: 3.1,
@@ -281,7 +280,7 @@ const RESEAU_CHALEUR: ReseauChaleur = {
 		generateur_mixte_id: null,
 		reseau_chaleur_id: "550e8400-e29b-41d4-a716-446655440099",
 	},
-	stockage: { volume: 0, type: null, position_volume_chauffe: null },
+	stockage: null,
 	signaletique: {
 		pn: null,
 		cop: null,
@@ -309,7 +308,7 @@ const GENERATEUR_COLLECTIF_INCONNU: GenerateurCollectifInconnu = {
 		generateur_mixte_id: null,
 		reseau_chaleur_id: null,
 	},
-	stockage: { volume: 0, type: null, position_volume_chauffe: null },
+	stockage: null,
 	signaletique: {
 		pn: null,
 		cop: null,
@@ -380,9 +379,7 @@ describe("Guards de générateur", () => {
 	});
 
 	it("isChauffeEauThermodynamique / isReseauChaleur / isGenerateurCollectifInconnu", () => {
-		expect(isChauffeEauThermodynamique(CHAUFFE_EAU_THERMODYNAMIQUE)).toBe(
-			true,
-		);
+		expect(isChauffeEauThermodynamique(CHAUFFE_EAU_THERMODYNAMIQUE)).toBe(true);
 		expect(isReseauChaleur(RESEAU_CHALEUR)).toBe(true);
 		expect(isGenerateurCollectifInconnu(GENERATEUR_COLLECTIF_INCONNU)).toBe(
 			true,
@@ -471,42 +468,6 @@ describe("Régression — PoeleBoisBouilleur.energie exclut charbon", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 4. Régression — Stockage.volume doit être un entier (ou null)
-// ---------------------------------------------------------------------------
-
-describe("Régression — AvecStockage.volume entier", () => {
-	it("rejette un volume non entier", () => {
-		expect(
-			AvecStockage.safeParse({
-				volume: 199.5,
-				type: "integre",
-				position_volume_chauffe: true,
-			}).success,
-		).toBe(false);
-	});
-
-	it("accepte un volume entier positif", () => {
-		expect(
-			AvecStockage.safeParse({
-				volume: 200,
-				type: "integre",
-				position_volume_chauffe: true,
-			}).success,
-		).toBe(true);
-	});
-
-	it("accepte un volume null", () => {
-		expect(
-			AvecStockage.safeParse({
-				volume: null,
-				type: "integre",
-				position_volume_chauffe: true,
-			}).success,
-		).toBe(true);
-	});
-});
-
-// ---------------------------------------------------------------------------
 // 5. Régression — SolaireThermique.fecs <= 1
 // ---------------------------------------------------------------------------
 
@@ -520,9 +481,7 @@ describe("Régression — SolaireThermique.fecs plafonné à 1", () => {
 	});
 
 	it("accepte fecs = 1", () => {
-		expect(SolaireThermique.safeParse({ ...base, fecs: 1 }).success).toBe(
-			true,
-		);
+		expect(SolaireThermique.safeParse({ ...base, fecs: 1 }).success).toBe(true);
 	});
 
 	it("accepte fecs = null", () => {
@@ -597,9 +556,7 @@ describe("getters par id — échec", () => {
 	});
 
 	it("findInstallation lève EntityNotFoundError si absent", () => {
-		expect(() => findInstallation("inconnu", ECS)).toThrow(
-			EntityNotFoundError,
-		);
+		expect(() => findInstallation("inconnu", ECS)).toThrow(EntityNotFoundError);
 		expect(() => findInstallation("inconnu", ECS)).toThrow(
 			"Installation with id inconnu not found",
 		);
