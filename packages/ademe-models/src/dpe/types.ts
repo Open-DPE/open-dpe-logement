@@ -19,15 +19,20 @@ export const DPELogementExistant = z.union([
 	v26.DPELogementExistant,
 ]);
 
-export type DPELogementExistant = z.infer<typeof DPELogementExistant>;
+export const DPEImmeuble = z.union([
+	v2.DPEImmeuble,
+	v22.DPEImmeuble,
+	v23.DPEImmeuble,
+	v24.DPEImmeuble,
+	v25.DPEImmeuble,
+	v26.DPEImmeuble,
+]);
 
-export type DPEImmeuble =
-	| v2.DPEImmeuble
-	| v22.DPEImmeuble
-	| v23.DPEImmeuble
-	| v24.DPEImmeuble
-	| v25.DPEImmeuble
-	| v26.DPEImmeuble;
+export const DPE = z.union([DPELogementExistant, DPEImmeuble]);
+
+export type DPE = z.infer<typeof DPE>;
+export type DPELogementExistant = z.infer<typeof DPELogementExistant>;
+export type DPEImmeuble = z.infer<typeof DPEImmeuble>;
 
 export type Logement =
 	| v2.Logement
@@ -46,12 +51,7 @@ export type CaracteristiqueGenerale =
 	| v26.CaracteristiqueGenerale;
 
 export type Meteo =
-	| v2.Meteo
-	| v22.Meteo
-	| v23.Meteo
-	| v24.Meteo
-	| v25.Meteo
-	| v26.Meteo;
+	v2.Meteo | v22.Meteo | v23.Meteo | v24.Meteo | v25.Meteo | v26.Meteo;
 
 export type Administratif =
 	| v2.Administratif
@@ -135,12 +135,7 @@ export type MasqueLointainNonHomogene =
 	| v26.MasqueLointainNonHomogene;
 
 export type Porte =
-	| v2.Porte
-	| v22.Porte
-	| v23.Porte
-	| v24.Porte
-	| v25.Porte
-	| v26.Porte;
+	v2.Porte | v22.Porte | v23.Porte | v24.Porte | v25.Porte | v26.Porte;
 
 export type Ets = v2.Ets | v22.Ets | v23.Ets | v24.Ets | v25.Ets | v26.Ets;
 

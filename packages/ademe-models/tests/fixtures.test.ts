@@ -1,38 +1,44 @@
-import { listDpeFixtures } from "@open-dpe-logement/ademe-fixtures";
-import { parse } from "@open-dpe-logement/ademe-parser";
-import { readFileSync } from "node:fs";
+import { loadFixtures } from "@open-dpe-logement/ademe-fixtures";
 import { describe, expect, it } from "vitest";
-import { dpe } from "../src/index.js";
+import { z } from "zod";
+import { audit, dpe } from "../src/index.js";
+import { label } from "./helpers.js";
 
 /**
- * Contrat testé ici, propre à `ademe-models` : `dpe.DPELogementExistant`
- * valide sans lever d'erreur l'intégralité du corpus réel de fixtures — la
- * garantie d'exhaustivité du schéma face aux données réelles de
- * l'observatoire DPE-Audit.
- *
- * `parse()` (`ademe-parser`) est appelé ici en précondition, pas comme objet
- * de test : la robustesse du parsing lui-même (XML → objet JS) est testée
- * indépendamment dans `ademe-parser` (`tests/fixtures.test.ts`), sur le même
- * corpus. Si ce test échoue à l'étape `parse()`, le test équivalent
- * d'`ademe-parser` l'aura déjà isolé séparément.
+ * Contrat testé ici, propre à `ademe-models` : les schémas valident
+ * l'intégralité du corpus réel de fixtures de l'observatoire DPE-Audit
+ * (`@open-dpe-logement/ademe-fixtures`), sans exception.
  *
  * `it.each` (plutôt qu'une boucle dans une unique `it`) pour que le rapport
- * de test nomme précisément le `numero_dpe` en échec.
+ * de test nomme précisément la fixture en échec, et `safeParse` pour
+ * afficher le détail des erreurs de validation.
  */
-describe("dpe.DPELogementExistant.parse() — corpus de fixtures DPE réelles", () => {
-	const fixtures = listDpeFixtures();
 
-	it(`couvre au moins une fixture (corpus non vide)`, () => {
-		expect(fixtures.length).toBeGreaterThan(0);
+const dpes = (await loadFixtures("dpe")).map((fixture) => ({
+	numero: label(fixture, "numero_dpe"),
+	fixture,
+}));
+
+const audits = (await loadFixtures("audit")).map((fixture) => ({
+	numero: label(fixture, "numero_audit"),
+	fixture,
+}));
+
+describe("dpe.DPELogementExistant — corpus de fixtures DPE réelles", () => {
+	it("couvre au moins une fixture (corpus non vide)", () => {
+		expect(dpes.length).toBeGreaterThan(0);
 	});
 
-	it.each(fixtures)(
-		"$numero_dpe (v$version_dpe) : valide sans lever d'erreur",
-		({ path }) => {
-			const xml = readFileSync(path, "utf-8");
-			const parsed = parse(xml);
+	it.each(dpes)("$numero : valide", ({ fixture }) => {
+		const result = dpe.DPELogementExistant.safeParse(fixture);
+		expect(result.success, result.error && z.prettifyError(result.error)).toBe(true);
+	});
+});
 
-			expect(() => dpe.DPELogementExistant.parse(parsed)).not.toThrow();
-		},
-	);
+// Aucune fixture Audit à date : suite ignorée tant que le corpus est vide.
+describe.skipIf(audits.length === 0)("audit.Audit — corpus de fixtures Audit réelles", () => {
+	it.each(audits)("$numero : valide", ({ fixture }) => {
+		const result = audit.Audit.safeParse(fixture);
+		expect(result.success, result.error && z.prettifyError(result.error)).toBe(true);
+	});
 });
