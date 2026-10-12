@@ -1,65 +1,65 @@
 # @open-dpe-logement/ademe-fixtures
 
-Fixtures XML réelles issues de l'[observatoire DPE-Audit](https://observatoire-dpe-audit.ademe.fr/) (ADEME, open data `dpe03existant`), partagées entre les packages qui en ont besoin à différents endroits du pipeline :
+Fixtures réelles issues de l'[observatoire DPE-Audit](https://observatoire-dpe-audit.ademe.fr/) (ADEME, open data `dpe03existant`) : XML sources versionnés, exposés sous forme d'objets JS (JSON généré via [`ademe-parser`](../ademe-parser)).
 
-- [`ademe-client`](../ademe-client) : XML brut → objet JS (`parser.ts`)
-- [`ademe-mapper`](../ademe-mapper) : objet JS (sortie d'`ademe-client`) → schéma interne (`@open-dpe-logement/models`)
-- [`engine`](../engine) : schéma interne (sortie d'`ademe-mapper`) → calcul 3CL-DPE — à titre de non-régression bout-en-bout, distinct des tests unitaires de formules existants (`engine/tests/formulas`)
+> Package privé (`private: true`), jamais publié : données de test uniquement. Chaque consommateur l'ajoute en devDependency (workspace npm).
 
-> Package privé (`private: true`), jamais publié : ce sont des données, pas du code à distribuer. Chaque consommateur l'ajoute en devDependency (workspace npm).
+## Consommateurs
 
-## Pourquoi un package dédié
-
-Les fixtures XML ne sont utiles qu'à un stade différent d'un même pipeline (XML → ademe-client → ademe-mapper → engine). Centraliser la donnée ici évite de la dupliquer physiquement dans chaque package consommateur, tout en laissant à chacun sa propre logique de test : ce package n'expose que les fichiers et les chemins, jamais d'assertions.
+| Package                           | Usage                                                                  |
+| --------------------------------- | ---------------------------------------------------------------------- |
+| [`ademe-models`](../ademe-models) | Validation de l'ensemble des fixtures par les schémas Zod              |
+| [`ademe-mapper`](../ademe-mapper) | Taux de transformation vers le schéma interne + validité du diagnostic |
+| [`fixtures`](../fixtures)         | Génération des diagnostics au format interne                           |
 
 ## Organisation
 
-Pool plat, pas de sous-dossier par version XSD : la version de chaque fichier est déterminée en lisant son contenu (`<enum_version_id>`), jamais depuis son emplacement sur disque — voir [`data/dpe/README.md`](./data/dpe/README.md).
-
 ```text
-data/dpe/
-├── manifest.json  # index généré (numero_dpe, version_dpe, file) — voir scripts/generate-manifest.mjs
-├── README.md      # provenance, convention
-└── <numero_dpe>.xml  # ~400 XML réels
+data/
+├── xml/                       # XML réels, versionnés
+│   ├── dpe/<numero_dpe>.xml   # voir data/xml/dpe/README.md
+│   └── audit/                 # À venir
+└── json/                      # Miroir JSON de xml/, généré au build (gitignoré)
+    ├── dpe/<numero_dpe>.json
+    └── audit/
 ```
 
 ## Usage
 
 ```ts
-import { dpeFixturesDir, listDpeFixtures } from "@open-dpe-logement/ademe-fixtures";
+import { loadDPEFixtures, loadAuditFixtures } from "@open-dpe-logement/ademe-fixtures";
 
-listDpeFixtures();                  // toutes les fixtures DPE indexées
-listDpeFixtures({ version: "2.6" }); // uniquement les fixtures version 2.6
-dpeFixturesDir;                      // .../data/dpe (chemin racine du pool)
+const dpes = await loadDPEFixtures();     // unknown[]
+const audits = await loadAuditFixtures(); // unknown[]
 ```
 
-`listDpeFixtures` lit `data/dpe/manifest.json`. Après tout ajout/suppression de fichier XML, régénérer avec :
+Les données sont **non typées et non validées** : le consommateur les valide avec le schéma [`ademe-models`](../ademe-models) adapté (`dpe.DPELogementExistant.safeParse(fixture)`).
+
+## Génération
+
+`data/json/` est produit par le build (`tsc` puis `scripts/generate.mjs`) et mis en cache par Turbo (`turbo.json` du package) :
 
 ```sh
-npm run generate-manifest --workspace=@open-dpe-logement/ademe-fixtures
+npm run build --workspace=@open-dpe-logement/ademe-fixtures
 ```
+
+Les XML sources DOIVENT être compatibles avec les schémas couverts par `ademe-models`, qui le vérifie dans ses propres tests.
+
+## Tests
+
+```sh
+npm run test
+```
+
+Seul contrat testé : une fixture exposée par XML source.
 
 ## Périmètre
 
-- ✅ DPE Logement existant
+- ✅ DPE Logement existant (v2 à v2.6)
 - ⏳ Audit
 - ❌ DPE Logement neuf
 - ❌ DPE Logement tertiaire
 
-### DPE
-
-- ❌ DPEv1
-- ✅ DPEv2
-- ✅ DPEv2.2
-- ✅ DPEv2.3
-- ✅ DPEv2.4
-- ✅ DPEv2.5
-- ✅ DPEv2.6
-
 ## Ajouter une fixture
 
-Voir [`data/dpe/README.md`](./data/dpe/README.md).
-
-## TODO
-
-- [ ] Ajouter les fixtures Audit dans `data/audit/`.
+Voir [`data/xml/dpe/README.md`](./data/xml/dpe/README.md).

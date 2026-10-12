@@ -1,7 +1,7 @@
 {
   "name": "@open-dpe-logement/ademe-fixtures",
   "version": "1.0.0",
-  "description": "Fixtures XML réelles de l'observatoire DPE-Audit (ADEME), partagées entre ademe-client, ademe-mapper et engine",
+  "description": "Fixtures réelles de l'observatoire ADEME DPE-Audit (XML sources → JSON).",
   "type": "module",
   "private": true,
   "exports": {
@@ -16,9 +16,12 @@
   ],
   "sideEffects": false,
   "scripts": {
-    "generate-manifest": "node scripts/generate-manifest.mjs",
+    "generate": "node scripts/generate.mjs",
+    "prepare": "npm run generate",
+    "prebuild": "npm run generate",
     "build": "tsc -p tsconfig.json",
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit",
+    "test": "vitest run"
   },
   "keywords": [
     "dpe",
@@ -32,5 +35,10 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/open-dpe/open-dpe-logement"
+  },
+  "devDependencies": {
+    "@open-dpe-logement/ademe-parser": "^1.0.0",
+    "@types/node": "^25.9.5",
+    "vitest": "^4.1.6"
   }
 }
