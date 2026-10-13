@@ -1,9 +1,9 @@
 import { enveloppe } from "@open-dpe-logement/models";
-import type { Input, PontThermique } from "./types.js";
+import type { Input, Mur, PontThermique } from "./types.js";
 import { MappingError } from "../errors.js";
 import { findReference, resolveId } from "../common.js";
 
-export type Props = {
+type Props = {
 	pontThermique: PontThermique;
 	input: Input;
 };
@@ -77,8 +77,13 @@ export function mapMurId(props: Props): string {
 		(mur) => mur.donnee_entree.reference,
 	);
 	const id =
-		mapReference(props.pontThermique, haystack) ?? mapMurIdViaOuverture(props);
+		mapReference(props.pontThermique, haystack) ??
+		mapMurIdViaOuverture(props) ??
+		mapMurIdViaDescription(props) ??
+		mapMurIdViaTableValeur(props);
+
 	if (!id) throw new MappingError("mur_id", props.pontThermique);
+
 	return id;
 }
 
@@ -130,6 +135,192 @@ function mapMurIdViaOuverture(props: Props): string | null {
 	}
 
 	return null;
+}
+
+/**
+ * Repli pour les références manquantes de murs via leur description.
+ */
+export function mapMurIdViaDescription(props: Props): string | null {
+	function normalize(value: string): string {
+		return value.replace(/\s+/g, "").toLowerCase();
+	}
+	const reference_1 = props.pontThermique.donnee_entree.reference_1
+		? normalize(props.pontThermique.donnee_entree.reference_1)
+		: null;
+	const reference_2 = props.pontThermique.donnee_entree.reference_2
+		? normalize(props.pontThermique.donnee_entree.reference_2)
+		: null;
+
+	const matches = props.input.logement.enveloppe.mur_collection
+		.filter(
+			(mur) =>
+				mur.donnee_entree.description &&
+				(normalize(mur.donnee_entree.description) === reference_1 ||
+					normalize(mur.donnee_entree.description) === reference_2),
+		)
+		.map((mur) => resolveId(mur.donnee_entree.reference));
+
+	return matches.length === 1 ? (matches[0] ?? null) : null;
+}
+
+export function mapMurIdViaTableValeur(props: Props): string | null {
+	const type_isolation_mur = mapTypeIsolationMur(props);
+	if (!type_isolation_mur) return null;
+	const match = props.input.logement.enveloppe.mur_collection.find(
+		(mur) => mur.donnee_entree.enum_type_isolation_id === type_isolation_mur,
+	);
+	return match ? resolveId(match.donnee_entree.reference) : null;
+}
+
+export function mapTypeIsolationMur(props: Props): string | null {
+	switch (props.pontThermique.donnee_entree.tv_pont_thermique_id) {
+		case 1:
+		case 2:
+		case 3:
+		case 4:
+		case 29:
+		case 36:
+		case 37:
+		case 38:
+		case 39:
+		case 64:
+		case 71:
+		case 72:
+		case 73:
+		case 74:
+		case 75:
+		case 76:
+			return "2";
+		case 5:
+		case 6:
+		case 7:
+		case 8:
+		case 30:
+		case 40:
+		case 41:
+		case 42:
+		case 43:
+		case 65:
+		case 77:
+		case 78:
+		case 79:
+		case 80:
+		case 81:
+		case 82:
+		case 83:
+		case 84:
+		case 85:
+		case 86:
+		case 87:
+		case 88:
+			return "3";
+		case 9:
+		case 10:
+		case 11:
+		case 12:
+		case 31:
+		case 44:
+		case 45:
+		case 46:
+		case 47:
+		case 66:
+		case 89:
+		case 90:
+		case 91:
+		case 92:
+		case 93:
+		case 94:
+		case 95:
+		case 96:
+		case 97:
+		case 98:
+		case 99:
+		case 100:
+			return "4";
+		case 13:
+		case 14:
+		case 15:
+		case 16:
+		case 32:
+		case 48:
+		case 49:
+		case 50:
+		case 51:
+		case 67:
+		case 101:
+			return "5";
+		case 17:
+		case 18:
+		case 19:
+		case 20:
+		case 33:
+		case 52:
+		case 53:
+		case 54:
+		case 55:
+		case 68:
+		case 102:
+		case 103:
+		case 104:
+		case 105:
+		case 106:
+		case 107:
+		case 108:
+		case 109:
+		case 110:
+		case 111:
+		case 112:
+		case 113:
+			return "6";
+		case 21:
+		case 22:
+		case 23:
+		case 24:
+		case 34:
+		case 56:
+		case 57:
+		case 58:
+		case 59:
+		case 69:
+		case 114:
+		case 115:
+		case 116:
+		case 117:
+		case 118:
+		case 119:
+		case 120:
+		case 121:
+		case 122:
+		case 123:
+		case 124:
+		case 125:
+			return "7";
+		case 25:
+		case 26:
+		case 27:
+		case 28:
+		case 35:
+		case 60:
+		case 61:
+		case 62:
+		case 63:
+		case 70:
+		case 126:
+		case 127:
+		case 128:
+		case 129:
+		case 130:
+		case 131:
+		case 132:
+		case 133:
+		case 134:
+		case 135:
+		case 136:
+		case 137:
+			return "8";
+		default:
+			return null;
+	}
 }
 
 export function mapPlancherId(props: Props): string | null {
@@ -185,9 +376,15 @@ export function mapPorteId(props: Props): string | null {
 }
 
 export function mapPontThermiquePartiel(props: Props): boolean {
-	return (
-		props.pontThermique.donnee_entree.pourcentage_valeur_pont_thermique < 1
-	);
+	switch (props.pontThermique.donnee_entree.enum_type_liaison_id) {
+		case "2":
+		case "4":
+			return (
+				props.pontThermique.donnee_entree.pourcentage_valeur_pont_thermique < 1
+			);
+		default:
+			return false;
+	}
 }
 
 function mapReference(

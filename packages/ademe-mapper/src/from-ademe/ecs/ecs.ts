@@ -1,33 +1,23 @@
 import { ecs } from "@open-dpe-logement/models";
 import type { Input } from "./types.js";
-import { toNonEmptyArray } from "../common.js";
 import * as generateur from "./generateur.js";
 import * as installation from "./installation.js";
 
 export { generateur, installation };
 
 export function mapEcs(props: Input): ecs.Ecs {
-	const installations = [];
-	const generateurs = [];
-
-	for (const inst of props.logement.installation_ecs_collection) {
-		installations.push(
-			installation.mapInstallation({ input: props, installation: inst }),
-		);
-
-		for (const gen of inst.generateur_ecs_collection) {
-			generateurs.push(
+	return {
+		installations: props.logement.installation_ecs_collection.map((i) =>
+			installation.mapInstallation({ input: props, installation: i }),
+		),
+		generateurs: props.logement.installation_ecs_collection.flatMap((i) =>
+			i.generateur_ecs_collection.map((g) =>
 				generateur.mapGenerateur({
 					input: props,
-					installation: inst,
-					generateur: gen,
+					installation: i,
+					generateur: g,
 				}),
-			);
-		}
-	}
-
-	return {
-		installations: toNonEmptyArray(installations),
-		generateurs: toNonEmptyArray(generateurs),
+			),
+		),
 	};
 }

@@ -1,18 +1,16 @@
 import { enveloppe } from "@open-dpe-logement/models";
-import {
-	mapPosition as mapPositionParoi,
-	mapParoiId,
-} from "./paroi/position.js";
+import { mapPosition as mapPositionParoi } from "./paroi/position.js";
 import type { Input, Porte } from "./types.js";
 import { MappingError } from "../errors.js";
-import { resolveId } from "../common.js";
+import { findReference, resolveId } from "../common.js";
 
-export type PorteProps = {
+type Props = {
 	paroi: Porte;
 	input: Input;
+	espaces_tampons_solarises: Array<enveloppe.localNonChauffe.LocalNonChauffe>;
 };
 
-export function mapPorte(props: PorteProps): enveloppe.porte.Porte {
+export function mapPorte(props: Props): enveloppe.porte.Porte {
 	return {
 		id: resolveId(props.paroi.donnee_entree.reference),
 		description: props.paroi.donnee_entree.description ?? "Non renseigné",
@@ -27,13 +25,35 @@ export function mapPorte(props: PorteProps): enveloppe.porte.Porte {
 }
 
 export namespace position {
-	export function mapPosition(props: PorteProps): enveloppe.porte.Position {
+	export function mapPosition(props: Props): enveloppe.porte.Position {
 		return {
 			...mapPositionParoi(props),
 			paroi_id: mapParoiId(props),
 			type_pose: mapTypePose(props.paroi),
-			presence_sas: mapPresenceSas(props.paroi),
+			sas: mapSas(props.paroi),
 		};
+	}
+
+	export function mapParoiId(
+		props: Props,
+	): enveloppe.porte.Position["paroi_id"] {
+		const { paroi, input } = props;
+
+		if (!paroi.donnee_entree.reference_paroi) return null;
+
+		const collection = [
+			...input.logement.enveloppe.mur_collection,
+			...input.logement.enveloppe.plancher_bas_collection,
+			...input.logement.enveloppe.plancher_haut_collection,
+		];
+
+		const references = collection.map((item) => item.donnee_entree.reference);
+
+		const match = findReference(
+			paroi.donnee_entree.reference_paroi,
+			references,
+		);
+		return match ? resolveId(match) : null;
 	}
 
 	export function mapTypePose(props: Porte): enveloppe.common.TypePose {
@@ -49,7 +69,7 @@ export namespace position {
 		}
 	}
 
-	export function mapPresenceSas(props: Porte): boolean {
+	export function mapSas(props: Porte): boolean {
 		switch (props.donnee_entree.enum_type_porte_id) {
 			case "14":
 				return true;
@@ -60,9 +80,7 @@ export namespace position {
 }
 
 export namespace vitrage {
-	export function mapVitrage(
-		props: PorteProps,
-	): enveloppe.porte.Vitrage | null {
+	export function mapVitrage(props: Props): enveloppe.porte.Vitrage | null {
 		const surface = mapSurface(props);
 		if (surface === 0) return null;
 		return {
@@ -92,7 +110,7 @@ export namespace vitrage {
 		}
 	}
 
-	export function mapSurface(props: PorteProps): number {
+	export function mapSurface(props: Props): number {
 		const { paroi } = props;
 		const { surface } = position.mapPosition(props);
 
@@ -123,8 +141,8 @@ export namespace menuiserie {
 	export function mapMenuiserie(props: Porte): enveloppe.porte.Menuiserie {
 		return {
 			largeur_dormant: mapLargeurDormant(props),
-			presence_joint: mapPresenceJoint(props),
-			presence_retour_isolation: mapPresenceRetourIsolation(props),
+			joint: mapJoint(props),
+			retour_isolation: mapRetourIsolation(props),
 		};
 	}
 
@@ -134,13 +152,13 @@ export namespace menuiserie {
 			: null;
 	}
 
-	export function mapPresenceJoint(props: Porte): boolean | null {
+	export function mapJoint(props: Porte): boolean | null {
 		return "presence_joint" in props.donnee_entree
 			? (props.donnee_entree.presence_joint ?? null)
 			: null;
 	}
 
-	export function mapPresenceRetourIsolation(props: Porte): boolean | null {
+	export function mapRetourIsolation(props: Porte): boolean | null {
 		return props.donnee_entree.presence_retour_isolation ?? null;
 	}
 }

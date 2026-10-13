@@ -7,13 +7,12 @@ import { SupportError } from "./errors.js";
 export function mapFromDPE(
 	dpe: from.dpe.DPELogementExistant,
 ): to.diagnostic.Diagnostic {
-	resetIdRegistry();
-
 	if (from.dpe.isDPELogementExistantv2(dpe))
 		throw new SupportError(
 			`Version DPE ${dpe.administratif.enum_version_id} non supportée`,
 		);
 
+	resetIdRegistry();
 	return mapDiagnostic({ type: "dpe", ...dpe });
 }
 
@@ -21,13 +20,12 @@ export function mapFromAudit(
 	audit: from.audit.Audit,
 	scenario: from.audit.enums.ScenarioEnum,
 ): to.diagnostic.Diagnostic {
-	resetIdRegistry();
-
 	const logement = audit.logement_collection.find(
 		(logement) =>
 			logement.caracteristique_generale.enum_scenario_id === scenario,
 	);
 	if (!logement) throw new SupportError(`Scénario ${scenario} introuvable`);
 
+	resetIdRegistry();
 	return mapDiagnostic({ type: "audit", logement, ...audit });
 }

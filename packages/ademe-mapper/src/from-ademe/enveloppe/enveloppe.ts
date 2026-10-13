@@ -20,28 +20,63 @@ export {
 	pontThermique,
 };
 
-export function mapEnveloppe(props: Input): enveloppe.Enveloppe {
+export function mapEnveloppe(input: Input): enveloppe.Enveloppe {
+	const espaces_tampons_solarises = mapEspacesTamponsSolarises(input);
+
 	return {
-		exposition: mapExposition(props),
-		q4pa_conv: mapQ4paConv(props),
-		presence_brasseurs_air: mapPresenceBrasseursAir(props),
-		niveaux: mapNiveaux(props),
-		locaux_non_chauffes: mapLocauxNonChauffes(props),
-		murs: mapMurs(props),
-		planchers_hauts: mapPlanchersHauts(props),
-		planchers_bas: mapPlanchersBas(props),
-		baies: mapBaies(props),
-		portes: mapPortes(props),
-		ponts_thermiques: mapPontsThermiques(props),
+		exposition_multiple: mapExposition(input),
+		q4pa_conv: mapQ4paConv(input),
+		brasseurs_air: mapBrasseursAir(input),
+		niveaux: mapNiveaux(input),
+		locaux_non_chauffes: [
+			...mapLocauxNonChauffes(input),
+			...espaces_tampons_solarises,
+		],
+		murs: input.logement.enveloppe.mur_collection.map((paroi) =>
+			mur.mapMur({ paroi, espaces_tampons_solarises, input }),
+		),
+		planchers_hauts: input.logement.enveloppe.plancher_haut_collection.map(
+			(paroi) =>
+				plancherHaut.mapPlancherHaut({
+					paroi,
+					espaces_tampons_solarises,
+					input,
+				}),
+		),
+		planchers_bas: input.logement.enveloppe.plancher_bas_collection.map(
+			(paroi) =>
+				plancherBas.mapPlancherBas({
+					paroi,
+					espaces_tampons_solarises,
+					input,
+				}),
+		),
+		baies: [
+			...mapBaies({
+				input,
+				espaces_tampons_solarises,
+			}),
+			...mapDoublesFenetres({
+				input,
+				espaces_tampons_solarises,
+			}),
+		],
+		portes: input.logement.enveloppe.porte_collection.map((paroi) =>
+			porte.mapPorte({ paroi, espaces_tampons_solarises, input }),
+		),
+		ponts_thermiques: input.logement.enveloppe.pont_thermique_collection.map(
+			(pt) => pontThermique.mapPontThermique({ pontThermique: pt, input }),
+		),
 	};
 }
 
-export function mapExposition(props: Input): enveloppe.Enveloppe["exposition"] {
+export function mapExposition(
+	props: Input,
+): enveloppe.Enveloppe["exposition_multiple"] {
 	for (const ventilation of props.logement.ventilation_collection) {
-		if (ventilation.donnee_entree.plusieurs_facade_exposee)
-			return enveloppe.Exposition.enum.multiple;
+		if (ventilation.donnee_entree.plusieurs_facade_exposee) return true;
 	}
-	return enveloppe.Exposition.enum.simple;
+	return false;
 }
 
 export function mapQ4paConv(props: Input): number | null {
@@ -56,7 +91,7 @@ export function mapQ4paConv(props: Input): number | null {
 	return null;
 }
 
-export function mapPresenceBrasseursAir(props: Input): boolean {
+export function mapBrasseursAir(props: Input): boolean {
 	return props.logement.sortie.confort_ete?.brasseur_air ?? false;
 }
 
@@ -66,106 +101,76 @@ export function mapNiveaux(props: Input): enveloppe.Enveloppe["niveaux"] {
 
 export function mapLocauxNonChauffes(
 	props: Input,
-): enveloppe.Enveloppe["locaux_non_chauffes"] {
-	const collection = [];
-
-	const parois = [
+): Array<enveloppe.localNonChauffe.LocalNonChauffe> {
+	return [
 		...props.logement.enveloppe.mur_collection,
 		...props.logement.enveloppe.plancher_bas_collection,
 		...props.logement.enveloppe.plancher_haut_collection,
 		...props.logement.enveloppe.baie_vitree_collection,
 		...props.logement.enveloppe.porte_collection,
-	];
-	for (const item of props.logement.enveloppe.ets_collection) {
-		collection.push(
-			localNonChauffe.mapLocalNonChauffe({
-				id: "ets",
-				input: props,
-				ets: item,
-			}),
-		);
-	}
-
-	for (const item of parois) {
-		collection.push(
-			localNonChauffe.mapLocalNonChauffe({ id: "paroi", paroi: item }),
-		);
-	}
-
-	return collection.filter((item) => item !== null);
+	]
+		.map((i) => localNonChauffe.mapLocalNonChauffe({ paroi: i }))
+		.filter((item) => item !== null);
 }
 
-export function mapMurs(props: Input): enveloppe.Enveloppe["murs"] {
-	return props.logement.enveloppe.mur_collection.map((item) =>
-		mur.mapMur({ paroi: item, input: props }),
-	);
-}
-
-export function mapPlanchersBas(
+export function mapEspacesTamponsSolarises(
 	props: Input,
-): enveloppe.Enveloppe["planchers_bas"] {
-	return props.logement.enveloppe.plancher_bas_collection.map((item) =>
-		plancherBas.mapPlancherBas({ paroi: item, input: props }),
+): Array<enveloppe.localNonChauffe.EspaceTamponSolarise> {
+	return props.logement.enveloppe.ets_collection.map((item) =>
+		localNonChauffe.mapEspaceTamponSolarise({
+			input: props,
+			ets: item,
+		}),
 	);
 }
 
-export function mapPlanchersHauts(
-	props: Input,
-): enveloppe.Enveloppe["planchers_hauts"] {
-	return props.logement.enveloppe.plancher_haut_collection.map((item) =>
-		plancherHaut.mapPlancherHaut({ paroi: item, input: props }),
+export function mapBaies(props: {
+	input: Input;
+	espaces_tampons_solarises: Array<enveloppe.localNonChauffe.EspaceTamponSolarise>;
+}): enveloppe.Enveloppe["baies"] {
+	const { input, espaces_tampons_solarises } = props;
+	return input.logement.enveloppe.baie_vitree_collection.map((item) =>
+		baie.mapBaie({
+			key: "baie_vitree",
+			paroi: item,
+			input,
+			espaces_tampons_solarises,
+		}),
 	);
 }
 
-export function mapBaies(props: Input): enveloppe.Enveloppe["baies"] {
-	const collection = [];
-
-	for (const item of props.logement.enveloppe.baie_vitree_collection) {
-		collection.push(
-			baie.mapBaie({ key: "baie_vitree", baie_vitree: item, input: props }),
-		);
-
-		if (
-			"baie_vitree_double_fenetre" in item.donnee_entree &&
-			item.donnee_entree.baie_vitree_double_fenetre
-		) {
-			collection.push(
-				baie.mapBaie({
+export function mapDoublesFenetres(props: {
+	input: Input;
+	espaces_tampons_solarises: Array<enveloppe.localNonChauffe.EspaceTamponSolarise>;
+}): enveloppe.Enveloppe["baies"] {
+	const { input, espaces_tampons_solarises } = props;
+	return input.logement.enveloppe.baie_vitree_collection
+		.map((item) => {
+			if (
+				"baie_vitree_double_fenetre" in item.donnee_entree &&
+				item.donnee_entree.baie_vitree_double_fenetre
+			) {
+				return baie.mapBaie({
 					key: "double_fenetre",
-					baie_vitree: item,
+					paroi: item,
 					double_fenetre: item.donnee_entree.baie_vitree_double_fenetre,
-					input: props,
-				}),
-			);
-		}
-		if (
-			"baie_vitree_double_fenetre" in item &&
-			item.baie_vitree_double_fenetre
-		) {
-			collection.push(
-				baie.mapBaie({
+					input,
+					espaces_tampons_solarises,
+				});
+			} else if (
+				"baie_vitree_double_fenetre" in item &&
+				item.baie_vitree_double_fenetre
+			) {
+				return baie.mapBaie({
 					key: "double_fenetre",
-					baie_vitree: item,
+					paroi: item,
 					double_fenetre: item.baie_vitree_double_fenetre,
-					input: props,
-				}),
-			);
-		}
-	}
-
-	return collection.filter((item) => item !== null);
-}
-
-export function mapPortes(props: Input): enveloppe.Enveloppe["portes"] {
-	return props.logement.enveloppe.porte_collection.map((item) =>
-		porte.mapPorte({ paroi: item, input: props }),
-	);
-}
-
-export function mapPontsThermiques(
-	props: Input,
-): enveloppe.Enveloppe["ponts_thermiques"] {
-	return props.logement.enveloppe.pont_thermique_collection.map((item) =>
-		pontThermique.mapPontThermique({ pontThermique: item, input: props }),
-	);
+					input,
+					espaces_tampons_solarises,
+				});
+			} else {
+				return null;
+			}
+		})
+		.filter((item) => item !== null);
 }

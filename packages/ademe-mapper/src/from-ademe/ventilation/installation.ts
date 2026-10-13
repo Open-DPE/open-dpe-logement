@@ -1,5 +1,6 @@
 import { ventilation } from "@open-dpe-logement/models";
 import { resolveId } from "../common.js";
+import { mapAnneeConstruction } from "../batiment/batiment.js";
 import type { Input, Ventilation } from "./types.js";
 import { MappingError } from "../errors.js";
 
@@ -16,9 +17,7 @@ export function mapInstallation(props: {
 		type: mapType(props.ventilation),
 		annee_installation: mapAnneeInstallation(props),
 		installation_collective: mapInstallationCollective(props.ventilation),
-		presence_echangeur_thermique: mapPresenceEchangeurThermique(
-			props.ventilation,
-		),
+		echangeur_thermique: mapEchangeurThermique(props.ventilation),
 	};
 
 	if (!ventilation.installation.isInstallation(value))
@@ -112,9 +111,11 @@ export function mapAnneeInstallation(props: {
 	input: Input;
 	ventilation: Ventilation;
 }): ventilation.installation.Installation["annee_installation"] {
+	const annee_construction = mapAnneeConstruction(props.input);
+
 	switch (props.ventilation.donnee_entree.enum_type_ventilation_id) {
 		case "3":
-			return 1981;
+			return Math.max(annee_construction, 1981);
 
 		case "4":
 		case "7":
@@ -122,7 +123,7 @@ export function mapAnneeInstallation(props: {
 		case "13":
 		case "26":
 		case "29":
-			return 2000;
+			return Math.max(annee_construction, 2000);
 
 		case "5":
 		case "8":
@@ -136,7 +137,7 @@ export function mapAnneeInstallation(props: {
 		case "32":
 		case "35":
 		case "37":
-			return 2012;
+			return Math.max(annee_construction, 2012);
 
 		case "6":
 		case "9":
@@ -150,7 +151,7 @@ export function mapAnneeInstallation(props: {
 		case "33":
 		case "36":
 		case "38":
-			return 2013;
+			return Math.max(annee_construction, 2013);
 
 		default:
 			return null;
@@ -176,9 +177,9 @@ export function mapInstallationCollective(
 	}
 }
 
-export function mapPresenceEchangeurThermique(
+export function mapEchangeurThermique(
 	props: Ventilation,
-): ventilation.installation.Installation["presence_echangeur_thermique"] {
+): ventilation.installation.Installation["echangeur_thermique"] {
 	switch (props.donnee_entree.enum_type_ventilation_id) {
 		case "19":
 		case "20":

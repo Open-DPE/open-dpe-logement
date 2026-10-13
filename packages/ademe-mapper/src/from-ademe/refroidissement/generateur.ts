@@ -1,9 +1,13 @@
 import { common, refroidissement } from "@open-dpe-logement/models";
-import type { Climatisation } from "./types.js";
+import type { Input, Climatisation } from "./types.js";
 import { MappingError } from "../errors.js";
 import { resolveId } from "../common.js";
+import { mapAnneeConstruction } from "../batiment/batiment.js";
 
-type Props = Climatisation;
+type Props = {
+	input: Input;
+	climatisation: Climatisation;
+};
 
 export function mapGenerateur(
 	props: Props,
@@ -27,19 +31,19 @@ export function mapGenerateur(
 export function mapID(
 	props: Props,
 ): refroidissement.generateur.Generateur["id"] {
-	return resolveId(props.donnee_entree.reference);
+	return resolveId(props.climatisation.donnee_entree.reference);
 }
 
 export function mapDescription(
 	props: Props,
 ): refroidissement.generateur.Generateur["description"] {
-	return props.donnee_entree.description ?? "Non renseigné";
+	return props.climatisation.donnee_entree.description ?? "Non renseigné";
 }
 
 export function mapType(
 	props: Props,
 ): refroidissement.generateur.TypeGenerateur {
-	switch (props.donnee_entree.enum_type_generateur_fr_id) {
+	switch (props.climatisation.donnee_entree.enum_type_generateur_fr_id) {
 		case "1":
 		case "2":
 		case "3":
@@ -89,7 +93,7 @@ export function mapType(
 export function mapEnergie(
 	props: Props,
 ): refroidissement.generateur.EnergieRefroidissement {
-	switch (props.donnee_entree.enum_type_energie_id) {
+	switch (props.climatisation.donnee_entree.enum_type_energie_id) {
 		case "1":
 		case "12":
 			return common.Energie.enum.electricite;
@@ -103,7 +107,7 @@ export function mapEnergie(
 			return common.Energie.enum.reseau_froid;
 	}
 
-	switch (props.donnee_entree.enum_type_generateur_fr_id) {
+	switch (props.climatisation.donnee_entree.enum_type_generateur_fr_id) {
 		case "21":
 			return common.Energie.enum.gaz_naturel;
 		case "23":
@@ -114,24 +118,25 @@ export function mapEnergie(
 }
 
 export function mapAnneeInstallation(props: Props): number | null {
-	switch (props.donnee_entree.enum_periode_installation_fr_id) {
+	const annee_construction = mapAnneeConstruction(props.input);
+	switch (props.climatisation.donnee_entree.enum_periode_installation_fr_id) {
 		case "1":
-			return 2007;
+			return Math.max(annee_construction, 2007);
 		case "2":
-			return 2014;
+			return Math.max(annee_construction, 2014);
 		case "3":
-			return 2016;
+			return Math.max(annee_construction, 2016);
 		default:
 			return null;
 	}
 }
 
-export function mapSeer(climatisation: Props): number | null {
-	switch (climatisation.donnee_entree.enum_methode_saisie_carac_sys_id) {
+export function mapSeer(props: Props): number | null {
+	switch (props.climatisation.donnee_entree.enum_methode_saisie_carac_sys_id) {
 		case "6":
 		case "8":
-			return climatisation.donnee_intermediaire.eer
-				? climatisation.donnee_intermediaire.eer / 0.95
+			return props.climatisation.donnee_intermediaire.eer
+				? props.climatisation.donnee_intermediaire.eer / 0.95
 				: null;
 		default:
 			return null;

@@ -1,46 +1,41 @@
 import { chauffage } from "@open-dpe-logement/models";
 import type { Input } from "./types.js";
-import { toNonEmptyArray } from "../common.js";
 import * as emetteur from "./emetteur.js";
 import * as generateur from "./generateur.js";
 import * as installation from "./installation.js";
+import * as cascade from "./cascade.js";
 
-export { emetteur, generateur, installation };
+export { emetteur, generateur, installation, cascade };
 
 export function mapChauffage(props: Input): chauffage.Chauffage {
-	const emetteurs = [];
-	const installations = [];
-	const generateurs = [];
-
-	for (const inst of props.logement.installation_chauffage_collection) {
-		installations.push(
-			installation.mapInstallation({ input: props, installation: inst }),
-		);
-
-		for (const emet of inst.emetteur_chauffage_collection) {
-			const value = emetteur.mapEmetteur({
-				input: props,
-				installation: inst,
-				emetteur: emet,
-			});
-
-			if (value) emetteurs.push(value);
-		}
-
-		for (const gen of inst.generateur_chauffage_collection) {
-			const value = generateur.mapGenerateur({
-				input: props,
-				installation: inst,
-				generateur: gen,
-			});
-
-			if (value) generateurs.push(value);
-		}
-	}
-
 	return {
-		emetteurs: emetteurs,
-		installations: toNonEmptyArray(installations),
-		generateurs: toNonEmptyArray(generateurs),
+		emetteurs: props.logement.installation_chauffage_collection
+			.flatMap((i) =>
+				i.emetteur_chauffage_collection.map((e) =>
+					emetteur.mapEmetteur({
+						input: props,
+						installation: i,
+						emetteur: e,
+					}),
+				),
+			)
+			.filter((e) => null !== e),
+		generateurs: props.logement.installation_chauffage_collection
+			.flatMap((i) =>
+				i.generateur_chauffage_collection.map((g) =>
+					generateur.mapGenerateur({
+						input: props,
+						installation: i,
+						generateur: g,
+					}),
+				),
+			)
+			.filter((e) => null !== e),
+		cascades: props.logement.installation_chauffage_collection
+			.map((inst) => cascade.mapCascade({ input: props, installation: inst }))
+			.filter((c) => null !== c),
+		installations: props.logement.installation_chauffage_collection.map((i) =>
+			installation.mapInstallation({ input: props, installation: i }),
+		),
 	};
 }

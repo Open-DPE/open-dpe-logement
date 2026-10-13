@@ -10,7 +10,7 @@ export function mapRefroidissement(
 ): refroidissement.Refroidissement {
 	return {
 		generateurs: props.logement.climatisation_collection.map((climatisation) =>
-			generateur.mapGenerateur(climatisation),
+			generateur.mapGenerateur({ input: props, climatisation }),
 		),
 		installations: props.logement.climatisation_collection.map(
 			(climatisation) => installation.mapInstallation(climatisation),

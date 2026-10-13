@@ -1,5 +1,4 @@
 import { batiment } from "@open-dpe-logement/models";
-import { mapAnneeEtablissement } from "../common.js";
 import { type Input } from "./types.js";
 import * as adresse from "./adresse.js";
 import * as appartement from "./appartement.js";

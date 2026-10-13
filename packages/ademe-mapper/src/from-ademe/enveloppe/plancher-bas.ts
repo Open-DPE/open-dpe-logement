@@ -8,16 +8,17 @@ import {
 } from "./paroi/position.js";
 import { resolveId } from "../common.js";
 
-export type PlancherBasProps = {
+type Props = {
 	paroi: PlancherBas;
 	input: Input;
+	espaces_tampons_solarises: Array<enveloppe.localNonChauffe.LocalNonChauffe>;
 };
 
 const TypePlancherBas = enveloppe.plancherBas.TypePlancherBas;
 const Inertie = enveloppe.common.Inertie;
 
 export function mapPlancherBas(
-	props: PlancherBasProps,
+	props: Props,
 ): enveloppe.plancherBas.PlancherBas {
 	return {
 		id: mapId(props.paroi),
@@ -33,9 +34,7 @@ export function mapPlancherBas(
 	};
 }
 
-export function mapPosition(
-	props: PlancherBasProps,
-): enveloppe.plancherBas.Position {
+export function mapPosition(props: Props): enveloppe.plancherBas.Position {
 	const value: enveloppe.plancherBas.PositionBase = {
 		...mapPositionParoi(props),
 		surface_ue: mapSurfaceUe(props.paroi),
@@ -58,19 +57,19 @@ export function mapPosition(
 }
 
 export function mapId(
-	props: PlancherBasProps["paroi"],
+	props: Props["paroi"],
 ): enveloppe.plancherBas.PlancherBas["id"] {
 	return resolveId(props.donnee_entree.reference);
 }
 
 export function mapDescription(
-	props: PlancherBasProps["paroi"],
+	props: Props["paroi"],
 ): enveloppe.plancherBas.PlancherBas["description"] {
 	return props.donnee_entree.description ?? "Non renseigné";
 }
 
 export function mapType(
-	props: PlancherBasProps["paroi"],
+	props: Props["paroi"],
 ): enveloppe.plancherBas.PlancherBas["type"] {
 	switch (props.donnee_entree.enum_type_plancher_bas_id) {
 		case "1":
@@ -104,19 +103,19 @@ export function mapType(
 }
 
 export function mapU(
-	props: PlancherBasProps["paroi"],
+	props: Props["paroi"],
 ): enveloppe.plancherBas.PlancherBas["u"] {
 	return props.donnee_entree.upb_saisi || null;
 }
 
 export function mapU0(
-	props: PlancherBasProps["paroi"],
+	props: Props["paroi"],
 ): enveloppe.plancherBas.PlancherBas["u0"] {
 	return props.donnee_entree.upb0_saisi || null;
 }
 
 export function mapInertie(
-	props: PlancherBasProps["paroi"],
+	props: Props["paroi"],
 ): enveloppe.plancherBas.PlancherBas["inertie"] {
 	if ("paroi_lourde" in props.donnee_entree) {
 		switch (props.donnee_entree.paroi_lourde) {
@@ -130,7 +129,7 @@ export function mapInertie(
 }
 
 export function mapSurfaceUe(
-	props: PlancherBasProps["paroi"],
+	props: Props["paroi"],
 ): enveloppe.plancherBas.Position["surface_ue"] {
 	const mitoyennete = mapMitoyennete(props);
 	switch (mitoyennete) {
@@ -148,7 +147,7 @@ export function mapSurfaceUe(
 }
 
 export function mapPerimetreUe(
-	props: PlancherBasProps["paroi"],
+	props: Props["paroi"],
 ): enveloppe.plancherBas.Position["perimetre_ue"] {
 	const mitoyennete = mapMitoyennete(props);
 	switch (mitoyennete) {

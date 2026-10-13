@@ -6,27 +6,27 @@ import { MappingError } from "../errors.js";
 const TypeMasque = enveloppe.masque.TypeMasque;
 const SecteurMasque = enveloppe.masque.SecteurMasque;
 
-export type MasqueProps =
+type Props =
 	| MasqueProcheProps
 	| MasqueLointainHomogeneProps
 	| MasqueLointainNonHomogeneProps;
 
-export type MasqueProcheProps = {
+type MasqueProcheProps = {
 	key: "masque_proche";
 	baie: BaieVitree;
 };
 
-export type MasqueLointainHomogeneProps = {
+type MasqueLointainHomogeneProps = {
 	key: "masque_lointain_homogene";
 	baie: BaieVitree;
 };
 
-export type MasqueLointainNonHomogeneProps = {
+type MasqueLointainNonHomogeneProps = {
 	key: "masque_lointain_non_homogene";
 	masque: MasqueLointainNonHomogene;
 };
 
-export function mapMasque(props: MasqueProps): enveloppe.masque.Masque | null {
+export function mapMasque(props: Props): enveloppe.masque.Masque | null {
 	switch (props.key) {
 		case "masque_proche":
 			return masqueProche.mapMasque(props.baie);

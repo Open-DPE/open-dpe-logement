@@ -1,14 +1,18 @@
 import { chauffage, common } from "@open-dpe-logement/models";
+
 import type {
 	Input,
 	GenerateurChauffage,
 	InstallationChauffage,
 } from "./types.js";
+
 import {
 	isPACHybridePartiePAC,
 	isPACHybridePartieChaudiere,
 } from "./common.js";
+
 import { findReference, resolveId } from "../common.js";
+import { mapAnneeConstruction } from "../batiment/batiment.js";
 import { MappingError } from "../errors.js";
 
 type Props = {
@@ -60,37 +64,37 @@ export function mapGenerateur(
 		value.position.reseau_chaleur_id = null;
 		value.signaletique.scop = null;
 	}
-	if (
-		chauffage.generateur.isChaudiereCombustion(value) ||
-		chauffage.generateur.isPoeleBoisBouilleur(value)
-	) {
+	if (chauffage.generateur.isChaudiereCombustion(value)) {
 		value.signaletique.label = null;
+	}
+	if (chauffage.generateur.isPoeleBoisBouilleur(value)) {
+		value.signaletique.label = null;
+		value.signaletique.chaudiere_murale = null;
 	}
 	if (
 		chauffage.generateur.isPoeleOuInsert(value) ||
 		chauffage.generateur.isRadiateurGaz(value)
 	) {
-		value.position.cascade = null;
-		value.position.position_chaudiere = null;
 		value.position.generateur_collectif = false;
 		value.position.generateur_multi_batiment = false;
 		value.position.position_volume_chauffe = true;
 		value.position.generateur_mixte_id = null;
+		value.signaletique.chaudiere_murale = null;
 	}
 	if (chauffage.generateur.isGenerateurAirChaudCombustion(value)) {
 		value.signaletique.label = null;
 		value.signaletique.tfonc30 = null;
 		value.signaletique.tfonc100 = null;
+		value.signaletique.chaudiere_murale = null;
 	}
 
 	if (chauffage.generateur.isGenerateurElectrique(value)) {
 		value.bienergie = null;
-		value.position.cascade = null;
 		value.position.reseau_chaleur_id = null;
 		value.signaletique.scop = null;
 		value.signaletique.mode_combustion = null;
-		value.signaletique.presence_ventouse = null;
-		value.signaletique.presence_regulation = null;
+		value.signaletique.ventouse = null;
+		value.signaletique.regulation = null;
 		value.signaletique.pveilleuse = null;
 		value.signaletique.rpn = null;
 		value.signaletique.rpint = null;
@@ -102,23 +106,22 @@ export function mapGenerateur(
 		value.signaletique.label = null;
 	}
 	if (chauffage.generateur.isEmetteurElectrique(value)) {
-		value.position.position_chaudiere = null;
 		value.position.generateur_mixte_id = null;
 		value.position.generateur_collectif = false;
 		value.position.generateur_multi_batiment = false;
 		value.position.position_volume_chauffe = true;
+		value.signaletique.chaudiere_murale = null;
 	}
 	if (chauffage.generateur.isGenerateurThermodynamique(value)) {
 		value.position.reseau_chaleur_id = null;
 		value.signaletique.label = null;
 	}
-	if (chauffage.generateur.isGenerateurThermodynamique(value)) {
+	if (chauffage.generateur.isPacClassique(value)) {
 		value.bienergie = null;
-		value.position.cascade = null;
-		value.position.position_chaudiere = null;
+		value.signaletique.chaudiere_murale = null;
 		value.signaletique.mode_combustion = null;
-		value.signaletique.presence_ventouse = null;
-		value.signaletique.presence_regulation = null;
+		value.signaletique.ventouse = null;
+		value.signaletique.regulation = null;
 		value.signaletique.pveilleuse = null;
 		value.signaletique.rpn = null;
 		value.signaletique.rpint = null;
@@ -129,18 +132,17 @@ export function mapGenerateur(
 
 	if (chauffage.generateur.isReseauChaleur(value)) {
 		value.bienergie = null;
-		value.position.cascade = null;
-		value.position.position_chaudiere = null;
 		value.position.generateur_collectif = true;
 		value.position.generateur_multi_batiment = true;
 		value.position.position_volume_chauffe = false;
 		value.position.generateur_mixte_id = null;
 		value.signaletique.pn = null;
+		value.signaletique.chaudiere_murale = null;
 		value.signaletique.label = null;
 		value.signaletique.scop = null;
 		value.signaletique.mode_combustion = null;
-		value.signaletique.presence_ventouse = null;
-		value.signaletique.presence_regulation = null;
+		value.signaletique.ventouse = null;
+		value.signaletique.regulation = null;
 		value.signaletique.pveilleuse = null;
 		value.signaletique.rpn = null;
 		value.signaletique.rpint = null;
@@ -155,13 +157,13 @@ export function mapGenerateur(
 		value.position.position_volume_chauffe = false;
 		value.position.generateur_mixte_id = null;
 		value.position.reseau_chaleur_id = null;
-		value.position.position_chaudiere = null;
 		value.signaletique.pn = null;
+		value.signaletique.chaudiere_murale = null;
 		value.signaletique.label = null;
 		value.signaletique.scop = null;
 		value.signaletique.mode_combustion = null;
-		value.signaletique.presence_ventouse = null;
-		value.signaletique.presence_regulation = null;
+		value.signaletique.ventouse = null;
+		value.signaletique.regulation = null;
 		value.signaletique.pveilleuse = null;
 		value.signaletique.rpn = null;
 		value.signaletique.rpint = null;
@@ -185,8 +187,8 @@ export function mapDescription(props: GenerateurChauffage): string {
 
 export function mapType(
 	props: GenerateurChauffage,
-): chauffage.generateur.TypeGenerateur | null {
-	const Enum = chauffage.generateur.TypeGenerateur.enum;
+): chauffage.generateur.Type | null {
+	const Enum = chauffage.generateur.Type.enum;
 	switch (props.donnee_entree.enum_type_generateur_ch_id) {
 		case "1":
 		case "2":
@@ -463,79 +465,80 @@ export function mapBienergie(
 }
 
 export function mapAnneeInstallation(props: Props): number | null {
+	const annee_construction = mapAnneeConstruction(props.input);
 	switch (props.generateur.donnee_entree.enum_type_generateur_ch_id) {
 		case "75":
-			return 1969;
+			return Math.max(annee_construction, 1969);
 		case "76":
-			return 1975;
+			return Math.max(annee_construction, 1975);
 		case "55":
 		case "62":
 		case "69":
 		case "120":
-			return 1977;
+			return Math.max(annee_construction, 1977);
 		case "77":
 		case "85":
 		case "127":
-			return 1980;
+			return Math.max(annee_construction, 1980);
 		case "86":
 		case "94":
 		case "128":
 		case "136":
-			return 1985;
+			return Math.max(annee_construction, 1985);
 		case "20":
 		case "21":
 		case "22":
 		case "23":
-			return 1989;
+			return Math.max(annee_construction, 1989);
 		case "78":
 		case "87":
 		case "129":
-			return 1990;
+			return Math.max(annee_construction, 1990);
 		case "56":
 		case "63":
 		case "70":
 		case "121":
-			return 1994;
+			return Math.max(annee_construction, 1994);
 		case "88":
 		case "91":
 		case "95":
 		case "130":
 		case "133":
 		case "137":
-			return 2000;
+			return Math.max(annee_construction, 2000);
 		case "57":
 		case "64":
 		case "71":
 		case "122":
-			return 2003;
+			return Math.max(annee_construction, 2003);
 		case "24":
 		case "25":
 		case "26":
 		case "27":
-			return 2004;
+			return Math.max(annee_construction, 2004);
 		case "50":
 		case "53":
-			return 2005;
+			return Math.max(annee_construction, 2005);
 		case "32":
 		case "33":
 		case "34":
 		case "35":
-			return 2006;
+			return Math.max(annee_construction, 2006);
 		case "1":
 		case "4":
 		case "8":
 		case "12":
 		case "16":
-			return 2007;
+			return Math.max(annee_construction, 2007);
 		case "44":
 		case "48":
 		case "140":
-			return 2011;
+			return Math.max(annee_construction, 2011);
 		case "58":
 		case "65":
 		case "72":
 		case "123":
-			return 2012;
+			return Math.max(annee_construction, 2012);
 		case "2":
 		case "5":
 		case "9":
@@ -545,7 +548,7 @@ export function mapAnneeInstallation(props: Props): number | null {
 		case "162":
 		case "165":
 		case "168":
-			return 2014;
+			return Math.max(annee_construction, 2014);
 		case "79":
 		case "81":
 		case "83":
@@ -558,7 +561,7 @@ export function mapAnneeInstallation(props: Props): number | null {
 		case "148":
 		case "150":
 		case "160":
-			return 2015;
+			return Math.max(annee_construction, 2015);
 		case "6":
 		case "10":
 		case "14":
@@ -567,7 +570,7 @@ export function mapAnneeInstallation(props: Props): number | null {
 		case "163":
 		case "166":
 		case "169":
-			return 2016;
+			return Math.max(annee_construction, 2016);
 		case "36":
 		case "37":
 		case "38":
@@ -577,7 +580,7 @@ export function mapAnneeInstallation(props: Props): number | null {
 		case "124":
 		case "154":
 		case "157":
-			return 2017;
+			return Math.max(annee_construction, 2017);
 		case "45":
 		case "60":
 		case "67":
@@ -586,7 +589,7 @@ export function mapAnneeInstallation(props: Props): number | null {
 		case "152":
 		case "155":
 		case "158":
-			return 2019;
+			return Math.max(annee_construction, 2019);
 		default:
 			return null;
 	}
@@ -595,43 +598,12 @@ export function mapAnneeInstallation(props: Props): number | null {
 export namespace position {
 	export function mapPosition(props: Props): chauffage.generateur.Position {
 		return {
-			cascade: mapCascade(props.generateur),
-			position_chaudiere: mapPositionChaudiere(props.generateur),
 			generateur_multi_batiment: mapGenerateurMultiBatiment(props.generateur),
 			position_volume_chauffe: mapPositionVolumeChauffe(props.generateur),
 			generateur_collectif: mapGenerateurCollectif(props),
 			generateur_mixte_id: mapGenerateurMixteID(props),
 			reseau_chaleur_id: mapReseauChaleurID(props.generateur),
 		};
-	}
-
-	export function mapCascade(
-		props: GenerateurChauffage,
-	): chauffage.generateur.Cascade | null {
-		switch (props.donnee_entree.priorite_generateur_cascade) {
-			case null:
-			case undefined:
-				return null;
-			case 0:
-				return 0;
-			case 1:
-				return 1;
-			case 2:
-				return 2;
-			default:
-				return 2;
-		}
-	}
-
-	/**
-	 * @note Propriété non couverte dans le modèle ADEME.
-	 */
-	export function mapPositionChaudiere(
-		props: GenerateurChauffage,
-	): chauffage.generateur.PositionChaudiere {
-		return props.donnee_intermediaire.pn && props.donnee_intermediaire.pn < 18
-			? chauffage.generateur.PositionChaudiere.enum.chaudiere_murale
-			: chauffage.generateur.PositionChaudiere.enum.chaudiere_sol;
 	}
 
 	export function mapGenerateurCollectif(props: Props): boolean {
@@ -733,6 +705,7 @@ export namespace signaletique {
 		const chaudiere = matchPACHybridePartieChaudiere(props);
 		return {
 			pn: mapPn(props.generateur),
+			chaudiere_murale: mapChaudiereMurale(props.generateur),
 			label: mapLabel(props.generateur),
 			scop:
 				mapScop(props.generateur) || (chaudiere ? mapScop(chaudiere) : null),
@@ -749,10 +722,10 @@ export namespace signaletique {
 			tfonc100:
 				mapTfonc100(props.generateur) ||
 				(chaudiere ? mapTfonc100(chaudiere) : null),
-			presence_regulation:
+			regulation:
 				mapPresenceRegulation(props.generateur) ??
 				(chaudiere ? mapPresenceRegulation(chaudiere) : null),
-			presence_ventouse:
+			ventouse:
 				mapPresenceVentouse(props.generateur) ??
 				(chaudiere ? mapPresenceVentouse(chaudiere) : null),
 			mode_combustion:
@@ -879,14 +852,26 @@ export namespace signaletique {
 		}
 	}
 
+	/**
+	 * @note Propriété non couverte dans le modèle ADEME.
+	 */
+	export function mapChaudiereMurale(
+		props: GenerateurChauffage,
+	): chauffage.generateur.Signaletique["chaudiere_murale"] {
+		return (
+			null != props.donnee_intermediaire.pn &&
+			props.donnee_intermediaire.pn < 18
+		);
+	}
+
 	export function mapLabel(
 		props: GenerateurChauffage,
-	): chauffage.generateur.LabelGenerateur | null {
+	): chauffage.generateur.Signaletique["label"] {
 		switch (props.donnee_entree.enum_type_generateur_ch_id) {
 			case "98":
 			case "99":
 			case "100":
-				return chauffage.generateur.LabelGenerateur.enum.nf_performance;
+				return chauffage.generateur.Label.enum.nf_performance;
 			case "32":
 			case "33":
 			case "34":
@@ -901,7 +886,7 @@ export namespace signaletique {
 			case "43":
 			case "45":
 			case "46":
-				return chauffage.generateur.LabelGenerateur.enum.flamme_verte;
+				return chauffage.generateur.Label.enum.flamme_verte;
 			default:
 				return null;
 		}

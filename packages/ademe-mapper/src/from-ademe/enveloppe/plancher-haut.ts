@@ -4,9 +4,10 @@ import { mapPosition } from "./paroi/position.js";
 import type { Input, PlancherHaut } from "./types.js";
 import { resolveId } from "../common.js";
 
-export type PlancherHautProps = {
+export type Props = {
 	paroi: PlancherHaut;
 	input: Input;
+	espaces_tampons_solarises: Array<enveloppe.localNonChauffe.LocalNonChauffe>;
 };
 
 const ConfigurationPlancherHaut =
@@ -15,7 +16,7 @@ const TypePlancherHaut = enveloppe.plancherHaut.TypePlancherHaut;
 const Inertie = enveloppe.common.Inertie;
 
 export function mapPlancherHaut(
-	props: PlancherHautProps,
+	props: Props,
 ): enveloppe.plancherHaut.PlancherHaut {
 	return {
 		id: mapId(props.paroi),
@@ -33,19 +34,19 @@ export function mapPlancherHaut(
 }
 
 export function mapId(
-	props: PlancherHautProps["paroi"],
+	props: Props["paroi"],
 ): enveloppe.plancherHaut.PlancherHaut["id"] {
 	return resolveId(props.donnee_entree.reference);
 }
 
 export function mapDescription(
-	props: PlancherHautProps["paroi"],
+	props: Props["paroi"],
 ): enveloppe.plancherHaut.PlancherHaut["description"] {
 	return props.donnee_entree.description ?? "Non renseigné";
 }
 
 export function mapConfiguration(
-	props: PlancherHautProps["paroi"],
+	props: Props["paroi"],
 ): enveloppe.plancherHaut.PlancherHaut["configuration"] {
 	switch (props.donnee_entree.enum_type_plancher_haut_id) {
 		case "8":
@@ -70,7 +71,7 @@ export function mapConfiguration(
 }
 
 export function mapType(
-	props: PlancherHautProps["paroi"],
+	props: Props["paroi"],
 ): enveloppe.plancherHaut.PlancherHaut["type"] {
 	switch (props.donnee_entree.enum_type_plancher_haut_id) {
 		case "1":
@@ -107,19 +108,19 @@ export function mapType(
 }
 
 export function mapU(
-	props: PlancherHautProps["paroi"],
+	props: Props["paroi"],
 ): enveloppe.plancherHaut.PlancherHaut["u"] {
 	return props.donnee_entree.uph_saisi || null;
 }
 
 export function mapU0(
-	props: PlancherHautProps["paroi"],
+	props: Props["paroi"],
 ): enveloppe.plancherHaut.PlancherHaut["u0"] {
 	return props.donnee_entree.uph0_saisi || null;
 }
 
 export function inertie(
-	props: PlancherHautProps["paroi"],
+	props: Props["paroi"],
 ): enveloppe.plancherHaut.PlancherHaut["inertie"] {
 	if ("paroi_lourde" in props.donnee_entree) {
 		switch (props.donnee_entree.paroi_lourde) {

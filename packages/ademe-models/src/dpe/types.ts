@@ -28,9 +28,6 @@ export const DPEImmeuble = z.union([
 	v26.DPEImmeuble,
 ]);
 
-export const DPE = z.union([DPELogementExistant, DPEImmeuble]);
-
-export type DPE = z.infer<typeof DPE>;
 export type DPELogementExistant = z.infer<typeof DPELogementExistant>;
 export type DPEImmeuble = z.infer<typeof DPEImmeuble>;
 

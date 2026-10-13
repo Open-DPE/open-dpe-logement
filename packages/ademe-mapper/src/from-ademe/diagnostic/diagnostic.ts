@@ -14,7 +14,6 @@ export function mapDiagnostic(props: Props): diagnostic.Diagnostic {
 	return {
 		date_visite: mapDateVisite(props),
 		date_etablissement: mapDateEtablissement(props),
-		type: mapType(props),
 		batiment: batiment.mapBatiment(props),
 		chauffage: chauffage.mapChauffage(props),
 		ecs: ecs.mapEcs(props),
@@ -40,29 +39,5 @@ export function mapDateEtablissement(props: Props): string {
 			return props.administratif.date_etablissement_dpe;
 		case "audit":
 			return props.administratif.date_etablissement_audit;
-	}
-}
-
-export function mapType(props: Props): diagnostic.TypeDiagnostic {
-	switch (
-		props.logement.caracteristique_generale.enum_methode_application_dpe_log_id
-	) {
-		case "1":
-		case "6":
-		case "7":
-		case "8":
-		case "9":
-		case "14":
-		case "17":
-		case "18":
-		case "21":
-		case "26":
-		case "27":
-		case "28":
-		case "29":
-		case "30":
-			return diagnostic.TypeDiagnostic.enum.batiment;
-		default:
-			return diagnostic.TypeDiagnostic.enum.logement;
 	}
 }

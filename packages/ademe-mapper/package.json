@@ -17,8 +17,7 @@
 		"build": "tsc -p tsconfig.json",
 		"check-types": "tsc --noEmit",
 		"test": "vitest run --passWithNoTests",
-		"coverage": "npm run build && node scripts/coverage.mjs",
-		"coverage:update": "npm run build && node scripts/coverage.mjs --update"
+		"coverage": "npm run build && node scripts/coverage.mjs"
 	},
 	"keywords": [
 		"dpe",
@@ -37,10 +36,9 @@
 	},
 	"devDependencies": {
 		"@open-dpe-logement/ademe-fixtures": "^1.0.0",
-		"@open-dpe-logement/ademe-parser": "^1.0.0",
-		"@open-dpe-logement/validator": "^1.0.0",
 		"@types/node": "^25.9.5",
-		"vitest": "^4.1.6"
+		"vitest": "^4.1.6",
+		"zod": "^4.5.4"
 	},
 	"dependencies": {
 		"@open-dpe-logement/ademe-models": "^1.0.0",

@@ -1,10 +1,6 @@
 import { ecs } from "@open-dpe-logement/models";
 import type { Input, InstallationEcs } from "./types.js";
-import {
-	mapAnneeEtablissement,
-	resolveId,
-	toNonEmptyArray,
-} from "../common.js";
+import { mapAnneeEtablissement, resolveId } from "../common.js";
 import * as systeme from "./systeme.js";
 
 export { systeme };
@@ -20,7 +16,6 @@ export function mapInstallation(props: Props): ecs.installation.Installation {
 		description: mapDescription(props.installation),
 		surface: mapSurface(props.installation),
 		systemes: mapSystemes(props),
-		installation_collective: mapInstallationCollective(props.installation),
 		solaire_thermique: mapSolaireThermique(props),
 	};
 }
@@ -43,31 +38,16 @@ export function mapSurface(
 	return props.donnee_entree.surface_habitable;
 }
 
-export function mapInstallationCollective(
-	props: InstallationEcs,
-): ecs.installation.Installation["installation_collective"] {
-	switch (props.donnee_entree.enum_type_installation_id) {
-		case "2":
-		case "3":
-		case "4":
-			return true;
-		default:
-			return false;
-	}
-}
-
 export function mapSystemes(
 	props: Props,
 ): ecs.installation.Installation["systemes"] {
-	const systemes = props.installation.generateur_ecs_collection.map((item) =>
+	return props.installation.generateur_ecs_collection.map((item) =>
 		systeme.mapSysteme({
 			input: props.input,
 			installation: props.installation,
 			generateur: item,
 		}),
 	);
-
-	return toNonEmptyArray(systemes);
 }
 
 export function mapSolaireThermique(

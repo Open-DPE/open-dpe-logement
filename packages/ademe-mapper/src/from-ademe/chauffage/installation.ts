@@ -1,13 +1,14 @@
 import { chauffage } from "@open-dpe-logement/models";
+
 import type {
 	Input,
 	EmetteurChauffage,
 	GenerateurChauffage,
 	InstallationChauffage,
 } from "./types.js";
+
 import * as systeme from "./systeme.js";
-import { mapNonEmptyArray, resolveId } from "../common.js";
-import { MappingError } from "../errors.js";
+import { resolveId } from "../common.js";
 
 type Props = {
 	input: Input;
@@ -17,38 +18,14 @@ type Props = {
 export function mapInstallation(
 	props: Props,
 ): chauffage.installation.Installation {
-	const value: chauffage.installation.InstallationBase = {
+	return {
 		id: mapID(props.installation),
 		description: mapDescription(props.installation),
 		surface: mapSurface(props.installation),
-		type: mapType(props),
-		installation_collective: mapInstallationCollective(props.installation),
-		comptage_individuel: null,
-		regulation_terminale: null,
-		programmation: mapProgrammation(props.installation),
+		comptage_individuel: mapComptageIndividuel(props.installation),
 		solaire_thermique: mapSolaireThermique(props.installation),
-		systemes: mapNonEmptyArray(
-			mapSystemes(props),
-			"chauffage.installation.systemes",
-			props,
-		),
+		systemes: mapSystemes(props),
 	};
-
-	if (chauffage.installation.isInstallationChauffageCentralCollectif(value)) {
-		value.comptage_individuel = mapComptageIndividuel(props.installation);
-		value.regulation_terminale = mapRegulationTerminale(props.installation);
-	}
-	if (chauffage.installation.isInstallationChauffageCentralIndividuel(value)) {
-		value.regulation_terminale = mapRegulationTerminale(props.installation);
-	}
-	if (chauffage.installation.isInstallationChauffageDivise(value)) {
-		value.installation_collective = false;
-	}
-
-	if (!chauffage.installation.isInstallation(value))
-		throw new MappingError("chauffage.installation", props);
-
-	return value;
 }
 
 export function mapID(props: InstallationChauffage): string {
@@ -73,19 +50,6 @@ export function mapType(props: Props): chauffage.TypeChauffage {
 		}
 	}
 	return chauffage.TypeChauffage.enum.divise;
-}
-
-export function mapInstallationCollective(
-	props: InstallationChauffage,
-): boolean {
-	switch (props.donnee_entree.enum_type_installation_id) {
-		case "1":
-			return false;
-		case "2":
-		case "3":
-		case "4":
-			return true;
-	}
 }
 
 export function mapComptageIndividuel(props: InstallationChauffage): boolean {
@@ -115,40 +79,6 @@ export function mapComptageIndividuel(props: InstallationChauffage): boolean {
 				return false;
 		}
 	});
-}
-
-export function mapRegulationTerminale(props: InstallationChauffage): boolean {
-	return fetchEmetteurs(props).some(
-		(emetteur) => emetteur.donnee_entree.enum_type_regulation_id === "2",
-	);
-}
-
-export function mapProgrammation(
-	props: InstallationChauffage,
-): chauffage.installation.TypeProgrammation {
-	const TypeProgrammation = chauffage.installation.TypeProgrammation;
-	const emetteur = fetchEmetteurs(props)[0];
-	if (!emetteur) return TypeProgrammation.enum.absent;
-
-	switch (emetteur.donnee_entree.enum_equipement_intermittence_id) {
-		case "1":
-			return TypeProgrammation.enum.absent;
-		case "2":
-			return TypeProgrammation.enum.central_sans_minimum_temperature;
-		case "3":
-			return TypeProgrammation.enum.central_avec_minimum_temperature;
-		case "4":
-			return TypeProgrammation.enum.terminal_avec_minimum_temperature;
-		case "5":
-			return TypeProgrammation.enum
-				.terminal_avec_minimum_temperature_detection_presence;
-		case "6":
-			return TypeProgrammation.enum.central_collectif_sans_detection_presence;
-		case "7":
-			return TypeProgrammation.enum.central_collectif_avec_detection_presence;
-		default:
-			return TypeProgrammation.enum.absent;
-	}
 }
 
 export function mapSolaireThermique(
@@ -213,21 +143,9 @@ export namespace salleDeBain {
 			id: mapID(props.installation),
 			description: "Salle de bain",
 			surface: mapSurface(props.installation),
-			type: chauffage.TypeChauffage.enum.divise,
-			installation_collective: false,
-			comptage_individuel: null,
-			regulation_terminale: null,
-			// Installation reconstituée toujours "divise" : programmation
-			// restreinte à son sous-ensemble (pas de variantes collectives).
-			programmation: mapProgrammation(
-				props.installation,
-			) as chauffage.installation.InstallationChauffageDivise["programmation"],
+			comptage_individuel: mapComptageIndividuel(props.installation),
 			solaire_thermique: null,
-			systemes: mapNonEmptyArray(
-				mapSystemes(props),
-				"chauffage.installation.systemes",
-				props,
-			),
+			systemes: mapSystemes(props),
 		};
 	}
 
@@ -250,30 +168,6 @@ export namespace salleDeBain {
 			.filter(
 				(systeme): systeme is chauffage.systeme.Systeme => systeme !== null,
 			);
-	}
-
-	export function mapProgrammation(
-		props: InstallationChauffage,
-	): chauffage.installation.TypeProgrammation {
-		const TypeProgrammation = chauffage.installation.TypeProgrammation;
-		const emetteur = fetchEmetteurs(props)[0];
-		if (!emetteur) return TypeProgrammation.enum.absent;
-
-		switch (emetteur.donnee_entree.enum_equipement_intermittence_id) {
-			case "1":
-				return TypeProgrammation.enum.absent;
-			case "2":
-				return TypeProgrammation.enum.central_sans_minimum_temperature;
-			case "3":
-				return TypeProgrammation.enum.central_avec_minimum_temperature;
-			case "4":
-				return TypeProgrammation.enum.terminal_avec_minimum_temperature;
-			case "5":
-				return TypeProgrammation.enum
-					.terminal_avec_minimum_temperature_detection_presence;
-			default:
-				return TypeProgrammation.enum.absent;
-		}
 	}
 
 	function fetchEmetteurs(props: InstallationChauffage): EmetteurChauffage[] {

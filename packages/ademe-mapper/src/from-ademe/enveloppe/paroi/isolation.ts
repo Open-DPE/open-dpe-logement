@@ -2,17 +2,16 @@ import { enveloppe } from "@open-dpe-logement/models";
 import { mapAnneeEtablissement } from "../../common.js";
 import type { Input, ParoiOpaque } from "../types.js";
 import { MappingError } from "../../errors.js";
+import { mapAnneeConstruction } from "../../batiment/batiment.js";
 
 const TypeIsolation = enveloppe.common.TypeIsolation;
 
-export type IsolationProps = {
+type Props = {
 	paroi: ParoiOpaque;
 	input: Input;
 };
 
-export function mapIsolation(
-	props: IsolationProps,
-): enveloppe.common.Isolation {
+export function mapIsolation(props: Props): enveloppe.common.Isolation {
 	const value: enveloppe.common.IsolationBase = {
 		etat: mapEtat(props.paroi),
 		type: mapType(props.paroi),
@@ -39,7 +38,7 @@ export function mapIsolation(
 }
 
 export function mapEtat(
-	props: IsolationProps["paroi"],
+	props: Props["paroi"],
 ): enveloppe.common.Isolation["etat"] {
 	switch (props.donnee_entree.enum_type_isolation_id) {
 		case "1":
@@ -58,7 +57,7 @@ export function mapEtat(
 }
 
 export function mapType(
-	props: IsolationProps["paroi"],
+	props: Props["paroi"],
 ): enveloppe.common.Isolation["type"] {
 	switch (props.donnee_entree.enum_type_isolation_id) {
 		case "1":
@@ -81,7 +80,7 @@ export function mapType(
 }
 
 export function mapEpaisseur(
-	props: IsolationProps["paroi"],
+	props: Props["paroi"],
 ): enveloppe.common.Isolation["epaisseur"] {
 	return props.donnee_entree.epaisseur_isolation
 		? props.donnee_entree.epaisseur_isolation * 10
@@ -89,35 +88,36 @@ export function mapEpaisseur(
 }
 
 export function mapResistanceThermique(
-	props: IsolationProps["paroi"],
+	props: Props["paroi"],
 ): enveloppe.common.Isolation["resistance_thermique"] {
 	return props.donnee_entree.resistance_isolation || null;
 }
 
 export function mapAnneeInstallation(
-	props: IsolationProps,
+	props: Props,
 ): enveloppe.common.Isolation["annee_installation"] {
 	const { input, paroi } = props;
+	const annee_construction = mapAnneeConstruction(input);
 
 	switch (paroi.donnee_entree.enum_periode_isolation_id) {
 		case "1":
-			return 1947;
+			return Math.max(annee_construction, 1947);
 		case "2":
-			return 1974;
+			return Math.max(annee_construction, 1974);
 		case "3":
-			return 1977;
+			return Math.max(annee_construction, 1977);
 		case "4":
-			return 1982;
+			return Math.max(annee_construction, 1982);
 		case "5":
-			return 1988;
+			return Math.max(annee_construction, 1988);
 		case "6":
-			return 2000;
+			return Math.max(annee_construction, 2000);
 		case "7":
-			return 2005;
+			return Math.max(annee_construction, 2005);
 		case "8":
-			return 2012;
+			return Math.max(annee_construction, 2012);
 		case "9":
-			return 2021;
+			return Math.max(annee_construction, 2021);
 		case "10":
 			return mapAnneeEtablissement(input);
 		default:

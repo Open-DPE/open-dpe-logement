@@ -6,7 +6,7 @@ import type {
 	InstallationChauffage,
 } from "./types.js";
 import { MappingError } from "../errors.js";
-import { resolveId, toNonEmptyArray } from "../common.js";
+import { resolveId } from "../common.js";
 import { supports as supportsGenerateur } from "./generateur.js";
 import { supports as supportsEmetteur } from "./emetteur.js";
 
@@ -26,6 +26,8 @@ export function mapSysteme(props: Props): chauffage.systeme.Systeme | null {
 		id: mapID(props.generateur),
 		description: mapDescription(props.generateur),
 		type: mapType(props),
+		regulation: mapRegulation(props.installation),
+		programmation: mapProgrammation(props.installation),
 		generateur_id: mapGenerateurID(props.generateur),
 		reseau: reseau.mapReseau(props),
 	};
@@ -58,6 +60,43 @@ export function mapGenerateurID(props: GenerateurChauffage): string {
 	return resolveId(props.donnee_entree.reference);
 }
 
+export function mapRegulation(
+	props: InstallationChauffage,
+): chauffage.systeme.Systeme["regulation"] {
+	for (const emetteur of props.emetteur_chauffage_collection) {
+		if (emetteur.donnee_entree.enum_type_regulation_id === "2") {
+			return true;
+		}
+	}
+	return false;
+}
+
+export function mapProgrammation(
+	props: InstallationChauffage,
+): chauffage.systeme.Systeme["programmation"] {
+	const TypeProgrammation = chauffage.systeme.TypeProgrammation;
+	for (const emetteur of props.emetteur_chauffage_collection) {
+		switch (emetteur.donnee_entree.enum_equipement_intermittence_id) {
+			case "1":
+				return TypeProgrammation.enum.absent;
+			case "2":
+				return TypeProgrammation.enum.central_sans_minimum_temperature;
+			case "3":
+				return TypeProgrammation.enum.central_avec_minimum_temperature;
+			case "4":
+				return TypeProgrammation.enum.terminal_avec_minimum_temperature;
+			case "5":
+				return TypeProgrammation.enum
+					.terminal_avec_minimum_temperature_detection_presence;
+			case "6":
+				return TypeProgrammation.enum.central_collectif_sans_detection_presence;
+			case "7":
+				return TypeProgrammation.enum.central_collectif_avec_detection_presence;
+		}
+	}
+
+	return TypeProgrammation.enum.absent;
+}
 export namespace reseau {
 	export function mapReseau(props: Props): chauffage.systeme.Reseau | null {
 		const type_distribution = mapTypeDistribution(props);
@@ -66,10 +105,8 @@ export namespace reseau {
 
 		const value: chauffage.systeme.ReseauBase = {
 			type_distribution,
-			presence_fluide_frigorigene: mapPresenceFluideFrigorigene(props),
-			presence_circulateur_externe: mapPresenceCirculateurExterne(
-				props.installation,
-			),
+			fluide_frigorigene: mapFluideFrigorigene(props),
+			circulateur_externe: mapCirculateurExterne(props.installation),
 			temperature_distribution: mapTemperatureDistribution(props),
 			niveaux_desservis: mapNiveauxDesservis(props.installation),
 			isolation: mapIsolation(props),
@@ -77,7 +114,7 @@ export namespace reseau {
 		};
 
 		if (chauffage.systeme.isReseauHydraulique(value)) {
-			value.emetteurs = toNonEmptyArray(mapEmetteurs(props));
+			value.emetteurs = mapEmetteurs(props);
 		} else if (chauffage.systeme.isReseauAeraulique(value)) {
 			value.temperature_distribution = null;
 			value.emetteurs = [];
@@ -137,7 +174,7 @@ export namespace reseau {
 		return null;
 	}
 
-	export function mapPresenceFluideFrigorigene(props: Props): boolean {
+	export function mapFluideFrigorigene(props: Props): boolean {
 		for (const emetteur of fetchEmetteurs(props)) {
 			switch (emetteur.donnee_entree.enum_type_emission_distribution_id) {
 				case "42":
@@ -152,9 +189,7 @@ export namespace reseau {
 		return false;
 	}
 
-	export function mapPresenceCirculateurExterne(
-		props: InstallationChauffage,
-	): boolean {
+	export function mapCirculateurExterne(props: InstallationChauffage): boolean {
 		switch (props.donnee_entree.enum_type_installation_id) {
 			case "1":
 				return false;
@@ -167,7 +202,7 @@ export namespace reseau {
 
 	export function mapTemperatureDistribution(
 		props: Props,
-	): chauffage.emetteur.TemperatureDistribution | null {
+	): chauffage.TemperatureDistribution | null {
 		let values = fetchEmetteurs(props)
 			.map((emetteur) => emetteur.donnee_entree.enum_temp_distribution_ch_id)
 			.filter((value) => value !== null && value !== undefined);
@@ -176,11 +211,11 @@ export namespace reseau {
 
 		switch (true) {
 			case values.includes("4"):
-				return chauffage.emetteur.TemperatureDistribution.enum.haute;
+				return chauffage.TemperatureDistribution.enum.haute;
 			case values.includes("3"):
-				return chauffage.emetteur.TemperatureDistribution.enum.moyenne;
+				return chauffage.TemperatureDistribution.enum.moyenne;
 			case values.includes("2"):
-				return chauffage.emetteur.TemperatureDistribution.enum.basse;
+				return chauffage.TemperatureDistribution.enum.basse;
 			default:
 				return null;
 		}

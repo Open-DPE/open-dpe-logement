@@ -24,9 +24,7 @@ export function mapEmetteur(props: Props): chauffage.emetteur.Emetteur | null {
 		description: mapDescription(props.emetteur),
 		type: mapType(props.emetteur),
 		temperature_distribution: mapTemperatureDistribution(props.emetteur),
-		presence_robinet_thermostatique: mapPresenceRobinetThermostatique(
-			props.emetteur,
-		),
+		robinet_thermostatique: mapRobinetThermostatique(props.emetteur),
 		annee_installation: mapAnneeInstallation(props),
 	};
 }
@@ -88,13 +86,13 @@ export function mapType(
 		case "13":
 		case "14":
 		case "43":
-			return chauffage.emetteur.TypeEmetteur.enum.plancher_chauffant;
+			return chauffage.emetteur.Type.enum.plancher_chauffant;
 		case "15":
 		case "16":
 		case "17":
 		case "18":
 		case "44":
-			return chauffage.emetteur.TypeEmetteur.enum.plafond_chauffant;
+			return chauffage.emetteur.Type.enum.plafond_chauffant;
 		case "24":
 		case "25":
 		case "26":
@@ -103,7 +101,7 @@ export function mapType(
 		case "29":
 		case "30":
 		case "31":
-			return chauffage.emetteur.TypeEmetteur.enum.radiateur_monotube;
+			return chauffage.emetteur.Type.enum.radiateur_monotube;
 		case "32":
 		case "33":
 		case "34":
@@ -112,10 +110,10 @@ export function mapType(
 		case "37":
 		case "38":
 		case "39":
-			return chauffage.emetteur.TypeEmetteur.enum.radiateur_bitube;
+			return chauffage.emetteur.Type.enum.radiateur_bitube;
 		case "41":
 		case "45":
-			return chauffage.emetteur.TypeEmetteur.enum.radiateur;
+			return chauffage.emetteur.Type.enum.radiateur;
 
 		default:
 			throw new MappingError("chauffage.emetteur.type", props);
@@ -127,11 +125,11 @@ export function mapTemperatureDistribution(
 ): chauffage.emetteur.Emetteur["temperature_distribution"] {
 	switch (props.donnee_entree.enum_temp_distribution_ch_id) {
 		case "2":
-			return chauffage.emetteur.TemperatureDistribution.enum.basse;
+			return chauffage.TemperatureDistribution.enum.basse;
 		case "3":
-			return chauffage.emetteur.TemperatureDistribution.enum.moyenne;
+			return chauffage.TemperatureDistribution.enum.moyenne;
 		case "4":
-			return chauffage.emetteur.TemperatureDistribution.enum.haute;
+			return chauffage.TemperatureDistribution.enum.haute;
 	}
 
 	switch (props.donnee_entree.enum_type_emission_distribution_id) {
@@ -147,7 +145,7 @@ export function mapTemperatureDistribution(
 		case "35":
 		case "37":
 		case "39":
-			return chauffage.emetteur.TemperatureDistribution.enum.moyenne;
+			return chauffage.TemperatureDistribution.enum.moyenne;
 		case "11":
 		case "13":
 		case "15":
@@ -160,15 +158,15 @@ export function mapTemperatureDistribution(
 		case "34":
 		case "36":
 		case "38":
-			return chauffage.emetteur.TemperatureDistribution.enum.haute;
+			return chauffage.TemperatureDistribution.enum.haute;
 		default:
 			return null;
 	}
 }
 
-export function mapPresenceRobinetThermostatique(
+export function mapRobinetThermostatique(
 	props: EmetteurChauffage,
-): chauffage.emetteur.Emetteur["presence_robinet_thermostatique"] {
+): chauffage.emetteur.Emetteur["robinet_thermostatique"] {
 	switch (props.donnee_entree.enum_type_emission_distribution_id) {
 		case "28":
 		case "29":

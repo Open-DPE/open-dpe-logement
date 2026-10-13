@@ -73,18 +73,6 @@ export function resetIdRegistry(): void {
 	idRegistry = new Map();
 }
 
-/**
- * Utilitaire local — équivalent à ce que `@open-dpe-logement/models`
- * exposait avant la migration zod (`common.NonEmptyArray`/`toNonEmptyArray`,
- * retiré du package car hors périmètre de la couche contrat).
- */
-export type NonEmptyArray<T> = [T, ...T[]];
-
-export function toNonEmptyArray<T>(arr: T[]): NonEmptyArray<T> {
-	if (arr.length === 0) throw new Error("Array is empty");
-	return arr as NonEmptyArray<T>;
-}
-
 export function mapAnneeEtablissement(props: Input): number {
 	switch (props.type) {
 		case "dpe":
@@ -93,18 +81,6 @@ export function mapAnneeEtablissement(props: Input): number {
 			return new Date(
 				props.administratif.date_etablissement_audit,
 			).getFullYear();
-	}
-}
-
-export function mapNonEmptyArray<T>(
-	values: T[],
-	key: string,
-	props: object,
-): NonEmptyArray<T> {
-	try {
-		return toNonEmptyArray(values);
-	} catch (error) {
-		throw new MappingError(key, props);
 	}
 }
 

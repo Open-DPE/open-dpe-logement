@@ -3,13 +3,33 @@ import type { Ets, BaieEts } from "../types.js";
 import { MappingError } from "../../errors.js";
 import { resolveId } from "../../common.js";
 
+type Props = {
+	baie: BaieEts;
+	ets: Ets;
+};
+
 const TypeVitrage = enveloppe.baie.TypeVitrage;
 const MateriauBaie = enveloppe.baie.MateriauBaie;
 
-export function mapBaie(props: {
-	baie: BaieEts;
-	ets: Ets;
-}): enveloppe.localNonChauffe.baie.Baie {
+export function mapBaie(props: Props): enveloppe.localNonChauffe.baie.Baie {
+	const value: enveloppe.localNonChauffe.baie.BaieBase = {
+		id: mapId(props.baie),
+		description: mapDescription(props.baie),
+		type_vitrage: mapTypeVitrage(props.ets),
+		rupteur_pont_thermique: mapRupteurPontThermique(props.ets),
+		materiau_menuiserie: mapMateriauMenuiserie(props.ets),
+		position: mapPosition(props),
+	};
+
+	if (!enveloppe.localNonChauffe.baie.isBaie(value))
+		throw new MappingError("local_non_chauffe.baie", props);
+
+	return value;
+}
+
+export function mapPosition(
+	props: Props,
+): enveloppe.localNonChauffe.baie.Baie["position"] {
 	const position: enveloppe.localNonChauffe.baie.PositionBase = {
 		mitoyennete: enveloppe.common.Mitoyennete.enum.exterieur,
 		surface: mapSurface(props.baie),
@@ -20,19 +40,7 @@ export function mapBaie(props: {
 	if (!enveloppe.localNonChauffe.baie.isPosition(position))
 		throw new MappingError("local_non_chauffe.baie.position", props);
 
-	const value: enveloppe.localNonChauffe.baie.BaieBase = {
-		id: mapId(props.baie),
-		description: mapDescription(props.baie),
-		type_vitrage: mapTypeVitrage(props.ets),
-		presence_rupteur_pont_thermique: mapPresenceRupteurPontThermique(props.ets),
-		materiau_menuiserie: mapMateriauMenuiserie(props.ets),
-		position,
-	};
-
-	if (!enveloppe.localNonChauffe.baie.isBaie(value))
-		throw new MappingError("local_non_chauffe.baie", props);
-
-	return value;
+	return position;
 }
 
 export function mapId(
@@ -89,9 +97,9 @@ export function mapTypeVitrage(
 	}
 }
 
-export function mapPresenceRupteurPontThermique(
+export function mapRupteurPontThermique(
 	props: Ets,
-): enveloppe.localNonChauffe.baie.Baie["presence_rupteur_pont_thermique"] {
+): enveloppe.localNonChauffe.baie.Baie["rupteur_pont_thermique"] {
 	switch (props.donnee_entree.tv_coef_transparence_ets_id) {
 		case 1:
 		case 2:
@@ -177,6 +185,10 @@ export function mapInclinaison(
 export function mapOrientation(
 	props: BaieEts,
 ): enveloppe.localNonChauffe.baie.Position["orientation"] {
+	const inclinaison = mapInclinaison(props);
+
+	if (inclinaison === 0) return enveloppe.common.OrientationHorizontale;
+
 	switch (props.donnee_entree.enum_orientation_id) {
 		case "1":
 			return common.OrientationCardinale.enum.sud;
