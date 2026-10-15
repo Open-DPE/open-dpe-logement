@@ -1,27 +1,21 @@
-import { readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { readFile, readdir } from "node:fs/promises";
+import { dirname, join, parse } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const datadir = join(
-	dirname(fileURLToPath(import.meta.url)),
-	"..",
-	"data",
-	"json",
-);
+const root = join(dirname(fileURLToPath(import.meta.url)), "..", "data");
 
-export async function loadFixtures(type: "dpe" | "audit"): Promise<unknown[]> {
-	const filename = join(datadir, `${type}.json`);
+export type Fixture = { id: string; xml: string };
 
-	let data: unknown[] = [];
+export async function loadFixtures(type: "dpe" | "audit"): Promise<Fixture[]> {
+	const datadir = join(root, type);
+	const files = (await readdir(datadir))
+		.filter((file) => file.toLowerCase().endsWith(".xml"))
+		.sort();
 
-	try {
-		const file = await readFile(filename, "utf-8");
-		data = JSON.parse(file);
-	} catch (cause) {
-		throw new Error(
-			`Fixtures ${type} introuvables (${filename}). Générer avec : npm run build --workspace=@open-dpe-logement/ademe-fixtures`,
-			{ cause },
-		);
-	}
-	return data;
+	return await Promise.all(
+		files.map(async (file) => ({
+			id: parse(file).name,
+			xml: await readFile(join(datadir, file), "utf-8"),
+		})),
+	);
 }

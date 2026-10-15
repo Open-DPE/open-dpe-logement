@@ -1,33 +1,37 @@
 # @open-dpe-logement/ademe-fixtures
 
-Fixtures réelles issues de l'[observatoire DPE-Audit](https://observatoire-dpe-audit.ademe.fr/) (ADEME, open data `dpe03existant`) : XML sources versionnés, exposés sous forme d'objets JS (JSON généré via [`ademe-parser`](../ademe-parser)).
+Fixtures réelles issues de l'[observatoire DPE-Audit](https://observatoire-dpe-audit.ademe.fr/) (ADEME, open data `dpe03existant`)
 
-> Package privé (`private: true`), jamais publié : données de test uniquement. Chaque consommateur l'ajoute en devDependency (workspace npm).
+## Installation
+
+> Package privé (`private: true`) pour la réalisation des tests uniquement.
+
+```sh
+npm i -D @open-dpe-logement/ademe-fixtures
+```
 
 ## Usage
 
 ```ts
 import { loadFixtures } from "@open-dpe-logement/ademe-fixtures";
-import { dpe, audit } from "@open-dpe-logement/ademe-models";
+import { parseXML } from "@open-dpe-logement/ademe-parser";
+import { parse } from "@open-dpe-logement/ademe-models";
 
-const fixtures: dpe.DPELogementExistant[] = (await loadFixtures("dpe"))
-    .map((i) => dpe.DPELogementExistant.safeParse(i))
-
-const fixtures: audit.Audit[] = (await loadFixtures("audit"))
-    .map((i) => audit.Audit.safeParse(i))
+const fixtures = (await loadFixtures("dpe"))
+    .map((fixture) => ({ ...fixture, data: parseXML(fixture.xml) }))
+    .map((fixture) => ({ ...fixture, data: parse("dpe", fixture.data) }))
+const fixtures = (await loadFixtures("audit"))
+    .map((fixture) => ({ ...fixture, data: parseXML(fixture.xml) }))
+    .map((fixture) => ({ ...fixture, data: parse("audit", fixture.data) }))
 ```
 
 ## Commandes
 
 ```sh
-npm run generate # Génère les fixtures JSON
 npm run build
 npm run test
 ```
 
-## Périmètre
+## Ajouter une fixture
 
-- ✅ DPE Logement existant (v2 à v2.6)
-- ⏳ Audit
-- ❌ DPE Logement neuf
-- ❌ DPE Logement tertiaire
+Déposer le fichier XML brut dans `data/dpe/` ou `data/audit/`.
