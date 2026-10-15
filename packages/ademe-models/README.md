@@ -4,8 +4,6 @@ Modèles TypeScript pour les exports XML **DPE** produits par l'[observatoire DP
 
 Ce package fait le pont entre le XML réel tel que publié par l'ADEME et des types TypeScript exploitables : un XSD ADEME par version → un type `DPE` correspondant, plus un parseur qui normalise le XML brut vers la forme attendue par ces types.
 
-> Positionnement dans le monorepo : ce package modélise le **format d'échange ADEME/observatoire** (XML, un schéma par version XSD). Il est distinct de [`packages/schemas`](../schemas) et [`packages/models`](../models), qui portent le **schéma de données publiques du projet** (JSON Schema, doctrine propre à `open-dpe-logement`, voir la [convention de design](../../docs)). Un transformer XML ADEME → schéma interne s'appuiera sur ce package en amont.
-
 ## Installation
 
 ```sh
@@ -15,47 +13,48 @@ npm i @open-dpe-logement/ademe-models
 ## Usage
 
 ```ts
-import { dpe } from "@open-dpe-logement/ademe-models";
+import { parse } from "@open-dpe-logement/ademe-models";
 
-const input = {/** ... **/}
-const data = dpe.DPELogementExistant.parse(input);
-
-if (dpe.isDPEv2(data)) {}
-if (dpe.isDPEv22(data)) {}
-if (dpe.isDPEv23(data)) {}
-if (dpe.isDPEv24(data)) {}
-if (dpe.isDPEv25(data)) {}
-if (dpe.isDPEv26(data)) {}
-
+const parsed = parse("dpe", {});
+const parsed = parse("audit", {});
+if (parsed.success) console.log(parsed.data)
+else console.log(parsed.error)
 ```
 
-## Périmètre couvert
+## Commandes
 
-### Versions
+```sh
+npm run generate:enums # Génère les énumérations depuis la documentation de l'observatoire DPE-Audit
+npm run build
+npm run check-types
+npm run test
+```
 
-- ✅ DPEv2.xsd
-- ✅ DPEv2.2.xsd
-- ✅ DPEv2.3.xsd
-- ✅ DPEv2.4.xsd
-- ✅ DPEv2.5.xsd
-- ✅ DPEv2.6.xsd
-- ⏳ audit_v2.1.xsd
-- ⏳ audit_v2.2.xsd
-- ⏳ audit_v2.3.xsd
-- ⏳ audit_v2.4.xsd
-- ⏳ audit_v2.5.xsd
+## Périmètre
 
-### Modèles
-
+- ✅ Audit
+  - ✅ audit_v2.0.xsd
+  - ✅ audit_v2.1.xsd
+  - ✅ audit_v2.2.xsd
+  - ✅ audit_v2.3.xsd
+  - ✅ audit_v2.4.xsd
+  - ✅ audit_v2.5.xsd
 - ✅ DPE Logement existant
+  - ❌ v1.xsd
+  - ✅ v2.xsd
+  - ✅ v2.2.xsd
+  - ✅ v2.3.xsd
+  - ✅ v2.4.xsd
+  - ✅ v2.5.xsd
+  - ✅ v2.6.xsd
 - ❌ DPE Logement neuf
 - ❌ DPE Tertiaire
 
-## Origine des schémas (`doc/`)
+## Schémas de données publiques
 
-`doc/` conserve les XSD officiels ADEME tels que publiés, pour référence lors de la mise à jour des types.
+`schemas/` conserve les schémas XSD officiels ADEME tels que publiés, pour référence lors de la mise à jour des types.
 
-## Enums (génération)
+## Enums
 
 Les enums DPE (`src/dpe/enums.ts`) sont **générées**, pas écrites à la main :
 
@@ -69,34 +68,20 @@ npm run generate:enums:dpe
 
 ## Tests
 
-```sh
-npm test
-```
+Tests sur le corpus réel [`ademe-fixtures`](../ademe-fixtures) : chaque XML est normalisé par [`ademe-parser`](../ademe-parser) puis validé par le schéma. Pour chaque fixture :
 
-- Les fixtures sont des XML **réels**, un par cas, téléchargés depuis `https://observatoire-dpe-audit.ademe.fr/afficher-dpe/{numero_dpe}` (voir `tests/fixtures/dpe/README.md`)
-- Un dossier par version XSD (`tests/fixtures/dpe/v2/`, `v2.2/`, … `v2.6/`), chacun avec un `manifest.json` déclarant les fixtures attendues (`numero_dpe`, `version_dpe`, `critere`)
-- Les critères couverts : `maison_individuelle`, `appartement_individuel`, `immeuble_collectif`, `multi_generateurs`, et `champs_optionnels_absents` (déclaré mais pas encore instancié dans les manifests)
-- Une fixture listée dans `manifest.json` mais absente du dossier est **skip** (pas d'échec), pour permettre un ajout progressif — les fichiers XML doivent être ajoutés manuellement (ils ne sont pas générés)
-- Les tests vérifient des invariants structurels (types après parsing, collections toujours en tableau, cohérence `enum_version_id` ↔ dossier), **pas** l'exhaustivité des ~290 champs du schéma — voir le commentaire en tête de `tests/helpers/dpe-fixture-suite.ts`
-Pour ajouter un cas de test : déposer le XML dans le dossier de la version concernée, puis ajouter son entrée dans le `manifest.json` du dossier.
+| Vérification     | Attendu                                                         |
+| ---------------- | --------------------------------------------------------------- |
+| Parsing XML      | Succès                                                          |
+| Validation       | Succès (détail Zod en cas d'échec)                              |
+| `numero_dpe`     | Identique au nom du fichier source                              |
+| Anonymisation    | Aucun champ personnel (cf. [Anonymisation](#anonymisation))     |
 
-## Todo
-
-- [x] DPE (`dpe_v2.*.xsd`)
-- [ ] Audit (`audit_v2.*.xsd`)
+Chaque version XSD supportée doit être représentée par au moins une fixture. C'est ici, et nulle part ailleurs, que la conformité du corpus réel est vérifiée.
 
 ## Limites connues
 
 - `xsi:nil="true"` sur un élément nillable n'est pas géré explicitement par le parseur (les éditeurs observés omettent en général l'élément plutôt que d'utiliser `xsi:nil`) — à corriger si une fixture réelle l'exploite
-
-## Scripts
-
-| Commande                     | Effet                                                      |
-| ---------------------------- | ---------------------------------------------------------- |
-| `npm run build`              | Compile `src/` → `dist/` (types + JS, `tsc`)               |
-| `npm run check-types`        | Vérification TypeScript sans émission                      |
-| `npm test`                   | Lance la suite Vitest (fixtures réelles, skip si absentes) |
-| `npm run generate:enums:dpe` | Régénère `src/dpe/enums.ts` depuis `data/enums.dpe.json`   |
 
 ## Différences XML/Typescript
 
