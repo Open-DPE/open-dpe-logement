@@ -1,8 +1,6 @@
 # @open-dpe-logement/ademe-client
 
-Client HTTP typé pour l'API REST publique de l'[observatoire DPE-Audit](https://eu1.anypoint.mulesoft.com/exchange/portals/ademe/) (ADEME) : récupère le XML brut d'un DPE / Audit à partir de son numéro, le normalise en objet JS ([`ademe-parser`](../ademe-parser)) puis le valide contre les schémas ([`ademe-models`](../ademe-models)). `fetchDPE`/`fetchAudit` retournent directement l'objet validé, jamais le XML brut.
-
-> Positionnement dans le monorepo : ce package orchestre l'appel API et la politique de versions supportées (`NotSupportedError` sur les versions DPE/Audit 1.x, obsolètes). La normalisation XML → objet JS est déléguée à [`packages/ademe-parser`](../ademe-parser) (réutilisé tel quel par `ademe-models` pour ses propres tests sur fixtures, sans dépendre de ce package), et la validation de schéma à [`packages/ademe-models`](../ademe-models). La conversion vers le schéma interne du projet est à la charge de [`packages/ademe-mapper`](../ademe-mapper).
+Client HTTP de l'API publique de l'[observatoire DPE-Audit](https://eu1.anypoint.mulesoft.com/exchange/portals/ademe/).
 
 ## Installation
 
@@ -13,37 +11,43 @@ npm i @open-dpe-logement/ademe-client
 ## Usage
 
 ```ts
-import { fetchDPE, fetchAudit } from "@open-dpe-logement/ademe-client";
+import { fetchDPEAudit } from "@open-dpe-logement/ademe-client";
+import { parseXML } from "@open-dpe-logement/ademe-parser";
+import { parse } from "@open-dpe-logement/ademe-models";
 
-try {
-  const dpe = await fetchDPE("2233E1234567A", {
-    client_id: "xxxxxxx",
-    client_secret: "xxxxxxx",
-  });
-} catch (e) {
-  console.log(e)
-}
+const res = await fetchDPEAudit("dpe", "2233E1234567A", {
+  client_id: "xxxxxxx",
+  client_secret: "xxxxxxx",
+  timeoutMs: 5000, // optionnel, 5000 par défaut
+});
 
-try {
-  const audit = await fetchAudit("2233E1234567A", {
-    client_id: "xxxxxxx",
-    client_secret: "xxxxxxx",
-  });
-} catch (e) {
-  console.log(e)
+if (res.success) {
+  console.log(res.data); // XML brut, sans traitement
+} else {
+  console.log(res.error); // HttpError { code, status, reason, message }
 }
 ```
 
-## Tests
+## Erreurs
+
+| Code                     | Cas                                       | `status` |
+| ------------------------ | ----------------------------------------- | -------- |
+| `HTTP_BAD_REQUEST`       | 400                                       | 400      |
+| `HTTP_UNAUTHORIZED`      | 401, 403 (identifiants invalides)         | 401, 403 |
+| `HTTP_NOT_FOUND`         | 404 (numéro DPE/Audit inconnu)            | 404      |
+| `HTTP_TOO_MANY_REQUESTS` | 429 (quota dépassé)                       | 429      |
+| `HTTP_SERVER_ERROR`      | 5xx                                       | 5xx      |
+| `HTTP_ERROR`             | Tout autre statut non 200                 | statut   |
+| `HTTP_TIMEOUT`           | Délai `timeoutMs` dépassé                 | `null`   |
+| `HTTP_NETWORK_ERROR`     | Erreur réseau, DNS... (erreur en `cause`) | `null`   |
+
+`reason` et `message` reprennent `errorDetails` lorsque l'API retourne une erreur JSON documentée ; à défaut, `reason` vaut `null` et `message` un aperçu du corps (500 caractères au plus).
+
+## Commandes
 
 ```sh
 npm run test
+npm run build
+npm run check-types
+npm run test
 ```
-
-## Scripts
-
-| Commande              | Effet                                        |
-| --------------------- | -------------------------------------------- |
-| `npm run build`       | Compile `src/` → `dist/` (types + JS, `tsc`) |
-| `npm run check-types` | Vérification TypeScript sans émission        |
-| `npm run test`        | Lance la suite Vitest                        |
