@@ -1,8 +1,6 @@
 # @open-dpe-logement/ademe-parser
 
-Normalisation du XML brut de l'[observatoire DPE-Audit](https://observatoire-dpe-audit.ademe.fr/) (ADEME) vers un objet JS, selon la forme attendue par les types de [`ademe-models`](../ademe-models) (collections aplaties en tableaux, énumérations/références en string, `s_oui_non` en boolean).
-
-> Positionnement dans le monorepo : ce package ne fait que du XML → objet JS, sans connaissance du transport HTTP ([`ademe-client`](../ademe-client)) ni de la validation de schéma ([`ademe-models`](../ademe-models)). Séparé de ces deux packages pour que chacun puisse le consommer indépendamment sans dépendance circulaire — notamment `ademe-models`, qui s'en sert pour ses propres tests d'exhaustivité sur fixtures réelles, sans dépendre d'`ademe-client` (qui dépend déjà de `ademe-models`).
+Normalisation du XML brut de l'[observatoire DPE-Audit](https://observatoire-dpe-audit.ademe.fr/) (ADEME) vers un objet JS.
 
 ## Installation
 
@@ -10,16 +8,36 @@ Normalisation du XML brut de l'[observatoire DPE-Audit](https://observatoire-dpe
 npm i @open-dpe-logement/ademe-parser
 ```
 
+## Commandes
+
+```sh
+npm run build
+npm run check-types
+npm run test
+```
+
 ## Usage
 
 ```ts
-import { parse } from "@open-dpe-logement/ademe-parser";
+import { parseXML } from "@open-dpe-logement/ademe-parser";
+import { parse } from "@open-dpe-logement/ademe-models";
 
 const xml = "<dpe>...</dpe>"; // ou <audit>...</audit>
-const parsed = parse(xml); // objet JS brut, non typé, non validé
+const parsed = parseXML(xml); // Result<Record<string, unknown>> : objet JS brut, non validé
+
+if (parsed.success) {
+  const data = parse("dpe", parsed.data);
+} else {
+  console.log(parsed.error); // ParserError { code, message }
+}
 ```
 
-`parse()` ne valide rien : il produit un objet JS prêt à être passé à un schéma [`ademe-models`](../ademe-models) (`dpe.DPELogementExistant.parse(parsed)`, `audit.Audit.parse(parsed)`).
+## Erreurs
+
+| Code            | Cas                                                                                                   |
+| --------------- | ----------------------------------------------------------------------------------------------------- |
+| `MALFORMED_XML` | XML mal formé : vide, tronqué, balise non fermée, plusieurs racines (ligne et colonne dans `message`) |
+| `INVALID_XML`   | XML bien formé mais racine sans élément enfant (vide ou texte seul)                                   |
 
 ## Convention de normalisation
 
@@ -128,17 +146,3 @@ const value = {
 ## Limite connue
 
 Ne gère pas explicitement `xsi:nil="true"` sur les éléments nillable (à date, non observé dans les fixtures réelles : les éditeurs omettent en général l'élément plutôt que de le marquer `nil`).
-
-## Tests
-
-```sh
-npm run test
-```
-
-## Scripts
-
-| Commande              | Effet                                        |
-| --------------------- | -------------------------------------------- |
-| `npm run build`       | Compile `src/` → `dist/` (types + JS, `tsc`) |
-| `npm run check-types` | Vérification TypeScript sans émission        |
-| `npm run test`        | Lance la suite Vitest                        |

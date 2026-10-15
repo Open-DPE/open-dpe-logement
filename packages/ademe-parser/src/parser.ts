@@ -219,27 +219,37 @@ export function toBooleanValue(value: unknown): boolean | null {
 }
 
 /**
- * Normalise récursivement l'arbre issu de fast-xml-parser :
- * - force les tags de STRING_ONLY_TAGS à rester des chaînes
- * - arrondit les nombres à deux décimales (cf. `round`)
+ * Normalise récursivement une valeur de l'arbre issu de fast-xml-parser :
+ * tableau (éléments normalisés un à un), objet (cf. `normalizeNode`) ou
+ * scalaire (inchangé).
+ */
+function normalizeValue(value: unknown): unknown {
+	if (Array.isArray(value)) return value.map(normalizeValue);
+	if (isPlainObject(value)) return normalizeNode(value);
+	return value;
+}
+
+/** Objet au sens de l'arbre XML (élément porteur d'enfants), hors tableau. */
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Normalise un élément XML (objet) issu de fast-xml-parser :
+ * - convertit un contenu vide en `null`
+ * - applique les conversions par tag (STRING_ONLY_TAGS, REFERENCE_TAGS,
+ *   énumérations, BOOLEAN_TAGS)
  * - aplatit `<x_collection><x>...</x><x>...</x></x_collection>` (que
  *   fast-xml-parser restitue par défaut comme `{ x_collection: { x: [...] } }`)
  *   en `{ x_collection: [...] }`, pour matcher `Array<...>` des types TS.
  *   Une collection vide (`<x_collection></x_collection>` -> "") devient `[]`.
  */
-function normalize(node: unknown): unknown {
-	if (Array.isArray(node)) {
-		return node.map(normalize);
-	}
-	if (node === null || typeof node !== "object") {
-		return node;
-	}
-
+export function normalizeNode(
+	node: Record<string, unknown>,
+): Record<string, unknown> {
 	const result: Record<string, unknown> = {};
 
-	for (const [key, rawValue] of Object.entries(
-		node as Record<string, unknown>,
-	)) {
+	for (const [key, rawValue] of Object.entries(node)) {
 		// Les tags `*_collection` gèrent leur propre cas vide plus bas
 		// (-> []) : ne pas les court-circuiter ici en `null`.
 		if (rawValue === "" && !isCollectionTag(key)) {
@@ -263,21 +273,17 @@ function normalize(node: unknown): unknown {
 			continue;
 		}
 
-		const value = normalize(rawValue);
+		const value = normalizeValue(rawValue);
 
 		if (isCollectionTag(key)) {
 			const itemKey = key.slice(0, -COLLECTION_SUFFIX.length);
-			if (value === "" || value == null) {
-				result[key] = [];
-			} else if (Array.isArray(value)) {
+			if (Array.isArray(value)) {
 				result[key] = value;
-			} else if (
-				typeof value === "object" &&
-				itemKey in (value as Record<string, unknown>)
-			) {
-				const inner = (value as Record<string, unknown>)[itemKey];
+			} else if (isPlainObject(value) && itemKey in value) {
+				const inner = value[itemKey];
 				result[key] = Array.isArray(inner) ? inner : [inner];
 			} else {
+				// Collection vide ("" / null) ou sans élément du type attendu.
 				result[key] = [];
 			}
 			continue;
@@ -291,10 +297,14 @@ function normalize(node: unknown): unknown {
 const parser = new XMLParser({
 	ignoreAttributes: true,
 	ignoreDeclaration: true,
+	// `<?xml-stylesheet ...?>` & co : sans ce garde, l'instruction de
+	// traitement apparaît comme une clé de premier niveau, concurrente de la
+	// racine `<dpe>`/`<audit>`.
+	ignorePiTags: true,
 	attributeNamePrefix: "",
 	trimValues: true,
 	// STRING_ONLY_TAGS/REFERENCE_TAGS/enum_* : empêche fast-xml-parser de
-	// convertir la valeur en number *avant* qu'on la voie dans normalize().
+	// convertir la valeur en number *avant* qu'on la voie dans normalizeNode().
 	// Sans ça, "2.0" (ex. enum_version_id) devient le number 2 puis, une
 	// fois restauré en string, "2" — perte irréversible du zéro final
 	// (idem pour une référence purement numérique). Retourner `undefined`
@@ -328,77 +338,10 @@ const parser = new XMLParser({
 });
 
 /**
- * Champs personnels d'`administratif` exclus par doctrine d'anonymisation
- * (voir la section "Anonymisation" du README de `ademe-models`, doctrine
- * définie par ce package). Certains n'existent que dans une partie des
- * versions XSD (ex. `consentement_proprietaire` : DPEv2.3/2.4 uniquement,
- * `enum_consentement_formulaire_id` : DPEv2.5/2.6 uniquement) — la
- * suppression est sans effet, pas une erreur, quand le champ est déjà
- * absent. `diagnostiqueur`/`auditeur`/`information_formulaire_consentement`
- * sont des sous-arbres entiers (plusieurs champs personnels imbriqués),
- * supprimés en un bloc plutôt que champ par champ.
- *
- * `adresse_proprietaire` (adresse du propriétaire, pas son nom) suit la même
- * doctrine mais n'est pas un enfant direct d'`administratif` — imbriqué sous
- * `administratif.geolocalisation.adresses`, elle est supprimée séparément
- * dans `anonymize()` plutôt que via cette liste.
- *
- * Supprimé ici, au plus tôt dans le pipeline, pour qu'aucune donnée
- * personnelle ne transite au-delà de cette étape — pas seulement "non
- * modélisée" plus loin par le schéma Zod (qui aurait de toute façon
- * silencieusement ignoré ces clés, mais après qu'elles aient existé en
- * mémoire).
+ * Parse un document XML **bien formé** (cf. `XMLValidator`, appelé en amont
+ * par `parseXML`) en arbre brut fast-xml-parser, non normalisé : une clé par
+ * élément racine.
  */
-const ANONYMIZED_ADMINISTRATIF_KEYS = [
-	"nom_proprietaire",
-	"siren_proprietaire",
-	"nom_proprietaire_installation_commune",
-	"diagnostiqueur",
-	"auditeur",
-	"consentement_proprietaire",
-	"information_consentement_proprietaire",
-	"information_formulaire_consentement",
-	"enum_consentement_formulaire_id",
-	"enum_commanditaire_id",
-] as const;
-
-function anonymize(node: unknown): unknown {
-	if (typeof node !== "object" || node === null) return node;
-	const administratif = (node as Record<string, unknown>)["administratif"];
-	if (typeof administratif !== "object" || administratif === null) return node;
-	const admin = administratif as Record<string, unknown>;
-	for (const key of ANONYMIZED_ADMINISTRATIF_KEYS) {
-		delete admin[key];
-	}
-	// administratif.geolocalisation.adresses.adresse_proprietaire : imbriqué,
-	// pas un enfant direct d'`administratif` -- ne peut pas passer par
-	// ANONYMIZED_ADMINISTRATIF_KEYS (qui ne supprime qu'au premier niveau).
-	const geolocalisation = admin["geolocalisation"];
-	if (typeof geolocalisation === "object" && geolocalisation !== null) {
-		const adresses = (geolocalisation as Record<string, unknown>)["adresses"];
-		if (typeof adresses === "object" && adresses !== null) {
-			delete (adresses as Record<string, unknown>)["adresse_proprietaire"];
-		}
-	}
-	return node;
-}
-
-/**
- * Parse une ressource XML DPE/Audit en objet JS brut, normalisé pour
- * correspondre à la forme des types TS (collections aplaties en tableaux).
- *
- * Le XML a toujours un unique élément racine (`<dpe>` ou `<audit>`) : on le
- * déplie pour que ses champs se retrouvent directement au premier niveau de
- * l'objet retourné, comme attendu par les types `DPE`/`Audit`. Les attributs
- * XML de la racine (`id`, `hashkey`, `version`) ne sont pas mappés dans les
- * types `ademe-models` et ne sont donc pas conservés (`ignoreAttributes`).
- *
- * Limite connue : ne gère pas explicitement `xsi:nil="true"` sur les
- * éléments nillable. À affiner si des fixtures réelles l'utilisent
- * (à date, non observé : les éditeurs omettent en général l'élément).
- */
-export function parse(xml: string): unknown {
-	const parsed = parser.parse(xml) as Record<string, unknown>;
-	const [root] = Object.values(parsed);
-	return anonymize(normalize(root));
+export function parseTree(data: string): Record<string, unknown> {
+	return parser.parse(data) as Record<string, unknown>;
 }

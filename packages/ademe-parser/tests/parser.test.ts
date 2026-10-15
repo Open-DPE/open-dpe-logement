@@ -5,12 +5,12 @@ import {
 	isEnumTag,
 	isReferenceTag,
 	isStringOnlyTag,
-	parse,
 	toBooleanValue,
 	toEnumValue,
 	toReferenceValue,
 	toStringValue,
 } from "../src/parser.js";
+import { parseXML } from "../src/index.js";
 
 /**
  * Deux niveaux de tests :
@@ -18,23 +18,25 @@ import {
  *   - Unitaires, directement sur les fonctions pures exportées par
  *     `parser.ts` (`isStringOnlyTag`/`isReferenceTag`/`isEnumTag`/
  *     `isBooleanTag`/`isCollectionTag`, `toStringValue`/`toReferenceValue`/
- *     `toEnumValue`/`toBooleanValue`, `round`) : rapides, sans XML, couvrent
+ *     `toEnumValue`/`toBooleanValue`) : rapides, sans XML, couvrent
  *     les cas limites (valeur vide, `0`, types inattendus).
- *   - Via `parse()` sur des fragments XML minimaux : vérifient le câblage
- *     réel (que `normalize()` appelle la bonne fonction pour la bonne clé,
+ *   - Via `parseXML()` sur des fragments XML minimaux : vérifient le câblage
+ *     réel (que `normalizeNode()` appelle la bonne fonction pour la bonne clé,
  *     que `tagValueProcessor` empêche bien la coercion prématurée par
  *     fast-xml-parser). Ces fragments sont sans rapport avec un DPE réel ni
  *     un XSD précis : ils isolent le mécanisme de normalisation,
  *     indépendamment de la structure complète testée ailleurs sur les
- *     fixtures réelles (`ademe-models`/`ademe-client`). `normalize()`
+ *     fixtures réelles (`fixtures.test.ts`). `normalizeNode()`
  *     s'applique récursivement quelle que soit la profondeur : les tags
  *     d'intérêt sont donc placés à la racine de `<dpe>` par simplicité, sans
  *     respecter la position réelle du XSD.
  */
 
-/** Parse un fragment `<dpe>...</dpe>` et retourne l'objet brut, sans le typage `DPE`. */
+/** Parse un fragment `<dpe>...</dpe>` et retourne l'objet brut, en échouant si le parsing échoue. */
 function parseRaw(xml: string): Record<string, unknown> {
-	return parse(xml) as unknown as Record<string, unknown>;
+	const result = parseXML(xml);
+	if (!result.success) throw result.error;
+	return result.data;
 }
 
 describe("isStringOnlyTag / isReferenceTag / isEnumTag / isBooleanTag / isCollectionTag", () => {
@@ -100,7 +102,7 @@ describe("toStringValue", () => {
 		expect(toStringValue("abc")).toBe("abc");
 	});
 
-	it("préserve 0 en \"0\" plutôt qu'en null (0 est une valeur, pas une absence)", () => {
+	it('préserve 0 en "0" plutôt qu\'en null (0 est une valeur, pas une absence)', () => {
 		expect(toStringValue(0)).toBe("0");
 	});
 
@@ -120,7 +122,7 @@ describe("toReferenceValue", () => {
 		expect(toReferenceValue(123)).toBe("123");
 	});
 
-	it("préserve 0 en \"0\" plutôt qu'en null", () => {
+	it('préserve 0 en "0" plutôt qu\'en null', () => {
 		expect(toReferenceValue(0)).toBe("0");
 	});
 
@@ -165,12 +167,12 @@ describe("toEnumValue", () => {
 });
 
 describe("toBooleanValue", () => {
-	it("mappe 1 et \"1\" à true", () => {
+	it('mappe 1 et "1" à true', () => {
 		expect(toBooleanValue(1)).toBe(true);
 		expect(toBooleanValue("1")).toBe(true);
 	});
 
-	it("mappe 0 et \"0\" à false", () => {
+	it('mappe 0 et "0" à false', () => {
 		expect(toBooleanValue(0)).toBe(false);
 		expect(toBooleanValue("0")).toBe(false);
 	});
@@ -184,7 +186,7 @@ describe("toBooleanValue", () => {
 	});
 });
 
-describe("parser normalize() — STRING_ONLY_TAGS", () => {
+describe("normalizeNode() — STRING_ONLY_TAGS", () => {
 	it("préserve une valeur décimale (enum_version_id) en string plutôt que number", () => {
 		const dpe = parseRaw("<dpe><enum_version_id>2.6</enum_version_id></dpe>");
 
@@ -211,7 +213,7 @@ describe("parser normalize() — STRING_ONLY_TAGS", () => {
 	});
 });
 
-describe("parser normalize() — REFERENCE_TAGS", () => {
+describe("normalizeNode() — REFERENCE_TAGS", () => {
 	it("met en minuscule et retire les espaces superflus", () => {
 		const dpe = parseRaw("<dpe><reference>  ABC-123  </reference></dpe>");
 
@@ -228,8 +230,8 @@ describe("parser normalize() — REFERENCE_TAGS", () => {
 	});
 });
 
-describe("parser normalize() — enum_* (bout en bout)", () => {
-	it("préserve la valeur \"0\" d'une énumération réelle (consentement_formulaire)", () => {
+describe("normalizeNode() — enum_* (bout en bout)", () => {
+	it('préserve la valeur "0" d\'une énumération réelle (consentement_formulaire)', () => {
 		const dpe = parseRaw(
 			"<dpe><enum_consentement_formulaire_id>0</enum_consentement_formulaire_id></dpe>",
 		);
@@ -238,7 +240,7 @@ describe("parser normalize() — enum_* (bout en bout)", () => {
 	});
 });
 
-describe("parser normalize() — BOOLEAN_TAGS (bout en bout)", () => {
+describe("normalizeNode() — BOOLEAN_TAGS (bout en bout)", () => {
 	it("mappe 1/0 à true/false quelle que soit la coercion fast-xml-parser en amont", () => {
 		const dpe = parseRaw(
 			"<dpe><presence_joint>1</presence_joint><brasseur_air>0</brasseur_air></dpe>",
@@ -255,7 +257,7 @@ describe("parser normalize() — BOOLEAN_TAGS (bout en bout)", () => {
 	});
 });
 
-describe("parser normalize() — collections *_collection", () => {
+describe("normalizeNode() — collections *_collection", () => {
 	it("aplatit une collection à plusieurs éléments en tableau", () => {
 		const dpe = parseRaw(
 			"<dpe><mur_collection><mur><reference>A</reference></mur><mur><reference>B</reference></mur></mur_collection></dpe>",
@@ -281,7 +283,9 @@ describe("parser normalize() — collections *_collection", () => {
 	});
 
 	it("transforme une collection vide en tableau vide", () => {
-		const withEmptyTags = parseRaw("<dpe><mur_collection></mur_collection></dpe>");
+		const withEmptyTags = parseRaw(
+			"<dpe><mur_collection></mur_collection></dpe>",
+		);
 		const withSelfClosingTag = parseRaw("<dpe><mur_collection/></dpe>");
 
 		expect(withEmptyTags["mur_collection"]).toEqual([]);
@@ -299,49 +303,6 @@ describe("parser — attributs XML", () => {
 		expect(dpe["id"]).toBeUndefined();
 		expect(dpe["hashkey"]).toBeUndefined();
 		expect(dpe["version"]).toBeUndefined();
-	});
-});
-
-describe("parse() — anonymisation (administratif)", () => {
-	it("supprime les champs personnels connus, en conservant le reste de administratif", () => {
-		const dpe = parseRaw(
-			"<dpe><administratif>" +
-				"<nom_proprietaire>Jean Dupont</nom_proprietaire>" +
-				"<siren_proprietaire>123456789</siren_proprietaire>" +
-				"<nom_proprietaire_installation_commune>Copro X</nom_proprietaire_installation_commune>" +
-				"<consentement_proprietaire>1</consentement_proprietaire>" +
-				"<information_consentement_proprietaire><nom>Jean</nom></information_consentement_proprietaire>" +
-				"<information_formulaire_consentement><nom_formulaire>F</nom_formulaire></information_formulaire_consentement>" +
-				"<diagnostiqueur><nom_diagnostiqueur>Martin</nom_diagnostiqueur><mail_diagnostiqueur>a@b.fr</mail_diagnostiqueur></diagnostiqueur>" +
-				"<enum_version_id>2.6</enum_version_id>" +
-				"</administratif></dpe>",
-		);
-		const administratif = dpe["administratif"] as Record<string, unknown>;
-
-		expect(administratif["nom_proprietaire"]).toBeUndefined();
-		expect(administratif["siren_proprietaire"]).toBeUndefined();
-		expect(administratif["nom_proprietaire_installation_commune"]).toBeUndefined();
-		expect(administratif["consentement_proprietaire"]).toBeUndefined();
-		expect(administratif["information_consentement_proprietaire"]).toBeUndefined();
-		expect(administratif["information_formulaire_consentement"]).toBeUndefined();
-		expect(administratif["diagnostiqueur"]).toBeUndefined();
-		// Le reste de administratif (non concerné par l'anonymisation) survit.
-		expect(administratif["enum_version_id"]).toBe("2.6");
-	});
-
-	it("supprime auditeur (variante Audit du même sous-arbre)", () => {
-		const audit = parseRaw(
-			"<audit><administratif><auditeur><nom_auditeur>Martin</nom_auditeur></auditeur><enum_version_audit_id>2.5</enum_version_audit_id></administratif></audit>",
-		);
-		const administratif = audit["administratif"] as Record<string, unknown>;
-
-		expect(administratif["auditeur"]).toBeUndefined();
-		expect(administratif["enum_version_audit_id"]).toBe("2.5");
-	});
-
-	it("ne lève pas d'erreur si administratif ou les champs à anonymiser sont absents", () => {
-		expect(() => parseRaw("<dpe><foo>bar</foo></dpe>")).not.toThrow();
-		expect(() => parseRaw("<dpe><administratif><foo>bar</foo></administratif></dpe>")).not.toThrow();
 	});
 });
 
