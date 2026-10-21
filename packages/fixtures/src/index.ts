@@ -1,0 +1,19 @@
+import { readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { diagnostic } from "@open-dpe-logement/models";
+
+const datadir = join(dirname(fileURLToPath(import.meta.url)), "..", "data");
+
+export async function loadFixtures(): Promise<Array<diagnostic.Diagnostic>> {
+	const filename = join(datadir, "fixtures.json");
+	try {
+		const file = await readFile(filename, "utf-8");
+		return JSON.parse(file);
+	} catch (cause) {
+		throw new Error(
+			`Fixtures introuvables (${filename}). Générer avec : npm run build --workspace=@open-dpe-logement/fixtures`,
+			{ cause },
+		);
+	}
+}
