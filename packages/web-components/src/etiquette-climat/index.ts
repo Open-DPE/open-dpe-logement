@@ -1,4 +1,4 @@
-import * as models from "@open-dpe-logement/models";
+import * as models from "@open-dpe-logement/schemas";
 import { ETIQUETTE_CLIMAT_COLORS } from "../shared/colors.js";
 import { define, BaseIllustration } from "../shared/components.js";
 

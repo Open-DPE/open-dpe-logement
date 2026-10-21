@@ -1,4 +1,4 @@
-import * as models from "@open-dpe-logement/models";
+import * as models from "@open-dpe-logement/schemas";
 
 export const PERFORMANCE_COLORS = {
 	A: "#2CAF85",

@@ -1,4 +1,4 @@
-import * as models from "@open-dpe-logement/models";
+import * as models from "@open-dpe-logement/schemas";
 import { define } from "../shared/components.js";
 
 const MAP: Record<string, Record<string, string>> = {};

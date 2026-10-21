@@ -1,4 +1,4 @@
-import * as models from "@open-dpe-logement/models";
+import * as models from "@open-dpe-logement/schemas";
 import { define, DynamicIcon } from "../shared/components.js";
 
 const A = `<path d="M16.5907 22L15.1954 17.2571H8.69303L7.29768 22H3L9.41861 2H14.6651L21 22H16.5907ZM11.9861 5.98572H11.8465L9.69768 13.5571H14.1628L11.9861 5.98572Z" fill="white"/>`;

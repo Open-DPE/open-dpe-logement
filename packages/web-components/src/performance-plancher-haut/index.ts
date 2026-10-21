@@ -1,4 +1,4 @@
-import { enveloppe } from "@open-dpe-logement/models";
+import { enveloppe } from "@open-dpe-logement/schemas";
 import { PERFORMANCE_COLORS } from "../shared/colors";
 import { define, BasePerformance } from "../shared/components.js";
 
