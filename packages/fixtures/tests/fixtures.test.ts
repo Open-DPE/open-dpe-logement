@@ -1,29 +1,30 @@
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { diagnostic } from "@open-dpe-logement/models";
 import { loadFixtures } from "../src/index.js";
 
-const fixturesFile = join(
-	dirname(fileURLToPath(import.meta.url)),
-	"..",
-	"data",
-	"fixtures.json",
-);
+/**
+ * Nombre minimal de fixtures attendu : corpus DPE v2.2 à v2.6 transformé par
+ * `import` (1 023 à date). Une baisse sous ce seuil signale une régression
+ * de la couverture d'`import`.
+ */
+const MIN_FIXTURES = 1000;
 
-function countSources(): number {
-	if (!existsSync(fixturesFile)) return 0;
-	const content = JSON.parse(readFileSync(fixturesFile, "utf-8"));
-	return content.length;
-}
+const fixtures = await loadFixtures();
 
 describe("fixtures", () => {
-	const count = countSources();
-	it(
-		"expose autant de fixtures que dans le fichier source - " + count,
-		async () => {
-			const fixtures = await loadFixtures();
-			expect(fixtures).toHaveLength(count);
-		},
-	);
+	it(`expose au moins ${MIN_FIXTURES} fixtures`, () => {
+		expect(fixtures.length).toBeGreaterThanOrEqual(MIN_FIXTURES);
+	});
+
+	it("chaque fixture est un diagnostic valide", () => {
+		const invalides = fixtures
+			.map((fixture) => ({
+				id: fixture.id,
+				result: diagnostic.Diagnostic.safeParse(fixture),
+			}))
+			.filter(({ result }) => !result.success)
+			.map(({ id, result }) => `${id} : ${result.error?.message}`);
+
+		expect(invalides).toEqual([]);
+	});
 });

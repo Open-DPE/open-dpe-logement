@@ -6,10 +6,10 @@ Fixtures de données d'entrée utilisées pour les tests.
 
 ```ts
 import { loadFixtures } from "@open-dpe-logement/fixtures";
-import { diagnosic } from "@open-dpe-logement/models";
+import { diagnostic } from "@open-dpe-logement/models";
 
-const fixtures: diagnosic.Diagnostic[] = (await loadFixtures())
-    .map((i) => diagnosic.Diagnostic.safeParse(i))
+const fixtures: diagnostic.Diagnostic[] = (await loadFixtures())
+    .map((i) => diagnostic.Diagnostic.safeParse(i))
     .filter((i) => i.success)
     .map((i) => i.data)
 ```
