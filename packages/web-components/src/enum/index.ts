@@ -13,7 +13,7 @@ MAP["usage"] = {
 	[models.common.Usage.enum.ecs]: "Eau chaude sanitaire",
 	[models.common.Usage.enum.refroidissement]: "Refroidissement",
 	[models.common.Usage.enum.eclairage]: "Éclairage",
-	[models.common.Usage.enum.auxiliaire]: "Auxiliaire",
+	[models.common.Usage.enum.auxiliaires]: "Auxiliaires",
 };
 
 MAP["type-batiment"] = {
@@ -76,23 +76,18 @@ MAP["etiquette"] = {
 };
 
 MAP["mois"] = {
-	[models.common.Mois.enum.Janvier]: "Janvier",
-	[models.common.Mois.enum.Février]: "Février",
-	[models.common.Mois.enum.Mars]: "Mars",
-	[models.common.Mois.enum.Avril]: "Avril",
-	[models.common.Mois.enum.Mai]: "Mai",
-	[models.common.Mois.enum.Juin]: "Juin",
-	[models.common.Mois.enum.Juillet]: "Juillet",
-	[models.common.Mois.enum.Août]: "Août",
-	[models.common.Mois.enum.Septembre]: "Septembre",
-	[models.common.Mois.enum.Octobre]: "Octobre",
-	[models.common.Mois.enum.Novembre]: "Novembre",
-	[models.common.Mois.enum.Décembre]: "Décembre",
-};
-
-MAP["type-diagnostic"] = {
-	[models.diagnostic.TypeDiagnostic.enum.batiment]: "Bâtiment",
-	[models.diagnostic.TypeDiagnostic.enum.logement]: "Logement",
+	[models.common.Mois.enum.janvier]: "Janvier",
+	[models.common.Mois.enum.fevrier]: "Février",
+	[models.common.Mois.enum.mars]: "Mars",
+	[models.common.Mois.enum.avril]: "Avril",
+	[models.common.Mois.enum.mai]: "Mai",
+	[models.common.Mois.enum.juin]: "Juin",
+	[models.common.Mois.enum.juillet]: "Juillet",
+	[models.common.Mois.enum.aout]: "Août",
+	[models.common.Mois.enum.septembre]: "Septembre",
+	[models.common.Mois.enum.octobre]: "Octobre",
+	[models.common.Mois.enum.novembre]: "Novembre",
+	[models.common.Mois.enum.decembre]: "Décembre",
 };
 
 MAP["confort-ete"] = {
@@ -114,43 +109,40 @@ MAP["chauffage.systeme.type"] = {
 };
 
 MAP["chauffage.type-generateur"] = {
-	[models.chauffage.generateur.TypeGenerateur.enum.chaudiere]: "Chaudière",
-	[models.chauffage.generateur.TypeGenerateur.enum.convecteur_bi_jonction]:
+	[models.chauffage.generateur.Type.enum.chaudiere]: "Chaudière",
+	[models.chauffage.generateur.Type.enum.convecteur_bi_jonction]:
 		"Convecteur bi-jonction",
-	[models.chauffage.generateur.TypeGenerateur.enum.convecteur_electrique]:
+	[models.chauffage.generateur.Type.enum.convecteur_electrique]:
 		"Convecteur électrique",
-	[models.chauffage.generateur.TypeGenerateur.enum
-		.panneau_rayonnant_electrique]: "Panneau rayonnant électrique",
-	[models.chauffage.generateur.TypeGenerateur.enum
-		.plafond_rayonnant_electrique]: "Plafond rayonnant électrique",
-	[models.chauffage.generateur.TypeGenerateur.enum
-		.plancher_rayonnant_electrique]: "Plancher rayonnant électrique",
-	[models.chauffage.generateur.TypeGenerateur.enum.radiateur_electrique]:
+	[models.chauffage.generateur.Type.enum.panneau_rayonnant_electrique]:
+		"Panneau rayonnant électrique",
+	[models.chauffage.generateur.Type.enum.plafond_rayonnant_electrique]:
+		"Plafond rayonnant électrique",
+	[models.chauffage.generateur.Type.enum.plancher_rayonnant_electrique]:
+		"Plancher rayonnant électrique",
+	[models.chauffage.generateur.Type.enum.radiateur_electrique]:
 		"Radiateur électrique",
-	[models.chauffage.generateur.TypeGenerateur.enum
-		.radiateur_electrique_accumulation]: "Radiateur électrique à accumulation",
-	[models.chauffage.generateur.TypeGenerateur.enum.generateur_air_chaud]:
+	[models.chauffage.generateur.Type.enum.radiateur_electrique_accumulation]:
+		"Radiateur électrique à accumulation",
+	[models.chauffage.generateur.Type.enum.generateur_air_chaud]:
 		"Générateur d'air chaud",
-	[models.chauffage.generateur.TypeGenerateur.enum.pac_air_air]:
+	[models.chauffage.generateur.Type.enum.pac_air_air]:
 		"Pompe à chaleur air / air",
-	[models.chauffage.generateur.TypeGenerateur.enum.pac_air_eau]:
+	[models.chauffage.generateur.Type.enum.pac_air_eau]:
 		"Pompe à chaleur air / eau",
-	[models.chauffage.generateur.TypeGenerateur.enum.pac_eau_eau]:
+	[models.chauffage.generateur.Type.enum.pac_eau_eau]:
 		"Pompe à chaleur eau / eau",
-	[models.chauffage.generateur.TypeGenerateur.enum.pac_eau_glycolee_eau]:
+	[models.chauffage.generateur.Type.enum.pac_eau_glycolee_eau]:
 		"Pompe à chaleur eau glycolée / eau",
-	[models.chauffage.generateur.TypeGenerateur.enum.pac_geothermique]:
+	[models.chauffage.generateur.Type.enum.pac_geothermique]:
 		"Pompe à chaleur géothermique",
-	[models.chauffage.generateur.TypeGenerateur.enum.cuisiniere]: "Cuisinière",
-	[models.chauffage.generateur.TypeGenerateur.enum.foyer_ferme]: "Foyer fermé",
-	[models.chauffage.generateur.TypeGenerateur.enum.insert]: "Insert",
-	[models.chauffage.generateur.TypeGenerateur.enum.poele]: "Poêle",
-	[models.chauffage.generateur.TypeGenerateur.enum.poele_bouilleur]:
-		"Poêle boulleur",
-	[models.chauffage.generateur.TypeGenerateur.enum.radiateur_gaz]:
-		"Radiateur gaz",
-	[models.chauffage.generateur.TypeGenerateur.enum.reseau_chaleur]:
-		"Réseau de chaleur",
+	[models.chauffage.generateur.Type.enum.cuisiniere]: "Cuisinière",
+	[models.chauffage.generateur.Type.enum.foyer_ferme]: "Foyer fermé",
+	[models.chauffage.generateur.Type.enum.insert]: "Insert",
+	[models.chauffage.generateur.Type.enum.poele]: "Poêle",
+	[models.chauffage.generateur.Type.enum.poele_bouilleur]: "Poêle boulleur",
+	[models.chauffage.generateur.Type.enum.radiateur_gaz]: "Radiateur gaz",
+	[models.chauffage.generateur.Type.enum.reseau_chaleur]: "Réseau de chaleur",
 };
 
 MAP["chauffage.mode-combustion"] = {
@@ -161,18 +153,9 @@ MAP["chauffage.mode-combustion"] = {
 		"Condensation",
 };
 
-MAP["chauffage.position-chaudiere"] = {
-	[models.chauffage.generateur.PositionChaudiere.enum.chaudiere_murale]:
-		"Chaudière murale",
-	[models.chauffage.generateur.PositionChaudiere.enum.chaudiere_sol]:
-		"Chaudière au sol",
-};
-
 MAP["chauffage.label-generateur"] = {
-	[models.chauffage.generateur.LabelGenerateur.enum.flamme_verte]:
-		"Flamme verte",
-	[models.chauffage.generateur.LabelGenerateur.enum.nf_performance]:
-		"NF Performance",
+	[models.chauffage.generateur.Label.enum.flamme_verte]: "Flamme verte",
+	[models.chauffage.generateur.Label.enum.nf_performance]: "NF Performance",
 };
 
 MAP["chauffage.type-distribution"] = {
@@ -183,59 +166,49 @@ MAP["chauffage.type-distribution"] = {
 };
 
 MAP["chauffage.temperature-distribution"] = {
-	[models.chauffage.emetteur.TemperatureDistribution.enum.basse]:
-		"Basse température",
-	[models.chauffage.emetteur.TemperatureDistribution.enum.moyenne]:
+	[models.chauffage.TemperatureDistribution.enum.basse]: "Basse température",
+	[models.chauffage.TemperatureDistribution.enum.moyenne]:
 		"Moyenne température",
-	[models.chauffage.emetteur.TemperatureDistribution.enum.haute]:
-		"Haute température",
+	[models.chauffage.TemperatureDistribution.enum.haute]: "Haute température",
 };
 
 MAP["chauffage.type-emetteur"] = {
-	[models.chauffage.emetteur.TypeEmetteur.enum.plancher_chauffant]:
+	[models.chauffage.emetteur.Type.enum.plancher_chauffant]:
 		"Plancher chauffant",
-	[models.chauffage.emetteur.TypeEmetteur.enum.plafond_chauffant]:
-		"Plafond chauffant",
-	[models.chauffage.emetteur.TypeEmetteur.enum.radiateur_monotube]:
+	[models.chauffage.emetteur.Type.enum.plafond_chauffant]: "Plafond chauffant",
+	[models.chauffage.emetteur.Type.enum.radiateur_monotube]:
 		"Radiateur monotube",
-	[models.chauffage.emetteur.TypeEmetteur.enum.radiateur_bitube]:
-		"Radiateur bitube",
-	[models.chauffage.emetteur.TypeEmetteur.enum.radiateur]: "Radiateur",
-	[models.chauffage.emetteur.TypeEmetteur.enum.autres]: "Autres",
+	[models.chauffage.emetteur.Type.enum.radiateur_bitube]: "Radiateur bitube",
+	[models.chauffage.emetteur.Type.enum.radiateur]: "Radiateur",
+	[models.chauffage.emetteur.Type.enum.autres]: "Autres",
 };
 
-/**
- * `type_emission` est une valeur calculée par le moteur (cf.
- * `engine/rules/chauffage/emission`), pas un enum exposé par
- * `@open-dpe-logement/models` : les clés sont reprises telles quelles du
- * dictionnaire de doctrine (`chauffage:type-emission`).
- */
 MAP["chauffage.type-emission"] = {
-	radiateur: "Radiateur",
-	air_souffle: "Air soufflé",
-	plancher_chauffant: "Plancher chauffant",
-	plafond_chauffant: "Plafond chauffant",
+	[models.chauffage.TypeEmission.enum.radiateur]: "Radiateur",
+	[models.chauffage.TypeEmission.enum.air_souffle]: "Air soufflé",
+	[models.chauffage.TypeEmission.enum.plancher_chauffant]: "Plancher chauffant",
+	[models.chauffage.TypeEmission.enum.plafond_chauffant]: "Plafond chauffant",
 };
 
 MAP["chauffage.type-programmation"] = {
-	[models.chauffage.installation.TypeProgrammation.enum.absent]:
+	[models.chauffage.systeme.TypeProgrammation.enum.absent]:
 		"Absence de programmation",
-	[models.chauffage.installation.TypeProgrammation.enum
+	[models.chauffage.systeme.TypeProgrammation.enum
 		.central_sans_minimum_temperature]:
 		"Programmation centrale sans minimum de température",
-	[models.chauffage.installation.TypeProgrammation.enum
+	[models.chauffage.systeme.TypeProgrammation.enum
 		.central_avec_minimum_temperature]:
 		"Programmation centrale avec minimum de température",
-	[models.chauffage.installation.TypeProgrammation.enum
+	[models.chauffage.systeme.TypeProgrammation.enum
 		.central_collectif_sans_detection_presence]:
 		"Programmation centrale collective",
-	[models.chauffage.installation.TypeProgrammation.enum
+	[models.chauffage.systeme.TypeProgrammation.enum
 		.central_collectif_avec_detection_presence]:
 		"Programmation centrale collective avec détection de présence",
-	[models.chauffage.installation.TypeProgrammation.enum
+	[models.chauffage.systeme.TypeProgrammation.enum
 		.terminal_avec_minimum_temperature]:
 		"Programmation par pièce avec minimum de température",
-	[models.chauffage.installation.TypeProgrammation.enum
+	[models.chauffage.systeme.TypeProgrammation.enum
 		.terminal_avec_minimum_temperature_detection_presence]:
 		"Programmation par pièce avec minimum de température et détection de présence",
 };
@@ -249,26 +222,22 @@ MAP["chauffage.usage-solaire"] = {
 // --- ECS ---
 
 MAP["ecs:type-generateur"] = {
-	[models.ecs.generateur.TypeGenerateur.enum.chauffe_eau]: "Chauffe eau",
-	[models.ecs.generateur.TypeGenerateur.enum.chaudiere]: "Chaudière",
-	[models.ecs.generateur.TypeGenerateur.enum.cet_air_ambiant]:
+	[models.ecs.generateur.Type.enum.chauffe_eau]: "Chauffe eau",
+	[models.ecs.generateur.Type.enum.chaudiere]: "Chaudière",
+	[models.ecs.generateur.Type.enum.cet_air_ambiant]:
 		"Chauffe eau thermodynamique sur air ambiant",
-	[models.ecs.generateur.TypeGenerateur.enum.cet_air_exterieur]:
+	[models.ecs.generateur.Type.enum.cet_air_exterieur]:
 		"Chauffe eau thermodynamique sur air extérieur",
-	[models.ecs.generateur.TypeGenerateur.enum.cet_air_extrait]:
+	[models.ecs.generateur.Type.enum.cet_air_extrait]:
 		"Chauffe eau thermodynamique sur air extrait",
-	[models.ecs.generateur.TypeGenerateur.enum.pac_air_eau]:
-		"Pompe à chaleur air / eau",
-	[models.ecs.generateur.TypeGenerateur.enum.pac_eau_eau]:
-		"Pompe à chaleur eau / eau",
-	[models.ecs.generateur.TypeGenerateur.enum.pac_eau_glycolee_eau]:
+	[models.ecs.generateur.Type.enum.pac_air_eau]: "Pompe à chaleur air / eau",
+	[models.ecs.generateur.Type.enum.pac_eau_eau]: "Pompe à chaleur eau / eau",
+	[models.ecs.generateur.Type.enum.pac_eau_glycolee_eau]:
 		"Pompe à chaleur eau glycolée / eau",
-	[models.ecs.generateur.TypeGenerateur.enum.pac_geothermique]:
+	[models.ecs.generateur.Type.enum.pac_geothermique]:
 		"Pompe à chaleur géothermique",
-	[models.ecs.generateur.TypeGenerateur.enum.poele_bouilleur]:
-		"Poêle bouilleur",
-	[models.ecs.generateur.TypeGenerateur.enum.reseau_chaleur]:
-		"Réseau de chaleur",
+	[models.ecs.generateur.Type.enum.poele_bouilleur]: "Poêle bouilleur",
+	[models.ecs.generateur.Type.enum.reseau_chaleur]: "Réseau de chaleur",
 };
 
 MAP["ecs:mode-combustion"] = {
@@ -278,33 +247,16 @@ MAP["ecs:mode-combustion"] = {
 	[models.ecs.generateur.ModeCombustion.enum.condensation]: "Condensation",
 };
 
-MAP["ecs:position-chauffe-eau"] = {
-	[models.ecs.generateur.PositionChauffeEau.enum.chauffe_eau_vertical]:
-		"Chauffe eau vertical",
-	[models.ecs.generateur.PositionChauffeEau.enum.chauffe_eau_horizontal]:
-		"Chauffe eau horizontal",
-};
-
 MAP["ecs:label-generateur"] = {
-	[models.ecs.generateur.LabelGenerateur.enum.ne_performance_a]:
-		"NE Performance - A",
-	[models.ecs.generateur.LabelGenerateur.enum.ne_performance_b]:
-		"NE Performance - B",
-	[models.ecs.generateur.LabelGenerateur.enum.ne_performance_c]:
-		"NE Performance - C",
+	[models.ecs.generateur.Label.enum.ne_performance_a]: "NE Performance - A",
+	[models.ecs.generateur.Label.enum.ne_performance_b]: "NE Performance - B",
+	[models.ecs.generateur.Label.enum.ne_performance_c]: "NE Performance - C",
 };
 
 MAP["ecs:bouclage-reseau"] = {
 	[models.ecs.systeme.BouclageReseau.enum.non_boucle]: "Réseau non bouclé",
 	[models.ecs.systeme.BouclageReseau.enum.boucle]: "Réseau bouclé",
 	[models.ecs.systeme.BouclageReseau.enum.trace]: "Réseau tracé",
-};
-
-MAP["ecs:type-stockage"] = {
-	[models.ecs.generateur.TypeStockage.enum.integre]:
-		"Stockage intégré à la production",
-	[models.ecs.generateur.TypeStockage.enum.independant]:
-		"Stockage indépendant de la production",
 };
 
 MAP["ecs:usage-solaire"] = {
@@ -403,15 +355,15 @@ MAP["batiment:typologie-appartement"] = {
 // --- Production ---
 
 MAP["production:usage-electricite"] = {
-	[models.production.UsageElectricite.enum.chauffage]: "Chauffage",
-	[models.production.UsageElectricite.enum.refroidissement]: "Refroidissement",
-	[models.production.UsageElectricite.enum.ecs]: "Eau chaude sanitaire",
-	[models.production.UsageElectricite.enum.eclairage]: "Eclairage",
-	[models.production.UsageElectricite.enum.auxiliaires_ventilation]:
+	[models.production.Usage.enum.chauffage]: "Chauffage",
+	[models.production.Usage.enum.refroidissement]: "Refroidissement",
+	[models.production.Usage.enum.ecs]: "Eau chaude sanitaire",
+	[models.production.Usage.enum.eclairage]: "Eclairage",
+	[models.production.Usage.enum.auxiliaires_ventilation]:
 		"Auxiliaires de ventilation",
-	[models.production.UsageElectricite.enum.auxiliaires_distribution]:
+	[models.production.Usage.enum.auxiliaires_distribution]:
 		"Auxiliaires de distribution",
-	[models.production.UsageElectricite.enum.autres]: "Autres",
+	[models.production.Usage.enum.autres]: "Autres",
 };
 
 // --- Enveloppe ---
@@ -421,11 +373,6 @@ MAP["enveloppe:inertie"] = {
 	[models.enveloppe.common.Inertie.enum.moyenne]: "Moyenne",
 	[models.enveloppe.common.Inertie.enum.lourde]: "Lourde",
 	[models.enveloppe.common.Inertie.enum.tres_lourde]: "Très lourde",
-};
-
-MAP["enveloppe:exposition"] = {
-	[models.enveloppe.Exposition.enum.simple]: "Exposition simple",
-	[models.enveloppe.Exposition.enum.multiple]: "Exposition multiple",
 };
 
 MAP["enveloppe:orientation-paroi"] = {
@@ -471,52 +418,51 @@ MAP["enveloppe:paroi:type-pose"] = {
 	[models.enveloppe.common.TypePose.enum.tunnel]: "Tunnel",
 };
 
-MAP["enveloppe:mur:type"] = {
-	[models.enveloppe.mur.MateriauMur.enum.pierre_moellons]: "Pierre ou moellons",
-	[models.enveloppe.mur.MateriauMur.enum.pierre_moellons_avec_remplissage]:
+MAP["enveloppe:mur:materiau"] = {
+	[models.enveloppe.mur.Materiau.enum.pierre_moellons]: "Pierre ou moellons",
+	[models.enveloppe.mur.Materiau.enum.pierre_moellons_avec_remplissage]:
 		"Pierre ou moellons avec remplissage",
-	[models.enveloppe.mur.MateriauMur.enum.pise_ou_beton_terre]:
+	[models.enveloppe.mur.Materiau.enum.pise_ou_beton_terre]:
 		"Pise ou béton terre",
-	[models.enveloppe.mur.MateriauMur.enum.pan_bois_sans_remplissage]:
+	[models.enveloppe.mur.Materiau.enum.pan_bois_sans_remplissage]:
 		"Pan bois sans remplissage",
-	[models.enveloppe.mur.MateriauMur.enum.pan_bois_avec_remplissage]:
+	[models.enveloppe.mur.Materiau.enum.pan_bois_avec_remplissage]:
 		"Pan bois avec remplissage",
-	[models.enveloppe.mur.MateriauMur.enum.bois_rondin]: "Bois rondin",
-	[models.enveloppe.mur.MateriauMur.enum.brique_pleine_simple]:
+	[models.enveloppe.mur.Materiau.enum.bois_rondin]: "Bois rondin",
+	[models.enveloppe.mur.Materiau.enum.brique_pleine_simple]:
 		"Brique pleine simple",
-	[models.enveloppe.mur.MateriauMur.enum.brique_pleine_double_avec_lame_air]:
+	[models.enveloppe.mur.Materiau.enum.brique_pleine_double_avec_lame_air]:
 		"Brique pleine double avec lame d'air",
-	[models.enveloppe.mur.MateriauMur.enum.brique_creuse]: "Brique creuse",
-	[models.enveloppe.mur.MateriauMur.enum.bloc_beton_plein]: "Bloc béton plein",
-	[models.enveloppe.mur.MateriauMur.enum.bloc_beton_creux]: "Bloc béton creux",
-	[models.enveloppe.mur.MateriauMur.enum.beton_banche]: "Béton banché",
-	[models.enveloppe.mur.MateriauMur.enum.beton_machefer]: "Béton machefer",
-	[models.enveloppe.mur.MateriauMur.enum.brique_terre_cuite_alveolaire]:
+	[models.enveloppe.mur.Materiau.enum.brique_creuse]: "Brique creuse",
+	[models.enveloppe.mur.Materiau.enum.bloc_beton_plein]: "Bloc béton plein",
+	[models.enveloppe.mur.Materiau.enum.bloc_beton_creux]: "Bloc béton creux",
+	[models.enveloppe.mur.Materiau.enum.beton_banche]: "Béton banché",
+	[models.enveloppe.mur.Materiau.enum.beton_machefer]: "Béton machefer",
+	[models.enveloppe.mur.Materiau.enum.brique_terre_cuite_alveolaire]:
 		"Brique terre cuite alvéolaire",
-	[models.enveloppe.mur.MateriauMur.enum
+	[models.enveloppe.mur.Materiau.enum
 		.sandwich_beton_isolant_beton_sans_isolation_rapportee]:
 		"Mur sandwich béton isolant et béton sans isolation rapportée",
-	[models.enveloppe.mur.MateriauMur.enum.cloison_platre]: "Cloison de plâtre",
-	[models.enveloppe.mur.MateriauMur.enum.ossature_bois_sans_remplissage]:
+	[models.enveloppe.mur.Materiau.enum.cloison_platre]: "Cloison de plâtre",
+	[models.enveloppe.mur.Materiau.enum.ossature_bois_sans_remplissage]:
 		"Ossature bois sans remplissage",
-	[models.enveloppe.mur.MateriauMur.enum
+	[models.enveloppe.mur.Materiau.enum
 		.ossature_bois_avec_remplissage_tout_venant]:
 		"Ossature bois avec remplissage tout venant",
-	[models.enveloppe.mur.MateriauMur.enum
-		.ossature_bois_avec_remplissage_isolant]:
+	[models.enveloppe.mur.Materiau.enum.ossature_bois_avec_remplissage_isolant]:
 		"Ossature bois avec remplissage isolant",
-	[models.enveloppe.mur.MateriauMur.enum.beton_cellulaire]: "Béton cellulaire",
+	[models.enveloppe.mur.Materiau.enum.beton_cellulaire]: "Béton cellulaire",
 };
 
 MAP["enveloppe:mur:type-doublage"] = {
-	[models.enveloppe.mur.TypeDoublage.enum.sans_doublage]: "Sans doublage",
-	[models.enveloppe.mur.TypeDoublage.enum.indetermine]:
+	[models.enveloppe.mur.Doublage.enum.sans_doublage]: "Sans doublage",
+	[models.enveloppe.mur.Doublage.enum.indetermine]:
 		"Doublage rapporté de nature indéterminé",
-	[models.enveloppe.mur.TypeDoublage.enum.lame_air_inferieur_15mm]:
+	[models.enveloppe.mur.Doublage.enum.lame_air_inferieur_15mm]:
 		"Doublage rapporté avec lame d'air inférieure à 15mm",
-	[models.enveloppe.mur.TypeDoublage.enum.lame_air_superieur_15mm]:
+	[models.enveloppe.mur.Doublage.enum.lame_air_superieur_15mm]:
 		"Doublage rapporté avec lame d'air supérieure à 15mm",
-	[models.enveloppe.mur.TypeDoublage.enum.materiaux_connu]:
+	[models.enveloppe.mur.Doublage.enum.materiaux_connu]:
 		"Doublage rapporté avec un matériau de doublage connu (plâtre, brique, bois)",
 };
 
