@@ -42,11 +42,6 @@ export const InertieParoi = z.enum({
 
 export type InertieParoi = z.infer<typeof InertieParoi>;
 
-/**
- * Classe d'inertie thermique du bâtiment/niveau (4 classes 3CL-DPE) — champ calculé,
- * pas de liste fermée explicite dans le schéma (x-enum: enveloppe:inertie sans `enum`),
- * valeurs reprises de l'implémentation existante (méthode 3CL-DPE).
- */
 export const Inertie = z.enum({
 	tres_lourde: "tres_lourde",
 	lourde: "lourde",
@@ -56,14 +51,12 @@ export const Inertie = z.enum({
 
 export type Inertie = z.infer<typeof Inertie>;
 
-export const OrientationHorizontale = "horizontale" as const;
-
-/**
- * @see https://schemas.open-dpe.fr/enveloppe/paroi#/$defs/orientation
- */
-export const OrientationParoi = z.union([
-	OrientationCardinale,
-	z.literal(OrientationHorizontale),
-]);
+export const OrientationParoi = z.enum({
+	[OrientationCardinale.enum.nord]: "nord",
+	[OrientationCardinale.enum.sud]: "sud",
+	[OrientationCardinale.enum.est]: "est",
+	[OrientationCardinale.enum.ouest]: "ouest",
+	horizontale: "horizontale",
+});
 
 export type OrientationParoi = z.infer<typeof OrientationParoi>;

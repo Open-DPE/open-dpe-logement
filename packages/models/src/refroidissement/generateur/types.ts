@@ -1,69 +1,63 @@
 import * as z from "zod";
-import { Energie } from "../../common/enums.js";
-import {
-	id,
-	description,
-	annee_installation,
-	nombre_positif,
-	non_applicable,
-	Consommations,
-} from "../../common/types.js";
-import {
-	TypeGenerateur,
-	EnergieRefroidissement,
-	TypeGenerateurPac,
-} from "./enums.js";
+import { id, non_applicable, Consommation } from "../../common/types.js";
+import { TypeGenerateur, EnergieRefroidissement } from "./enums.js";
 
 export const GenerateurBase = z.object({
 	id,
-	description,
+	description: z.string(),
 	type: TypeGenerateur,
 	energie: EnergieRefroidissement,
-	annee_installation,
-	seer: nombre_positif.nullable().default(null),
-	reseau_froid_id: z.string().nullable().default(null),
+	annee_installation: z.number().int().nullable(),
+	seer: z.number().positive().nullable(),
+	reseau_froid_id: z.string().nullable(),
 });
 
-export const GenerateurPAC = GenerateurBase.extend({
-	type: TypeGenerateurPac,
-	energie: EnergieRefroidissement.extract(["electricite"]),
+export const Pac = GenerateurBase.extend({
+	type: TypeGenerateur.extract([
+		TypeGenerateur.enum.pac_air_air,
+		TypeGenerateur.enum.pac_air_eau,
+		TypeGenerateur.enum.pac_eau_eau,
+		TypeGenerateur.enum.pac_eau_glycolee_eau,
+		TypeGenerateur.enum.pac_geothermique,
+		TypeGenerateur.enum.autre_systeme_thermodynamique,
+	]),
+	energie: EnergieRefroidissement.extract([
+		EnergieRefroidissement.enum.electricite,
+	]),
 	reseau_froid_id: non_applicable,
 });
 
-export const GenerateurClimatiseur = GenerateurBase.extend({
-	type: TypeGenerateur.extract(["autre"]),
-	energie: EnergieRefroidissement.exclude(["reseau_froid"]),
+export const Climatiseur = GenerateurBase.extend({
+	type: TypeGenerateur.extract([TypeGenerateur.enum.autre]),
+	energie: EnergieRefroidissement.exclude([
+		EnergieRefroidissement.enum.reseau_froid,
+	]),
 	reseau_froid_id: non_applicable,
 });
 
-export const GenerateurReseauFroid = GenerateurBase.extend({
-	type: TypeGenerateur.extract(["reseau_froid"]),
-	energie: EnergieRefroidissement.extract(["reseau_froid"]),
+export const ReseauFroid = GenerateurBase.extend({
+	type: TypeGenerateur.extract([TypeGenerateur.enum.reseau_froid]),
+	energie: EnergieRefroidissement.extract([
+		EnergieRefroidissement.enum.reseau_froid,
+	]),
 });
 
-export const Generateur = z.union([
-	GenerateurPAC,
-	GenerateurClimatiseur,
-	GenerateurReseauFroid,
-]);
+export const Generateur = z.union([Pac, Climatiseur, ReseauFroid]);
 
-export const GenerateurData = z.object({
-	rdim: z.number().min(0),
-	eer: z.number().min(0),
-	consommations: Consommations,
-});
-
-export const GenerateurWithData = z.intersection(
+export const GenerateurPerformance = z.intersection(
 	Generateur,
 	z.object({
-		data: GenerateurData,
+		data: z.object({
+			eer: z.number(),
+			rdim: z.number(),
+			consommations: z.array(Consommation),
+		}),
 	}),
 );
 
 export type Generateur = z.infer<typeof Generateur>;
+export type GenerateurPerformance = z.infer<typeof GenerateurPerformance>;
 export type GenerateurBase = z.infer<typeof GenerateurBase>;
-export type GenerateurPAC = z.infer<typeof GenerateurPAC>;
-export type GenerateurClimatiseur = z.infer<typeof GenerateurClimatiseur>;
-export type GenerateurReseauFroid = z.infer<typeof GenerateurReseauFroid>;
-export type GenerateurData = z.infer<typeof GenerateurData>;
-export type GenerateurWithData = z.infer<typeof GenerateurWithData>;
+export type Pac = z.infer<typeof Pac>;
+export type Climatiseur = z.infer<typeof Climatiseur>;
+export type ReseauFroid = z.infer<typeof ReseauFroid>;

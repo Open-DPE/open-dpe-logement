@@ -1,140 +1,153 @@
 import { describe, expect, it } from "vitest";
+
+import { TypeMasque } from "../../src/enveloppe/masque/enums.js";
+
 import {
 	Masque,
+	MasqueLointain,
 	MasqueLointainHomogene,
 	MasqueLointainNonHomogene,
-	MasqueProcheParoiLaterale,
-	MasqueProcheFondBalconOuLoggias,
+	MasquePerformance,
+	MasqueProche,
 	MasqueProcheBalconOuAuvent,
+	MasqueProcheFondBalconOuLoggias,
+	MasqueProcheParoiLaterale,
+} from "../../src/enveloppe/masque/types.js";
+
+import {
+	isMasqueLointain,
 	isMasqueLointainHomogene,
 	isMasqueLointainNonHomogene,
-	isMasqueProcheParoiLaterale,
-	isMasqueProcheFondBalconOuLoggias,
+	isMasqueProche,
 	isMasqueProcheBalconOuAuvent,
-	type MasqueBase,
-} from "../../src/enveloppe/masque/index.js";
+	isMasqueProcheFondBalconOuLoggias,
+	isMasqueProcheParoiLaterale,
+} from "../../src/enveloppe/masque/guards.js";
 
-const HOMOGENE: MasqueLointainHomogene = {
-	id: "550e8400-e29b-41d4-a716-446655440001",
-	description: "Masque lointain homogène",
-	type: "homogene",
-	hauteur: 20,
-	profondeur: null,
-	secteur: null,
-};
+import {
+	MASQUE_LOINTAIN_HOMOGENE,
+	MASQUE_LOINTAIN_NON_HOMOGENE,
+	MASQUE_PROCHE_BALCON_OU_AUVENT,
+	MASQUE_PROCHE_FOND_BALCON_OU_LOGGIAS,
+	MASQUE_PROCHE_PAROI_LATERALE,
+	withPerformance,
+} from "./masque.fixtures.js";
+import { expectGuard } from "./utils.js";
 
-const NON_HOMOGENE: MasqueLointainNonHomogene = {
-	...HOMOGENE,
-	id: "550e8400-e29b-41d4-a716-446655440002",
-	type: "non_homogene",
-	secteur: "central",
-};
-
-const PAROI_LATERALE: MasqueProcheParoiLaterale = {
-	id: "550e8400-e29b-41d4-a716-446655440003",
-	description: "Paroi latérale sans obstacle au sud",
-	type: "paroi_laterale_sans_obstacle_au_sud",
-	hauteur: null,
-	profondeur: null,
-	secteur: null,
-};
-
-const FOND_BALCON: MasqueProcheFondBalconOuLoggias = {
-	id: "550e8400-e29b-41d4-a716-446655440004",
-	description: "Fond de balcon",
-	type: "fond_balcon",
-	hauteur: null,
-	profondeur: 1.5,
-	secteur: null,
-};
-
-const BALCON_OU_AUVENT: MasqueProcheBalconOuAuvent = {
-	id: "550e8400-e29b-41d4-a716-446655440005",
-	description: "Balcon ou auvent",
-	type: "balcon_ou_auvent",
-	hauteur: null,
-	profondeur: 1,
-	secteur: null,
-};
-
-describe("Masque — chaque branche de l'union valide (safeParse)", () => {
-	it.each([
-		["MasqueLointainHomogene", MasqueLointainHomogene, HOMOGENE],
-		["MasqueLointainNonHomogene", MasqueLointainNonHomogene, NON_HOMOGENE],
-		["MasqueProcheParoiLaterale", MasqueProcheParoiLaterale, PAROI_LATERALE],
-		["MasqueProcheFondBalconOuLoggias", MasqueProcheFondBalconOuLoggias, FOND_BALCON],
-		["MasqueProcheBalconOuAuvent", MasqueProcheBalconOuAuvent, BALCON_OU_AUVENT],
-	] as const)("%s", (_label, schema, fixture) => {
-		expect(schema.safeParse(fixture).success).toBe(true);
-		expect(Masque.safeParse(fixture).success).toBe(true);
-	});
-});
-
-describe("Masque — hauteur bornée en ]0, 90[", () => {
-	it("accepte hauteur=89.9", () => {
-		expect(MasqueLointainHomogene.safeParse({ ...HOMOGENE, hauteur: 89.9 }).success).toBe(true);
-	});
-
-	it("rejette hauteur=90 (borne exclusive)", () => {
-		expect(MasqueLointainHomogene.safeParse({ ...HOMOGENE, hauteur: 90 }).success).toBe(false);
-	});
-
-	it("rejette hauteur=0 (nombre_positif exclut 0)", () => {
-		expect(MasqueLointainHomogene.safeParse({ ...HOMOGENE, hauteur: 0 }).success).toBe(false);
-	});
-});
-
-describe("Masque — profondeur strictement positive", () => {
-	it("rejette profondeur=0", () => {
-		expect(MasqueProcheFondBalconOuLoggias.safeParse({ ...FOND_BALCON, profondeur: 0 }).success).toBe(
-			false,
+describe("Fixtures valides", () => {
+	it("MASQUE_LOINTAIN_HOMOGENE valide MasqueLointainHomogene", () => {
+		const value = MASQUE_LOINTAIN_HOMOGENE;
+		expect(MasqueLointainHomogene.safeParse(value).success).toBe(true);
+		expect(MasqueLointain.safeParse(value).success).toBe(true);
+		expect(Masque.safeParse(value).success).toBe(true);
+		expect(MasquePerformance.safeParse(withPerformance(value)).success).toBe(
+			true,
 		);
 	});
-
-	it("rejette profondeur négative", () => {
-		expect(MasqueProcheBalconOuAuvent.safeParse({ ...BALCON_OU_AUVENT, profondeur: -1 }).success).toBe(
-			false,
+	it("MASQUE_LOINTAIN_NON_HOMOGENE valide MasqueLointainNonHomogene", () => {
+		const value = MASQUE_LOINTAIN_NON_HOMOGENE;
+		expect(MasqueLointainNonHomogene.safeParse(value).success).toBe(true);
+		expect(MasqueLointain.safeParse(value).success).toBe(true);
+		expect(Masque.safeParse(value).success).toBe(true);
+		expect(MasquePerformance.safeParse(withPerformance(value)).success).toBe(
+			true,
+		);
+	});
+	it("MASQUE_PROCHE_PAROI_LATERALE valide MasqueProcheParoiLaterale", () => {
+		const value = MASQUE_PROCHE_PAROI_LATERALE;
+		expect(MasqueProcheParoiLaterale.safeParse(value).success).toBe(true);
+		expect(MasqueProche.safeParse(value).success).toBe(true);
+		expect(Masque.safeParse(value).success).toBe(true);
+		expect(MasquePerformance.safeParse(withPerformance(value)).success).toBe(
+			true,
+		);
+	});
+	it("MASQUE_PROCHE_FOND_BALCON_OU_LOGGIAS valide MasqueProcheFondBalconOuLoggias", () => {
+		const value = MASQUE_PROCHE_FOND_BALCON_OU_LOGGIAS;
+		expect(MasqueProcheFondBalconOuLoggias.safeParse(value).success).toBe(true);
+		expect(MasqueProche.safeParse(value).success).toBe(true);
+		expect(Masque.safeParse(value).success).toBe(true);
+		expect(MasquePerformance.safeParse(withPerformance(value)).success).toBe(
+			true,
+		);
+	});
+	it("MASQUE_PROCHE_BALCON_OU_AUVENT valide MasqueProcheBalconOuAuvent", () => {
+		const value = MASQUE_PROCHE_BALCON_OU_AUVENT;
+		expect(MasqueProcheBalconOuAuvent.safeParse(value).success).toBe(true);
+		expect(MasqueProche.safeParse(value).success).toBe(true);
+		expect(Masque.safeParse(value).success).toBe(true);
+		expect(MasquePerformance.safeParse(withPerformance(value)).success).toBe(
+			true,
 		);
 	});
 });
 
-describe("Masque — non_applicable forcés par branche", () => {
-	it("rejette MasqueLointainHomogene avec profondeur renseignée", () => {
-		expect(MasqueLointainHomogene.safeParse({ ...HOMOGENE, profondeur: 1 }).success).toBe(false);
-	});
+describe("Guards", () => {
+	const build = (type: TypeMasque) =>
+		({ ...MASQUE_LOINTAIN_HOMOGENE, type }) as Masque;
+	const TYPES = TypeMasque.options;
 
-	it("rejette MasqueLointainHomogene avec secteur renseigné", () => {
-		expect(MasqueLointainHomogene.safeParse({ ...HOMOGENE, secteur: "central" }).success).toBe(false);
+	it("isMasqueLointain", () => {
+		expect(isMasqueLointain(MASQUE_LOINTAIN_HOMOGENE)).toBe(true);
+		expect(isMasqueLointain(MASQUE_PROCHE_BALCON_OU_AUVENT)).toBe(false);
+		expectGuard(isMasqueLointain, build, TYPES, ["homogene", "non_homogene"]);
 	});
-
-	it("rejette MasqueLointainNonHomogene sans secteur (requis pour cette branche)", () => {
-		expect(MasqueLointainNonHomogene.safeParse({ ...NON_HOMOGENE, secteur: null }).success).toBe(false);
+	it("isMasqueProche", () => {
+		expect(isMasqueProche(MASQUE_PROCHE_PAROI_LATERALE)).toBe(true);
+		expect(isMasqueProche(MASQUE_LOINTAIN_NON_HOMOGENE)).toBe(false);
+		expectGuard(isMasqueProche, build, TYPES, [
+			"fond_balcon",
+			"fond_et_flanc_loggias",
+			"balcon_ou_auvent",
+			"paroi_laterale_sans_obstacle_au_sud",
+			"paroi_laterale_avec_obstacle_au_sud",
+		]);
 	});
-
-	it("rejette MasqueProcheParoiLaterale avec hauteur renseignée", () => {
-		expect(MasqueProcheParoiLaterale.safeParse({ ...PAROI_LATERALE, hauteur: 10 }).success).toBe(false);
+	it("isMasqueLointainHomogene", () => {
+		expect(isMasqueLointainHomogene(MASQUE_LOINTAIN_HOMOGENE)).toBe(true);
+		expect(isMasqueLointainHomogene(MASQUE_LOINTAIN_NON_HOMOGENE)).toBe(false);
+		expectGuard(isMasqueLointainHomogene, build, TYPES, ["homogene"]);
 	});
-
-	it("rejette MasqueProcheFondBalconOuLoggias avec hauteur renseignée", () => {
-		expect(MasqueProcheFondBalconOuLoggias.safeParse({ ...FOND_BALCON, hauteur: 10 }).success).toBe(
+	it("isMasqueLointainNonHomogene", () => {
+		expect(isMasqueLointainNonHomogene(MASQUE_LOINTAIN_NON_HOMOGENE)).toBe(
+			true,
+		);
+		expect(isMasqueLointainNonHomogene(MASQUE_LOINTAIN_HOMOGENE)).toBe(false);
+		expectGuard(isMasqueLointainNonHomogene, build, TYPES, ["non_homogene"]);
+	});
+	it("isMasqueProcheParoiLaterale", () => {
+		expect(isMasqueProcheParoiLaterale(MASQUE_PROCHE_PAROI_LATERALE)).toBe(
+			true,
+		);
+		expect(isMasqueProcheParoiLaterale(MASQUE_PROCHE_BALCON_OU_AUVENT)).toBe(
 			false,
 		);
+		expectGuard(isMasqueProcheParoiLaterale, build, TYPES, [
+			"paroi_laterale_sans_obstacle_au_sud",
+			"paroi_laterale_avec_obstacle_au_sud",
+		]);
 	});
-
-	it("rejette MasqueProcheBalconOuAuvent sans profondeur (requise pour cette branche)", () => {
-		expect(MasqueProcheBalconOuAuvent.safeParse({ ...BALCON_OU_AUVENT, profondeur: null }).success).toBe(
-			false,
+	it("isMasqueProcheFondBalconOuLoggias", () => {
+		expect(
+			isMasqueProcheFondBalconOuLoggias(MASQUE_PROCHE_FOND_BALCON_OU_LOGGIAS),
+		).toBe(true);
+		expect(
+			isMasqueProcheFondBalconOuLoggias(MASQUE_PROCHE_BALCON_OU_AUVENT),
+		).toBe(false);
+		expectGuard(isMasqueProcheFondBalconOuLoggias, build, TYPES, [
+			"fond_balcon",
+			"fond_et_flanc_loggias",
+		]);
+	});
+	it("isMasqueProcheBalconOuAuvent", () => {
+		expect(isMasqueProcheBalconOuAuvent(MASQUE_PROCHE_BALCON_OU_AUVENT)).toBe(
+			true,
 		);
-	});
-});
-
-describe("Guards Masque", () => {
-	it("distingue les 5 branches par type", () => {
-		expect(isMasqueLointainHomogene(HOMOGENE as MasqueBase)).toBe(true);
-		expect(isMasqueLointainNonHomogene(NON_HOMOGENE as MasqueBase)).toBe(true);
-		expect(isMasqueProcheParoiLaterale(PAROI_LATERALE as MasqueBase)).toBe(true);
-		expect(isMasqueProcheFondBalconOuLoggias(FOND_BALCON as MasqueBase)).toBe(true);
-		expect(isMasqueProcheBalconOuAuvent(BALCON_OU_AUVENT as MasqueBase)).toBe(true);
-		expect(isMasqueLointainHomogene(NON_HOMOGENE as MasqueBase)).toBe(false);
+		expect(
+			isMasqueProcheBalconOuAuvent(MASQUE_PROCHE_FOND_BALCON_OU_LOGGIAS),
+		).toBe(false);
+		expectGuard(isMasqueProcheBalconOuAuvent, build, TYPES, [
+			"balcon_ou_auvent",
+		]);
 	});
 });

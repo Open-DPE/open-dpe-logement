@@ -1,46 +1,21 @@
-import { TypeGenerateur, TypeGenerateurPac } from "./enums.js";
+import { TypeGenerateur } from "./enums.js";
+import type { Generateur, Pac, Climatiseur, ReseauFroid } from "./types.js";
 
-import {
-	Generateur,
-	GenerateurBase,
-	GenerateurPAC,
-	GenerateurClimatiseur,
-	GenerateurReseauFroid,
-} from "./types.js";
-
-export function isGenerateur(value: GenerateurBase): value is Generateur {
+export function isPac(value: Generateur): value is Pac {
 	return (
-		isGenerateurPAC(value) ||
-		isGenerateurClimatiseur(value) ||
-		isGenerateurReseauFroid(value)
+		value.type === TypeGenerateur.enum.pac_air_air ||
+		value.type === TypeGenerateur.enum.pac_air_eau ||
+		value.type === TypeGenerateur.enum.pac_eau_eau ||
+		value.type === TypeGenerateur.enum.pac_eau_glycolee_eau ||
+		value.type === TypeGenerateur.enum.pac_geothermique ||
+		value.type === TypeGenerateur.enum.autre_systeme_thermodynamique
 	);
 }
 
-export function isGenerateurPAC(value: GenerateurBase): value is GenerateurPAC {
-	return isTypeGenerateurPac(value.type);
-}
-
-export function isGenerateurClimatiseur(
-	value: GenerateurBase,
-): value is GenerateurClimatiseur {
+export function isClimatiseur(value: Generateur): value is Climatiseur {
 	return value.type === TypeGenerateur.enum.autre;
 }
 
-export function isGenerateurReseauFroid(
-	value: GenerateurBase,
-): value is GenerateurReseauFroid {
+export function isReseauFroid(value: Generateur): value is ReseauFroid {
 	return value.type === TypeGenerateur.enum.reseau_froid;
-}
-
-export function isTypeGenerateurPac(
-	value: TypeGenerateur,
-): value is TypeGenerateurPac {
-	return (
-		value === TypeGenerateur.enum.pac_air_air ||
-		value === TypeGenerateur.enum.pac_air_eau ||
-		value === TypeGenerateur.enum.pac_eau_eau ||
-		value === TypeGenerateur.enum.pac_eau_glycolee_eau ||
-		value === TypeGenerateur.enum.pac_geothermique ||
-		value === TypeGenerateur.enum.autre_systeme_thermodynamique
-	);
 }

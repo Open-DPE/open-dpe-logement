@@ -1,66 +1,60 @@
 import * as z from "zod";
-import {
-	Adresse,
-	description,
-	annee,
-	surface,
-	hauteur,
-} from "../common/types.js";
-import { TypeBatiment, ZoneClimatique } from "./enums.js";
+import { TypeBatiment } from "./enums.js";
 import { Appartement } from "./appartement/types.js";
 
-export const Logement = z.object({
-	description,
-	surface_habitable: surface,
-	hauteur_sous_plafond: hauteur,
+/**
+ * TODO: implémenter validation de l'adresse depuis la Base Adresse Nationale
+ */
+export const Adresse = z.object({
+	ban_id: z.string().nullable(),
+	nom: z.string(),
+	code_postal: z.string().regex(/^\d{5}$/),
+	code_insee: z.string().regex(/^\d[A-Z0-9]\d{3}$/),
+	commune: z.string(),
 });
 
 export const BatimentBase = z.object({
 	type: TypeBatiment,
-	annee_construction: annee,
-	annee_renovation: annee.nullable().default(null),
-	altitude: z.number().int().min(-1000).max(10000),
-	logements: z.number().int().min(1),
-	surface_habitable: surface,
-	hauteur_sous_plafond: hauteur,
+	annee_construction: z.number().int(),
+	annee_renovation: z.number().int().nullable(),
+	altitude: z.number().int().gte(-1000).lte(10000),
+	logements: z.number().int().gte(1),
+	surface_habitable: z.number().positive(),
+	hauteur_sous_plafond: z.number().positive(),
 	materiaux_anciens: z.boolean(),
-	rnb_id: z.string().nullable().default(null),
+	rnb_id: z.string().nullable(),
 	adresse: Adresse,
 	appartements_visites: z.array(Appartement),
-	logement: Logement.nullable(),
 });
 
 export const Maison = BatimentBase.extend({
-	type: TypeBatiment.extract(["maison"]),
+	type: TypeBatiment.extract([TypeBatiment.enum.maison]),
 	logements: z.union([z.literal(1), z.literal(2)]),
 	appartements_visites: z.array(z.never()),
 });
 
 export const Immeuble = BatimentBase.extend({
-	type: TypeBatiment.extract(["immeuble"]),
-	logements: z.number().int().min(3),
+	type: TypeBatiment.extract([TypeBatiment.enum.immeuble]),
+	logements: z.number().int().gte(3),
 });
 
 export const Batiment = z.union([Maison, Immeuble]);
 
-export const BatimentData = z.object({
-	sh: z.number(),
-	hsp: z.number(),
-	ratio_proratisation: z.number(),
-	zone_climatique: ZoneClimatique,
-});
-
-export const BatimentWithData = z.intersection(
+export const BatimentPerformance = z.intersection(
 	Batiment,
 	z.object({
-		data: BatimentData,
+		data: z.object({
+			ratio_proratisation: z.number(),
+			sh: z.number(),
+			sh_moyenne: z.number(),
+			hsp: z.number(),
+		}),
 	}),
 );
 
 export type Batiment = z.infer<typeof Batiment>;
+export type BatimentPerformance = z.infer<typeof BatimentPerformance>;
 export type BatimentBase = z.infer<typeof BatimentBase>;
-export type BatimentData = z.infer<typeof BatimentData>;
-export type BatimentWithData = z.infer<typeof BatimentWithData>;
 export type Maison = z.infer<typeof Maison>;
 export type Immeuble = z.infer<typeof Immeuble>;
-export type Logement = z.infer<typeof Logement>;
+export type Adresse = z.infer<typeof Adresse>;

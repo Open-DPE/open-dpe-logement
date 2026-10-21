@@ -1,24 +1,23 @@
 import * as z from "zod";
-import { id, description, surface } from "../../common/types.js";
+import { id, Consommation } from "../../common/types.js";
+import { Systeme, SystemePerformance } from "../systeme/types.js";
 
 export const Installation = z.object({
 	id,
-	description,
-	surface,
-	generateurs: z.array(id).min(1),
+	description: z.string(),
+	surface: z.number().positive(),
+	systemes: z.array(Systeme).min(1),
 });
 
-export const InstallationData = z.object({
-	rdim: z.number().min(0),
-});
-
-export const InstallationWithData = z.intersection(
-	Installation,
-	z.object({
-		data: InstallationData,
+export const InstallationPerformance = Installation.extend({
+	systemes: z.array(SystemePerformance).min(1),
+	data: z.object({
+		consommations: z.array(Consommation),
+		bfr: z.number(),
+		caux: z.number(),
+		rdim: z.number(),
 	}),
-);
+});
 
 export type Installation = z.infer<typeof Installation>;
-export type InstallationData = z.infer<typeof InstallationData>;
-export type InstallationWithData = z.infer<typeof InstallationWithData>;
+export type InstallationPerformance = z.infer<typeof InstallationPerformance>;

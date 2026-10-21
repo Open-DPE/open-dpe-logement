@@ -1,95 +1,75 @@
 import * as z from "zod";
-import {
-	id,
-	description,
-	non_applicable,
-	surface,
-	inclinaison,
-} from "../../../common/types.js";
-import { Mitoyennete } from "../../common/enums.js";
+import { id, inclinaison, non_applicable } from "../../../common/types.js";
+import { Mitoyennete, OrientationParoi } from "../../common/enums.js";
 import { TypeVitrage, MateriauBaie } from "../../baie/enums.js";
 
-/**
- * @see https://schemas.open-dpe.fr/enveloppe/local-non-chauffe/baie#/$defs/position
- */
 export const PositionBase = z.object({
-	surface,
+	surface: z.number().positive(),
 	mitoyennete: Mitoyennete,
-	orientation: z.union([
-		z.enum(["nord", "est", "sud", "ouest"]),
-		z.literal("horizontale"),
-	]),
+	orientation: OrientationParoi,
 	inclinaison,
 });
 
 export const PositionVerticale = PositionBase.extend({
 	inclinaison: inclinaison.min(1),
-	orientation: z.enum(["nord", "est", "sud", "ouest"]),
+	orientation: OrientationParoi.exclude([OrientationParoi.enum.horizontale]),
 });
 
 export const PositionHorizontale = PositionBase.extend({
 	inclinaison: z.literal(0),
-	orientation: z.literal("horizontale"),
+	orientation: OrientationParoi.extract([OrientationParoi.enum.horizontale]),
 });
 
 export const Position = z.union([PositionVerticale, PositionHorizontale]);
 
-export type Position = z.infer<typeof Position>;
-export type PositionBase = z.infer<typeof PositionBase>;
-export type PositionVerticale = z.infer<typeof PositionVerticale>;
-export type PositionHorizontale = z.infer<typeof PositionHorizontale>;
-
-export const BaieData = z.object({
-	aue: z.number(),
-	aiu: z.number(),
-	sst: z.number(),
-	t: z.number(),
-});
-
-export type BaieData = z.infer<typeof BaieData>;
-
-/**
- * @see https://schemas.open-dpe.fr/enveloppe/local-non-chauffe/baie
- * Point de vigilance schéma : `presence_rupteur_pont_thermique` n'est pas dans le
- * `required` du schéma (contrairement à la doctrine « toute propriété toujours
- * présente ») — modélisé ici comme toujours présent et nullable, par cohérence
- * avec le reste du domaine.
- */
 export const BaieBase = z.object({
 	id,
-	description,
-	type_vitrage: TypeVitrage.nullable().default(null),
-	materiau_menuiserie: MateriauBaie.nullable().default(null),
-	presence_rupteur_pont_thermique: z.boolean().nullable().default(null),
+	description: z.string(),
+	type_vitrage: TypeVitrage.nullable(),
+	materiau_menuiserie: MateriauBaie.nullable(),
+	rupteur_pont_thermique: z.boolean().nullable(),
 	position: Position,
 });
 
 export const BaieVitree = BaieBase.extend({
-	type_vitrage: TypeVitrage.extract(["brique_verre", "polycarbonate"]),
+	type_vitrage: TypeVitrage.extract([
+		TypeVitrage.enum.brique_verre,
+		TypeVitrage.enum.polycarbonate,
+	]),
 	materiau_menuiserie: non_applicable,
 });
 
 export const BaieAutre = BaieBase.extend({
 	type_vitrage: TypeVitrage.extract([
-		"simple_vitrage",
-		"double_vitrage",
-		"double_vitrage_fe",
-		"triple_vitrage",
-		"triple_vitrage_fe",
+		TypeVitrage.enum.simple_vitrage,
+		TypeVitrage.enum.double_vitrage,
+		TypeVitrage.enum.double_vitrage_fe,
+		TypeVitrage.enum.triple_vitrage,
+		TypeVitrage.enum.triple_vitrage_fe,
 	]).nullable(),
 });
 
 export const Baie = z.union([BaieVitree, BaieAutre]);
 
-export const BaieWithData = z.intersection(
+export const BaiePerformance = z.intersection(
 	Baie,
 	z.object({
-		data: BaieData,
+		data: z.object({
+			aue: z.number(),
+			aiu: z.number(),
+			sst: z.number(),
+			t: z.number(),
+			isolation: z.boolean(),
+		}),
 	}),
 );
 
 export type Baie = z.infer<typeof Baie>;
+export type BaiePerformance = z.infer<typeof BaiePerformance>;
 export type BaieBase = z.infer<typeof BaieBase>;
 export type BaieVitree = z.infer<typeof BaieVitree>;
 export type BaieAutre = z.infer<typeof BaieAutre>;
-export type BaieWithData = z.infer<typeof BaieWithData>;
+export type Position = z.infer<typeof Position>;
+export type PositionBase = z.infer<typeof PositionBase>;
+export type PositionVerticale = z.infer<typeof PositionVerticale>;
+export type PositionHorizontale = z.infer<typeof PositionHorizontale>;

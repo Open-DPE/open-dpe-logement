@@ -1,6 +1,6 @@
 import * as z from "zod";
+import { id, Consommation } from "../../common/types.js";
 import { BouclageReseau } from "./enums.js";
-import { id, description, Consommations } from "../../common/types.js";
 
 export const Reseau = z.object({
 	alimentation_contigue: z.boolean(),
@@ -9,30 +9,44 @@ export const Reseau = z.object({
 	bouclage: BouclageReseau.nullable(),
 });
 
+export const Stockage = z.object({
+	volume: z.number().positive(),
+	volume_chauffe: z.boolean(),
+});
+
 export const Systeme = z.object({
 	id,
-	description,
+	description: z.string(),
 	generateur_id: id,
 	reseau: Reseau,
+	stockage: Stockage.nullable(),
 });
 
-export const SystemeData = z.object({
-	rdim: z.number(),
-	iecs: z.number(),
-	rd: z.number(),
-	rs: z.number(),
-	rg: z.number(),
-	rgs: z.number(),
-	qcirb: z.number(),
-	qtrac: z.number(),
-	consommations: Consommations,
-});
-
-export const SystemeWithData = Systeme.extend({
-	data: SystemeData,
+export const SystemePerformance = Systeme.extend({
+	data: z.object({
+		consommations: z.array(Consommation),
+		cecs: z.number(),
+		caux: z.number(),
+		caux_gen: z.number(),
+		caux_dist: z.number(),
+		rdim: z.number(),
+		qgw: z.number(),
+		qgw_rec: z.number(),
+		qdw: z.number(),
+		qdw_ind_vc: z.number(),
+		qdw_col_vc: z.number(),
+		qdw_col_hvc: z.number(),
+		qcirb: z.number(),
+		qtrac: z.number(),
+		iecs: z.number(),
+		rd: z.number(),
+		rs: z.number().nullable(),
+		rg: z.number().nullable(),
+		rgs: z.number().nullable(),
+	}),
 });
 
 export type Systeme = z.infer<typeof Systeme>;
-export type SystemeData = z.infer<typeof SystemeData>;
-export type SystemeWithData = z.infer<typeof SystemeWithData>;
+export type SystemePerformance = z.infer<typeof SystemePerformance>;
 export type Reseau = z.infer<typeof Reseau>;
+export type Stockage = z.infer<typeof Stockage>;

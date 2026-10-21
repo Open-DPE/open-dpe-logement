@@ -1,39 +1,63 @@
 import * as z from "zod";
-import { Generateur, GenerateurWithData } from "./generateur/types.js";
-import { Installation, InstallationWithData } from "./installation/types.js";
+import { Consommation } from "../common/types.js";
+import { Generateur, GenerateurPerformance } from "./generateur/types.js";
+import { Installation, InstallationPerformance } from "./installation/types.js";
 
-export const RefroidissementVide = z.object({
-	generateurs: z.array(Generateur).max(0),
-	installations: z.array(Installation).max(0),
-});
-
-export const RefroidissementNonVide = z.object({
-	generateurs: z.array(Generateur).min(1),
-	installations: z.array(Installation).min(1),
-});
-
-export const Refroidissement = z.union([
-	RefroidissementVide,
-	RefroidissementNonVide,
+const _Refroidissement = z.union([
+	z.object({
+		generateurs: z.array(Generateur).max(0),
+		installations: z.array(Installation).max(0),
+	}),
+	z.object({
+		generateurs: z.array(Generateur).min(1),
+		installations: z.array(Installation).min(1),
+	}),
 ]);
 
-export const RefroidissementData = z.object({
-	bfr: z.number().min(0),
-	as: z.number().min(0),
-	ai: z.number().min(0),
-});
+const refine = (val: Refroidissement, ctx: z.RefinementCtx) => {
+	val.installations.forEach((installation, installationIndex) => {
+		installation.systemes.forEach((systeme, systemeIndex) => {
+			if (!val.generateurs.some((g) => g.id === systeme.generateur_id)) {
+				ctx.addIssue({
+					code: "custom",
+					path: [
+						"installations",
+						installationIndex,
+						"systemes",
+						systemeIndex,
+						"generateur_id",
+					],
+					message: `Le générateur référencé par le système n'existe pas.`,
+				});
+			}
+		});
+	});
+};
 
-export const RefroidissementWithData = z.intersection(
-	Refroidissement,
-	z.object({
-		data: RefroidissementData,
-		generateurs: z.array(GenerateurWithData),
-		installations: z.array(InstallationWithData),
-	}),
-);
+export const Refroidissement = _Refroidissement.superRefine(refine);
+
+export const RefroidissementPerformance = z
+	.intersection(
+		_Refroidissement,
+		z.object({
+			data: z.object({
+				consommations: z.array(Consommation),
+				caux: z.number(),
+				bfr: z.number(),
+				as: z.number(),
+				ai: z.number(),
+				t: z.number(),
+				cin: z.number(),
+				ratio_couverture: z.number(),
+				surface_thermique: z.number(),
+			}),
+			generateurs: z.array(GenerateurPerformance),
+			installations: z.array(InstallationPerformance),
+		}),
+	)
+	.superRefine(refine);
 
 export type Refroidissement = z.infer<typeof Refroidissement>;
-export type RefroidissementWithData = z.infer<typeof RefroidissementWithData>;
-export type RefroidissementData = z.infer<typeof RefroidissementData>;
-export type RefroidissementVide = z.infer<typeof RefroidissementVide>;
-export type RefroidissementNonVide = z.infer<typeof RefroidissementNonVide>;
+export type RefroidissementPerformance = z.infer<
+	typeof RefroidissementPerformance
+>;

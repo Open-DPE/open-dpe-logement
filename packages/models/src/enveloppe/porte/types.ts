@@ -1,94 +1,54 @@
 import * as z from "zod";
-import {
-	id,
-	description,
-	nombre_positif,
-	non_applicable,
-	annee_installation,
-} from "../../common/types.js";
-import { Mitoyennete, TypePose } from "../common/enums.js";
+import { id } from "../../common/types.js";
+import { TypePose } from "../common/enums.js";
+import { Position as _Position } from "../common/types.js";
 import { MateriauPorte, TypeVitrage } from "./enums.js";
 
-/**
- * @see https://schemas.open-dpe.fr/enveloppe/porte#/$defs/position
- * (allOf `/enveloppe/paroi#/$defs/position`)
- */
-export const PositionBase = z.object({
-	surface: nombre_positif,
-	mitoyennete: Mitoyennete,
-	local_non_chauffe_id: id.nullable().default(null),
-	paroi_id: id.nullable().default(null),
-	presence_sas: z.boolean(),
-	type_pose: TypePose,
-});
+export const Position = z.intersection(
+	z.object({
+		paroi_id: id.nullable(),
+		sas: z.boolean(),
+		type_pose: TypePose,
+	}),
+	_Position,
+);
 
-export const PositionLocalNonChauffe = PositionBase.extend({
-	mitoyennete: Mitoyennete.extract(["local_non_chauffe"]),
-	local_non_chauffe_id: id,
-});
-
-export const PositionAutres = PositionBase.extend({
-	mitoyennete: Mitoyennete.exclude(["local_non_chauffe"]),
-	local_non_chauffe_id: non_applicable,
-});
-
-export const Position = z.union([PositionLocalNonChauffe, PositionAutres]);
-
-export type Position = z.infer<typeof Position>;
-export type PositionBase = z.infer<typeof PositionBase>;
-export type PositionLocalNonChauffe = z.infer<typeof PositionLocalNonChauffe>;
-export type PositionAutres = z.infer<typeof PositionAutres>;
-
-/**
- * @see https://schemas.open-dpe.fr/enveloppe/porte#/$defs/menuiserie
- */
 export const Menuiserie = z.object({
-	largeur_dormant: nombre_positif.nullable().default(null),
-	presence_joint: z.boolean().nullable().default(null),
-	presence_retour_isolation: z.boolean().nullable().default(null),
+	largeur_dormant: z.number().positive().nullable(),
+	joint: z.boolean().nullable(),
+	retour_isolation: z.boolean().nullable(),
 });
-
-export type Menuiserie = z.infer<typeof Menuiserie>;
 
 export const Vitrage = z.object({
-	surface: nombre_positif,
-	type: TypeVitrage.nullable().default(null),
+	surface: z.number().positive(),
+	type: TypeVitrage.nullable(),
 });
 
-export type Vitrage = z.infer<typeof Vitrage>;
-
-export const PorteData = z.object({
-	sdep: z.number(),
-	b: z.number(),
-	dp: z.number(),
-	u: z.number(),
-});
-
-export type PorteData = z.infer<typeof PorteData>;
-
-/**
- * @see https://schemas.open-dpe.fr/enveloppe/porte
- * Pas de polymorphisme propre à la Porte — `position`/`vitrage` portent le
- * polymorphisme.
- */
 export const Porte = z.object({
 	id,
-	description,
-	isolation: z.boolean().nullable().default(null),
-	materiau: MateriauPorte.nullable().default(null),
-	annee_installation,
-	u: nombre_positif.nullable().default(null),
+	description: z.string(),
+	isolation: z.boolean().nullable(),
+	materiau: MateriauPorte.nullable(),
+	annee_installation: z.number().int().nullable(),
+	u: z.number().positive().nullable(),
 	position: Position,
 	menuiserie: Menuiserie,
 	vitrage: Vitrage.nullable(),
 });
 
-export const PorteWithData = z.intersection(
-	Porte,
-	z.object({
-		data: PorteData,
+export const PortePerformance = Porte.extend({
+	data: z.object({
+		sdep: z.number(),
+		b: z.number(),
+		u: z.number(),
+		dp: z.number(),
+		aiu: z.number().nullable(),
+		isolation_aiu: z.boolean().nullable(),
 	}),
-);
+});
 
 export type Porte = z.infer<typeof Porte>;
-export type PorteWithData = z.infer<typeof PorteWithData>;
+export type PortePerformance = z.infer<typeof PortePerformance>;
+export type Position = z.infer<typeof Position>;
+export type Menuiserie = z.infer<typeof Menuiserie>;
+export type Vitrage = z.infer<typeof Vitrage>;

@@ -1,29 +1,28 @@
 import * as z from "zod";
-import { UsageElectricite } from "./enums.js";
+import { Usage } from "./enums.js";
+
 import {
 	PanneauPhotovoltaique,
-	PanneauPhotovoltaiqueWithData,
+	PanneauPhotovoltaiquePerformance,
 } from "./panneau-photovoltaique/types.js";
 
 export const Production = z.object({
 	panneaux_photovoltaiques: z.array(PanneauPhotovoltaique),
 });
 
-export const ProductionData = z.object({
-	ppv: z.number(),
-	celec_ac: z.number(),
-	tapl: z.number(),
+export const ProductionPerformance = Production.extend({
+	panneaux_photovoltaiques: z.array(PanneauPhotovoltaiquePerformance),
+	data: z.object({
+		ppv: z.number(),
+		tap: z.number(),
+		tcv: z.number(),
+		tapl: z.number(),
+		celec: z.record(Usage, z.number()),
+		celec_ac: z.record(Usage, z.number()),
+		tac: z.record(Usage, z.number()),
+	}),
 });
-
-export const ProductionWithData = Production.extend({
-	data: ProductionData,
-	panneaux_photovoltaiques: z.array(PanneauPhotovoltaiqueWithData),
-});
-
-export type ParUsageElectricite<T> = {
-	[usage in UsageElectricite]: T;
-};
 
 export type Production = z.infer<typeof Production>;
-export type ProductionData = z.infer<typeof ProductionData>;
-export type ProductionWithData = z.infer<typeof ProductionWithData>;
+export type ProductionPerformance = z.infer<typeof ProductionPerformance>;
+export type ParUsage<T> = { [usage in Usage]: T };

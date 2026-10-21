@@ -1,6 +1,5 @@
 import { TypeMasque } from "./enums.js";
-import {
-	MasqueBase,
+import type {
 	Masque,
 	MasqueLointain,
 	MasqueProche,
@@ -11,15 +10,11 @@ import {
 	MasqueProcheBalconOuAuvent,
 } from "./types.js";
 
-export function isMasque(value: MasqueBase): value is Masque {
-	return isMasqueLointain(value) || isMasqueProche(value);
-}
-
-export function isMasqueLointain(value: MasqueBase): value is MasqueLointain {
+export function isMasqueLointain(value: Masque): value is MasqueLointain {
 	return isMasqueLointainHomogene(value) || isMasqueLointainNonHomogene(value);
 }
 
-export function isMasqueProche(value: MasqueBase): value is MasqueProche {
+export function isMasqueProche(value: Masque): value is MasqueProche {
 	return (
 		isMasqueProcheParoiLaterale(value) ||
 		isMasqueProcheFondBalconOuLoggias(value) ||
@@ -28,19 +23,19 @@ export function isMasqueProche(value: MasqueBase): value is MasqueProche {
 }
 
 export function isMasqueLointainHomogene(
-	value: MasqueBase,
+	value: Masque,
 ): value is MasqueLointainHomogene {
 	return value.type === TypeMasque.enum.homogene;
 }
 
 export function isMasqueLointainNonHomogene(
-	value: MasqueBase,
+	value: Masque,
 ): value is MasqueLointainNonHomogene {
 	return value.type === TypeMasque.enum.non_homogene;
 }
 
 export function isMasqueProcheParoiLaterale(
-	value: MasqueBase,
+	value: Masque,
 ): value is MasqueProcheParoiLaterale {
 	return (
 		value.type === TypeMasque.enum.paroi_laterale_sans_obstacle_au_sud ||
@@ -49,7 +44,7 @@ export function isMasqueProcheParoiLaterale(
 }
 
 export function isMasqueProcheFondBalconOuLoggias(
-	value: MasqueBase,
+	value: Masque,
 ): value is MasqueProcheFondBalconOuLoggias {
 	return (
 		value.type === TypeMasque.enum.fond_balcon ||
@@ -58,7 +53,7 @@ export function isMasqueProcheFondBalconOuLoggias(
 }
 
 export function isMasqueProcheBalconOuAuvent(
-	value: MasqueBase,
+	value: Masque,
 ): value is MasqueProcheBalconOuAuvent {
 	return value.type === TypeMasque.enum.balcon_ou_auvent;
 }

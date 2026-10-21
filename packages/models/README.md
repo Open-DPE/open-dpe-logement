@@ -1,6 +1,6 @@
 # @open-dpe-logement/models
 
-Implémentation des schémas de données publiques DPE Logement.
+Schémas de données publiques DPE Logement.
 
 ## Installation
 
@@ -11,9 +11,15 @@ npm i @open-dpe-logement/models
 ## Usage
 
 ```ts
-import * as models from "@open-dpe-logement/models";
-
-const data = { ... }
-models.diagnostic.isDiagnostic(data);
+import { parse } from "@open-dpe-logement/models";
+const data = parse({ ... })
 data.batiment.type
+```
+
+## Commandes
+
+```sh
+npm run test
+npm run build
+npm run check-types
 ```

@@ -1,41 +1,27 @@
 import * as z from "zod";
-import { id, description, surface } from "../../../common/types.js";
+import { id } from "../../../common/types.js";
 import { Mitoyennete } from "../../common/enums.js";
 
-/**
- * @see https://schemas.open-dpe.fr/enveloppe/local-non-chauffe/paroi#/$defs/position
- */
 export const Position = z.object({
 	mitoyennete: Mitoyennete,
-	surface,
+	surface: z.number().positive(),
 });
 
-export type Position = z.infer<typeof Position>;
-
-export const ParoiData = z.object({
-	aue: z.number(),
-	aiu: z.number(),
-});
-
-export type ParoiData = z.infer<typeof ParoiData>;
-
-/**
- * @see https://schemas.open-dpe.fr/enveloppe/local-non-chauffe/paroi
- * Pas de polymorphisme — objet plat.
- */
 export const Paroi = z.object({
 	id,
-	description,
-	isolation: z.boolean().nullable().default(null),
+	description: z.string(),
+	isolation: z.boolean().nullable(),
 	position: Position,
 });
 
-export const ParoiWithData = z.intersection(
-	Paroi,
-	z.object({
-		data: ParoiData,
+export const ParoiPerformance = Paroi.extend({
+	data: z.object({
+		aue: z.number(),
+		aiu: z.number(),
+		isolation: z.boolean(),
 	}),
-);
+});
 
 export type Paroi = z.infer<typeof Paroi>;
-export type ParoiWithData = z.infer<typeof ParoiWithData>;
+export type ParoiPerformance = z.infer<typeof ParoiPerformance>;
+export type Position = z.infer<typeof Position>;

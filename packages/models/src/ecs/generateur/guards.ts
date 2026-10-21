@@ -1,148 +1,104 @@
-import { Energie } from "../../common/enums.js";
-import { TypeGenerateur } from "./enums.js";
-import {
-	GenerateurBase,
+import { Type, EnergieEcs } from "./enums.js";
+
+import type {
 	Generateur,
-	GenerateurCombustion,
+	Chaudiere,
 	ChaudiereCombustion,
-	PoeleBoisBouilleur,
-	ChauffeEauGaz,
-	GenerateurElectrique,
 	ChaudiereElectrique,
+	PoeleBouilleur,
+	ChauffeEau,
+	ChauffeEauGaz,
 	ChauffeEauElectrique,
-	GenerateurThermodynamique,
 	ChauffeEauThermodynamique,
-	PacDoubleService,
-	PacDoubleServiceHybride,
+	Pac,
+	PacSimple,
+	PacHybride,
 	ReseauChaleur,
 	GenerateurCollectifInconnu,
 } from "./types.js";
 
-export function isGenerateur(value: GenerateurBase): value is Generateur {
-	return (
-		isChaudiereCombustion(value) ||
-		isPoeleBoisBouilleur(value) ||
-		isChauffeEauGaz(value) ||
-		isChaudiereElectrique(value) ||
-		isChauffeEauElectrique(value) ||
-		isChauffeEauThermodynamique(value) ||
-		isPacDoubleService(value) ||
-		isPacDoubleServiceHybride(value) ||
-		isReseauChaleur(value) ||
-		isGenerateurCollectifInconnu(value)
-	);
-}
-
-export function isGenerateurCombustion(
-	value: GenerateurBase,
-): value is GenerateurCombustion {
-	return (
-		isChaudiereCombustion(value) ||
-		isPoeleBoisBouilleur(value) ||
-		isChauffeEauGaz(value)
-	);
+export function isChaudiere(value: Generateur): value is Chaudiere {
+	return value.type === Type.enum.chaudiere;
 }
 
 export function isChaudiereCombustion(
-	value: GenerateurBase,
+	value: Generateur,
 ): value is ChaudiereCombustion {
-	return (
-		value.type === TypeGenerateur.enum.chaudiere &&
-		value.energie !== null &&
-		value.energie !== Energie.enum.electricite &&
-		value.energie !== Energie.enum.reseau_chaleur
-	);
-}
-
-export function isPoeleBoisBouilleur(
-	value: GenerateurBase,
-): value is PoeleBoisBouilleur {
-	return value.type === TypeGenerateur.enum.poele_bouilleur;
-}
-
-export function isChauffeEauGaz(value: GenerateurBase): value is ChauffeEauGaz {
-	return (
-		value.type === TypeGenerateur.enum.chauffe_eau &&
-		(value.energie === Energie.enum.gaz_naturel ||
-			value.energie === Energie.enum.gpl)
-	);
-}
-
-export function isGenerateurElectrique(
-	value: GenerateurBase,
-): value is GenerateurElectrique {
-	return isChaudiereElectrique(value) || isChauffeEauElectrique(value);
+	return isChaudiere(value) && value.energie !== EnergieEcs.enum.electricite;
 }
 
 export function isChaudiereElectrique(
-	value: GenerateurBase,
+	value: Generateur,
 ): value is ChaudiereElectrique {
+	return isChaudiere(value) && value.energie === EnergieEcs.enum.electricite;
+}
+
+export function isPoeleBouilleur(value: Generateur): value is PoeleBouilleur {
+	return value.type === Type.enum.poele_bouilleur;
+}
+
+export function isChauffeEau(value: Generateur): value is ChauffeEau {
 	return (
-		value.type === TypeGenerateur.enum.chaudiere &&
-		value.energie === Energie.enum.electricite
+		value.type === Type.enum.chauffe_eau ||
+		value.type === Type.enum.cet_air_ambiant ||
+		value.type === Type.enum.cet_air_exterieur ||
+		value.type === Type.enum.cet_air_extrait
+	);
+}
+
+export function isChauffeEauGaz(value: Generateur): value is ChauffeEauGaz {
+	return (
+		value.type === Type.enum.chauffe_eau &&
+		value.energie !== EnergieEcs.enum.electricite
 	);
 }
 
 export function isChauffeEauElectrique(
-	value: GenerateurBase,
+	value: Generateur,
 ): value is ChauffeEauElectrique {
 	return (
-		value.type === TypeGenerateur.enum.chauffe_eau &&
-		value.energie === Energie.enum.electricite
-	);
-}
-
-export function isGenerateurThermodynamique(
-	value: GenerateurBase,
-): value is GenerateurThermodynamique {
-	return (
-		isChauffeEauThermodynamique(value) ||
-		isPacDoubleService(value) ||
-		isPacDoubleServiceHybride(value)
+		value.type === Type.enum.chauffe_eau &&
+		value.energie === EnergieEcs.enum.electricite
 	);
 }
 
 export function isChauffeEauThermodynamique(
-	value: GenerateurBase,
+	value: Generateur,
 ): value is ChauffeEauThermodynamique {
 	return (
-		value.type === TypeGenerateur.enum.cet_air_ambiant ||
-		value.type === TypeGenerateur.enum.cet_air_exterieur ||
-		value.type === TypeGenerateur.enum.cet_air_extrait
+		value.type === Type.enum.cet_air_ambiant ||
+		value.type === Type.enum.cet_air_exterieur ||
+		value.type === Type.enum.cet_air_extrait
 	);
 }
 
-function isTypePac(type: GenerateurBase["type"]): boolean {
+export function isPac(value: Generateur): value is Pac {
 	return (
-		type === TypeGenerateur.enum.pac_air_eau ||
-		type === TypeGenerateur.enum.pac_eau_eau ||
-		type === TypeGenerateur.enum.pac_eau_glycolee_eau ||
-		type === TypeGenerateur.enum.pac_geothermique
+		value.type === Type.enum.pac_air_eau ||
+		value.type === Type.enum.pac_eau_eau ||
+		value.type === Type.enum.pac_eau_glycolee_eau ||
+		value.type === Type.enum.pac_geothermique
 	);
 }
 
-export function isPacDoubleService(
-	value: GenerateurBase,
-): value is PacDoubleService {
-	return isTypePac(value.type) && value.bienergie === null;
+export function isPacSimple(value: Generateur): value is PacSimple {
+	return isPac(value) && value.bienergie === null;
 }
 
-export function isPacDoubleServiceHybride(
-	value: GenerateurBase,
-): value is PacDoubleServiceHybride {
-	return isTypePac(value.type) && value.bienergie !== null;
+export function isPacHybride(value: Generateur): value is PacHybride {
+	return isPac(value) && value.bienergie !== null;
 }
 
-export function isReseauChaleur(value: GenerateurBase): value is ReseauChaleur {
-	return value.type === TypeGenerateur.enum.reseau_chaleur;
+export function isReseauChaleur(value: Generateur): value is ReseauChaleur {
+	return value.type === Type.enum.reseau_chaleur;
 }
 
 export function isGenerateurCollectifInconnu(
-	value: GenerateurBase,
+	value: Generateur,
 ): value is GenerateurCollectifInconnu {
 	return value.type === null;
 }
 
-export function isGenerateurMultiBatiment(value: GenerateurBase): boolean {
+export function isGenerateurMultiBatiment(value: Generateur): boolean {
 	return value.position.generateur_multi_batiment;
 }

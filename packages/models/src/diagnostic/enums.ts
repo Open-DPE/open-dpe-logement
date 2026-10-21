@@ -1,8 +1,9 @@
 import * as z from "zod";
 
 export const TypeDiagnostic = z.enum({
-	batiment: "batiment",
-	logement: "logement",
+	maison: "maison",
+	immeuble: "immeuble",
+	appartement: "appartement",
 });
 
 export type TypeDiagnostic = z.infer<typeof TypeDiagnostic>;

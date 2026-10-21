@@ -1,62 +1,77 @@
 import * as z from "zod";
-import {
-	id,
-	description,
-	nombre_positif,
-	annee_construction,
-	annee_renovation,
-} from "../../common/types.js";
-import { InertieParoi, Isolation, Position } from "../common/index.js";
-import { MateriauMur, TypeDoublage } from "./enums.js";
+import { id } from "../../common/types.js";
+import { InertieParoi } from "../common/enums.js";
+import { Isolation, Position } from "../common/types.js";
+import { Materiau, Doublage } from "./enums.js";
 
-/**
- * @see https://schemas.open-dpe.fr/enveloppe/mur#/$defs/structure
- */
-export const Structure = z.object({
-	materiau: MateriauMur.nullable().default(null),
-	epaisseur: nombre_positif.nullable().default(null),
-	materiau_ancien: z.boolean().nullable().default(null),
+export const Composant = z.object({
+	materiau: Materiau,
+	epaisseur: z.number().positive(),
+	materiau_ancien: z.boolean(),
+	u0: z.number().positive().nullable(),
 });
 
-export type Structure = z.infer<typeof Structure>;
-
-export const MurData = z.object({
-	sdep: z.number(),
-	b: z.number(),
-	dp: z.number(),
-	u: z.number(),
-	u0: z.number(),
-	paroi_ancienne: z.boolean(),
+export const ComposantPerformance = Composant.extend({
+	data: z.object({ u0: z.number() }),
 });
 
-export type MurData = z.infer<typeof MurData>;
-
-/**
- * @see https://schemas.open-dpe.fr/enveloppe/mur
- * Pas de polymorphisme propre au Mur — `position`/`isolation` portent le
- * polymorphisme, mutualisé avec plancher-haut via `enveloppe/common`.
- */
-export const Mur = z.object({
+const _Mur = z.object({
 	id,
-	description,
-	structures: z.array(Structure),
-	type_doublage: TypeDoublage.nullable().default(null),
-	presence_enduit_isolant: z.boolean().nullable().default(null),
-	inertie: InertieParoi.nullable().default(null),
-	annee_construction,
-	annee_renovation,
-	u0: nombre_positif.nullable().default(null),
-	u: nombre_positif.nullable().default(null),
+	description: z.string(),
+	composants: z.array(Composant),
+	doublage: Doublage.nullable(),
+	enduit_isolant: z.boolean().nullable(),
+	inertie: InertieParoi.nullable(),
+	annee_construction: z.number().int().nullable(),
+	annee_renovation: z.number().int().nullable(),
+	u0: z.number().positive().nullable(),
+	u: z.number().positive().nullable(),
 	position: Position,
 	isolation: Isolation,
 });
 
-export const MurWithData = z.intersection(
-	Mur,
-	z.object({
-		data: MurData,
-	}),
-);
+const refine = (val: Mur, ctx: z.RefinementCtx) => {
+	if (
+		val.annee_construction &&
+		val.annee_renovation &&
+		val.annee_renovation < val.annee_construction
+	) {
+		ctx.addIssue({
+			code: "custom",
+			path: ["annee_renovation"],
+			message: `L'année de rénovation ne peut pas être antérieure à l'année de construction.`,
+		});
+	}
+	if (
+		val.annee_construction &&
+		val.isolation.annee_installation &&
+		val.isolation.annee_installation < val.annee_construction
+	) {
+		ctx.addIssue({
+			code: "custom",
+			path: ["isolation", "annee_installation"],
+			message: `L'année d'installation de l'isolation ne peut pas être antérieure à l'année de construction.`,
+		});
+	}
+};
+
+export const Mur = _Mur.superRefine(refine);
+
+export const MurPerformance = _Mur
+	.extend({
+		composants: z.array(ComposantPerformance),
+		data: z.object({
+			sdep: z.number(),
+			b: z.number(),
+			dp: z.number(),
+			u: z.number(),
+			u0: z.number(),
+			aiu: z.number().nullable(),
+			isolation_aiu: z.boolean().nullable(),
+		}),
+	})
+	.superRefine(refine);
 
 export type Mur = z.infer<typeof Mur>;
-export type MurWithData = z.infer<typeof MurWithData>;
+export type MurPerformance = z.infer<typeof MurPerformance>;
+export type Composant = z.infer<typeof Composant>;

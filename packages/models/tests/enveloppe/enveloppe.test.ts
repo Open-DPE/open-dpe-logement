@@ -1,196 +1,356 @@
 import { describe, expect, it } from "vitest";
+
+import { Enveloppe, EnveloppePerformance } from "../../src/enveloppe/types.js";
+
 import {
-	findMur,
 	findBaie,
-	findPorte,
-	findPlancherHaut,
-	findPlancherBas,
-	findLocalNonChauffe,
-	findParoisLocalNonChauffe,
 	findBaiesLocalNonChauffe,
+	findLocalNonChauffe,
+	findMur,
 	findMursLocalNonChauffe,
-	type Enveloppe,
-} from "../../src/enveloppe/index.js";
+	findParoisLocalNonChauffe,
+	findPlancherBas,
+	findPlanchersBasLocalNonChauffe,
+	findPlancherHaut,
+	findPlanchersHautsLocalNonChauffe,
+	findPorte,
+	findPortesLocalNonChauffe,
+} from "../../src/enveloppe/helpers.js";
+
 import { EntityNotFoundError } from "../../src/errors.js";
 
-const LNC_ID = "550e8400-e29b-41d4-a716-446655440099";
+import {
+	BAIE_BRIQUE_VERRE,
+	BAIE_FENETRE,
+	BAIE_ID,
+	BAIE_LNC,
+} from "./baie.fixtures.js";
+import {
+	ENVELOPPE,
+	ENVELOPPE_PERFORMANCE,
+	withPerformance,
+} from "./enveloppe.fixtures.js";
+import {
+	ESPACE_TAMPON_SOLARISE,
+	ESPACE_TAMPON_SOLARISE_ID,
+	LOCAL_NON_CHAUFFE,
+	LOCAL_NON_CHAUFFE_ID,
+} from "./local-non-chauffe.fixtures.js";
+import { MUR, MUR_LNC } from "./mur.fixtures.js";
+import {
+	PLANCHER_BAS,
+	PLANCHER_BAS_ID,
+	PLANCHER_BAS_LNC,
+} from "./plancher-bas.fixtures.js";
+import {
+	PLANCHER_HAUT,
+	PLANCHER_HAUT_ID,
+	PLANCHER_HAUT_LNC,
+} from "./plancher-haut.fixtures.js";
+import { PORTE, PORTE_ID, PORTE_LNC } from "./porte.fixtures.js";
+import { expectCustomIssue } from "./utils.js";
 
-const MUR_LNC = {
-	id: "550e8400-e29b-41d4-a716-446655440001",
-	description: "Mur sur local non chauffé",
-	structures: [],
-	type_doublage: null,
-	presence_enduit_isolant: null,
-	inertie: null,
-	annee_construction: null,
-	annee_renovation: null,
-	u0: null,
-	u: null,
-	position: { surface: 10, mitoyennete: "local_non_chauffe" as const, local_non_chauffe_id: LNC_ID },
-	isolation: { etat: false, type: null, annee_installation: null, epaisseur: null, resistance_thermique: null },
+/** Identifiant valide ne correspondant à aucune entité de l'enveloppe. */
+const INCONNU_ID = "00000000-0000-4000-8000-00000000ffff";
+
+type CollectionParoi =
+	"murs" | "planchers_bas" | "planchers_hauts" | "baies" | "portes";
+
+/** Dérive ENVELOPPE en modifiant la position de la paroi `key[index]`. */
+function patchPosition(
+	key: CollectionParoi,
+	index: number,
+	patch: Record<string, unknown>,
+): Enveloppe {
+	const items = ENVELOPPE[key] as { position: object }[];
+	return {
+		...ENVELOPPE,
+		[key]: items.map((item, i) =>
+			i === index
+				? { ...item, position: { ...item.position, ...patch } }
+				: item,
+		),
+	} as Enveloppe;
+}
+
+/** Dérive ENVELOPPE en modifiant la liaison du pont thermique `index`. */
+function patchLiaison(
+	index: number,
+	patch: Record<string, unknown>,
+): Enveloppe {
+	return {
+		...ENVELOPPE,
+		ponts_thermiques: ENVELOPPE.ponts_thermiques.map((item, i) =>
+			i === index ? { ...item, liaison: { ...item.liaison, ...patch } } : item,
+		),
+	} as Enveloppe;
+}
+
+/** Index des éléments de ENVELOPPE utilisés par les règles. */
+const IDX = {
+	murLnc: ENVELOPPE.murs.indexOf(MUR_LNC),
+	plancherBasLnc: ENVELOPPE.planchers_bas.indexOf(PLANCHER_BAS_LNC),
+	plancherHautLnc: ENVELOPPE.planchers_hauts.indexOf(PLANCHER_HAUT_LNC),
+	porte: ENVELOPPE.portes.indexOf(PORTE),
+	porteLnc: ENVELOPPE.portes.indexOf(PORTE_LNC),
+	baie: ENVELOPPE.baies.indexOf(BAIE_FENETRE),
+	baieLnc: ENVELOPPE.baies.indexOf(BAIE_LNC),
+	ptPlancherBas: ENVELOPPE.ponts_thermiques.findIndex(
+		(pt) => pt.liaison.type === "plancher_bas_mur",
+	),
+	ptBaie: ENVELOPPE.ponts_thermiques.findIndex(
+		(pt) => pt.liaison.type === "baie_mur",
+	),
 };
 
-const MUR_EXT = {
-	id: "550e8400-e29b-41d4-a716-446655440002",
-	description: "Mur extérieur",
-	structures: [],
-	type_doublage: null,
-	presence_enduit_isolant: null,
-	inertie: null,
-	annee_construction: null,
-	annee_renovation: null,
-	u0: null,
-	u: null,
-	position: { surface: 20, mitoyennete: "exterieur" as const, local_non_chauffe_id: null },
-	isolation: { etat: false, type: null, annee_installation: null, epaisseur: null, resistance_thermique: null },
-};
-
-const BAIE_LNC = {
-	id: "550e8400-e29b-41d4-a716-446655440003",
-	description: "Baie sur LNC",
-	type: "fenetre_battante" as const,
-	presence_protection_solaire: false,
-	type_fermeture: "sans_fermeture" as const,
-	annee_installation: null,
-	ug: null,
-	uw: null,
-	ujn: null,
-	sw: null,
-	position: {
-		surface: 2,
-		mitoyennete: "local_non_chauffe" as const,
-		local_non_chauffe_id: LNC_ID,
-		paroi_id: null,
-		baie_id: null,
-		type_pose: "nu_interieur" as const,
-		inclinaison: 90 as const,
-		orientation: "nord" as const,
-		masques: [],
-	},
-	menuiserie: {
-		materiau: null,
-		largeur_dormant: null,
-		presence_soubassement: false,
-		presence_joint: null,
-		presence_retour_isolation: null,
-		presence_rupteur_pont_thermique: null,
-	},
-	vitrage: { type: "simple_vitrage" as const, nature_lame: null, epaisseur_lame: null },
-	survitrage: null,
-};
-
-const PORTE = {
-	id: "550e8400-e29b-41d4-a716-446655440004",
-	description: "Porte d'entrée",
-	isolation: null,
-	materiau: null,
-	annee_installation: null,
-	u: null,
-	position: {
-		surface: 2,
-		mitoyennete: "exterieur" as const,
-		local_non_chauffe_id: null,
-		paroi_id: null,
-		type_pose: "nu_interieur" as const,
-		presence_sas: false,
-	},
-	menuiserie: { largeur_dormant: null, presence_joint: null, presence_retour_isolation: null },
-	vitrage: { surface: 0 as const, type: null },
-};
-
-const LNC = {
-	id: LNC_ID,
-	description: "Garage attenant",
-	type: "garage" as const,
-	parois: [
-		{
-			id: "550e8400-e29b-41d4-a716-446655440006",
-			description: "Paroi enterrée du local",
-			isolation: null,
-			position: { mitoyennete: "enterre" as const, surface: 5 },
-		},
-	],
-	baies: [],
-};
-
-const ENVELOPPE: Enveloppe = {
-	exposition: "simple",
-	q4pa_conv: null,
-	presence_brasseurs_air: false,
-	niveaux: [
-		{
-			id: "550e8400-e29b-41d4-a716-446655440005",
-			description: "RDC",
-			surface: 80,
-			inertie_paroi_verticale: null,
-			inertie_plancher_bas: null,
-			inertie_plancher_haut: null,
-		},
-	],
-	locaux_non_chauffes: [LNC],
-	murs: [MUR_LNC, MUR_EXT],
-	planchers_hauts: [],
-	planchers_bas: [],
-	baies: [BAIE_LNC],
-	portes: [PORTE],
-	ponts_thermiques: [],
-};
-
-describe("getters par id — succès", () => {
-	it("findMur retrouve le mur par id", () => {
-		expect(findMur(MUR_EXT.id, ENVELOPPE)).toBe(MUR_EXT);
+describe("Fixtures valides", () => {
+	it("ENVELOPPE valide Enveloppe", () => {
+		expect(Enveloppe.safeParse(ENVELOPPE).success).toBe(true);
 	});
-
-	it("findBaie retrouve la baie par id", () => {
-		expect(findBaie(BAIE_LNC.id, ENVELOPPE)).toBe(BAIE_LNC);
-	});
-
-	it("findPorte retrouve la porte par id", () => {
-		expect(findPorte(PORTE.id, ENVELOPPE)).toBe(PORTE);
-	});
-
-	it("findLocalNonChauffe retrouve le local par id", () => {
-		expect(findLocalNonChauffe(LNC_ID, ENVELOPPE)).toBe(LNC);
+	it("ENVELOPPE_PERFORMANCE valide EnveloppePerformance", () => {
+		expect(EnveloppePerformance.safeParse(ENVELOPPE_PERFORMANCE).success).toBe(
+			true,
+		);
 	});
 });
 
-describe("getters par id — échec", () => {
-	it("findMur lève EntityNotFoundError si absent", () => {
-		expect(() => findMur("inconnu", ENVELOPPE)).toThrow(EntityNotFoundError);
-		expect(() => findMur("inconnu", ENVELOPPE)).toThrow("Mur with id inconnu not found");
+describe("Règles métier", () => {
+	describe("position.local_non_chauffe_id référence un local existant", () => {
+		const cases: [CollectionParoi, number][] = [
+			["murs", IDX.murLnc],
+			["planchers_bas", IDX.plancherBasLnc],
+			["planchers_hauts", IDX.plancherHautLnc],
+			["baies", IDX.baieLnc],
+			["portes", IDX.porteLnc],
+		];
+		it.each(cases)("rejette %s[%i] sur un local inconnu", (key, index) => {
+			const value = patchPosition(key, index, {
+				local_non_chauffe_id: INCONNU_ID,
+			});
+			expectCustomIssue(Enveloppe.safeParse(value), [
+				key,
+				index,
+				"position",
+				"local_non_chauffe_id",
+			]);
+		});
+		it("s'applique aussi à EnveloppePerformance", () => {
+			const value = withPerformance(
+				patchPosition("murs", IDX.murLnc, { local_non_chauffe_id: INCONNU_ID }),
+			);
+			expectCustomIssue(EnveloppePerformance.safeParse(value), [
+				"murs",
+				IDX.murLnc,
+				"position",
+				"local_non_chauffe_id",
+			]);
+		});
 	});
 
-	it("findPlancherHaut lève EntityNotFoundError si absent", () => {
-		expect(() => findPlancherHaut("inconnu", ENVELOPPE)).toThrow(EntityNotFoundError);
+	describe("baie.position.paroi_id référence une paroi existante", () => {
+		it("accepte une baie sur un plancher bas", () => {
+			const value = patchPosition("baies", IDX.baie, {
+				paroi_id: PLANCHER_BAS_ID,
+			});
+			expect(Enveloppe.safeParse(value).success).toBe(true);
+		});
+		it("rejette une baie sur une paroi inconnue", () => {
+			const value = patchPosition("baies", IDX.baie, { paroi_id: INCONNU_ID });
+			expectCustomIssue(Enveloppe.safeParse(value), [
+				"baies",
+				IDX.baie,
+				"position",
+				"paroi_id",
+			]);
+		});
+		it("rejette une baie sur une porte", () => {
+			const value = patchPosition("baies", IDX.baie, { paroi_id: PORTE_ID });
+			expectCustomIssue(Enveloppe.safeParse(value), [
+				"baies",
+				IDX.baie,
+				"position",
+				"paroi_id",
+			]);
+		});
 	});
 
-	it("findPlancherBas lève EntityNotFoundError si absent", () => {
-		expect(() => findPlancherBas("inconnu", ENVELOPPE)).toThrow(EntityNotFoundError);
+	describe("baie.position.baie_id référence une autre baie existante", () => {
+		const path = ["baies", IDX.baie, "position", "baie_id"];
+		it("accepte une baie référençant une autre baie", () => {
+			const value = patchPosition("baies", IDX.baie, {
+				baie_id: BAIE_BRIQUE_VERRE.id,
+			});
+			expect(Enveloppe.safeParse(value).success).toBe(true);
+		});
+		it("rejette une baie se référençant elle-même", () => {
+			const value = patchPosition("baies", IDX.baie, { baie_id: BAIE_ID });
+			expectCustomIssue(Enveloppe.safeParse(value), path);
+		});
+		it("rejette une baie référençant une baie inconnue", () => {
+			const value = patchPosition("baies", IDX.baie, { baie_id: INCONNU_ID });
+			expectCustomIssue(Enveloppe.safeParse(value), path);
+		});
 	});
 
-	it("findLocalNonChauffe lève EntityNotFoundError si absent", () => {
-		expect(() => findLocalNonChauffe("inconnu", ENVELOPPE)).toThrow(EntityNotFoundError);
+	describe("pont_thermique.liaison référence des entités existantes", () => {
+		it("rejette un mur_id inconnu", () => {
+			const value = patchLiaison(0, { mur_id: INCONNU_ID });
+			expectCustomIssue(Enveloppe.safeParse(value), [
+				"ponts_thermiques",
+				0,
+				"liaison",
+				"mur_id",
+			]);
+		});
+		it("rejette un plancher_id inconnu", () => {
+			const value = patchLiaison(IDX.ptPlancherBas, {
+				plancher_id: INCONNU_ID,
+			});
+			expectCustomIssue(Enveloppe.safeParse(value), [
+				"ponts_thermiques",
+				IDX.ptPlancherBas,
+				"liaison",
+				"plancher_id",
+			]);
+		});
+		it("rejette un ouverture_id inconnu", () => {
+			const value = patchLiaison(IDX.ptBaie, { ouverture_id: INCONNU_ID });
+			expectCustomIssue(Enveloppe.safeParse(value), [
+				"ponts_thermiques",
+				IDX.ptBaie,
+				"liaison",
+				"ouverture_id",
+			]);
+		});
+	});
+
+	describe("Incohérences connues (src/ non corrigé)", () => {
+		// BUG : le chemin de l'issue devrait être relatif au schéma Enveloppe
+		// (Zod ajoute lui-même "enveloppe" lorsque le schéma est imbriqué).
+		it("le chemin d'issue est relatif à l'enveloppe", () => {
+			const value = patchPosition("murs", IDX.murLnc, {
+				local_non_chauffe_id: INCONNU_ID,
+			});
+			expectCustomIssue(Enveloppe.safeParse(value), [
+				"murs",
+				IDX.murLnc,
+				"position",
+				"local_non_chauffe_id",
+			]);
+		});
+
+		// Incohérence : plancher_id est cherché indifféremment dans les planchers
+		// bas et hauts, quel que soit le type de liaison.
+		it("rejette une liaison plancher_bas_mur vers un plancher haut", () => {
+			const value = patchLiaison(IDX.ptPlancherBas, {
+				plancher_id: PLANCHER_HAUT_ID,
+			});
+			expectCustomIssue(Enveloppe.safeParse(value), [
+				"ponts_thermiques",
+				IDX.ptPlancherBas,
+				"liaison",
+				"plancher_id",
+			]);
+		});
+
+		// Incohérence : ouverture_id est cherché indifféremment dans les baies et
+		// les portes, quel que soit le type de liaison.
+		it("rejette une liaison baie_mur vers une porte", () => {
+			const value = patchLiaison(IDX.ptBaie, { ouverture_id: PORTE_ID });
+			expectCustomIssue(Enveloppe.safeParse(value), [
+				"ponts_thermiques",
+				IDX.ptBaie,
+				"liaison",
+				"ouverture_id",
+			]);
+		});
+
+		// Incohérence : porte.position.paroi_id n'est pas vérifié, contrairement
+		// à baie.position.paroi_id.
+		it("rejette une porte sur une paroi inconnue", () => {
+			const value = patchPosition("portes", IDX.porte, {
+				paroi_id: INCONNU_ID,
+			});
+			expectCustomIssue(Enveloppe.safeParse(value), [
+				"portes",
+				IDX.porte,
+				"position",
+				"paroi_id",
+			]);
+		});
 	});
 });
 
-describe("filtres par local non chauffé", () => {
-	it("findParoisLocalNonChauffe regroupe murs/baies/portes rattachés au LNC", () => {
-		const parois = findParoisLocalNonChauffe(LNC_ID, ENVELOPPE);
-		expect(parois).toContain(MUR_LNC);
-		expect(parois).toContain(BAIE_LNC);
-		expect(parois).not.toContain(MUR_EXT);
-		expect(parois).not.toContain(PORTE);
+describe("Helpers", () => {
+	describe("find* : entité unique", () => {
+		const cases = [
+			["findLocalNonChauffe", findLocalNonChauffe, LOCAL_NON_CHAUFFE],
+			["findMur", findMur, MUR],
+			["findPlancherBas", findPlancherBas, PLANCHER_BAS],
+			["findPlancherHaut", findPlancherHaut, PLANCHER_HAUT],
+			["findBaie", findBaie, BAIE_FENETRE],
+			["findPorte", findPorte, PORTE],
+		] as const;
+
+		it.each(cases)("%s retourne l'entité trouvée", (_, find, expected) => {
+			expect(find(expected.id, ENVELOPPE)).toBe(expected);
+		});
+		it.each(cases)("%s lève EntityNotFoundError", (_, find) => {
+			expect(() => find(INCONNU_ID, ENVELOPPE)).toThrow(EntityNotFoundError);
+		});
+		it("findLocalNonChauffe distingue les locaux", () => {
+			expect(findLocalNonChauffe(ESPACE_TAMPON_SOLARISE_ID, ENVELOPPE)).toBe(
+				ESPACE_TAMPON_SOLARISE,
+			);
+		});
 	});
 
-	it("findBaiesLocalNonChauffe ne retourne que les baies du LNC", () => {
-		expect(findBaiesLocalNonChauffe(LNC_ID, ENVELOPPE)).toEqual([BAIE_LNC]);
-	});
-
-	it("findMursLocalNonChauffe ne retourne que les murs du LNC", () => {
-		expect(findMursLocalNonChauffe(LNC_ID, ENVELOPPE)).toEqual([MUR_LNC]);
-	});
-
-	it("retourne un tableau vide pour un local sans parois associées", () => {
-		expect(findMursLocalNonChauffe("autre-lnc", ENVELOPPE)).toEqual([]);
+	describe("find*LocalNonChauffe : parois d'un local", () => {
+		it("findParoisLocalNonChauffe", () => {
+			expect(
+				findParoisLocalNonChauffe(LOCAL_NON_CHAUFFE_ID, ENVELOPPE),
+			).toEqual([
+				MUR_LNC,
+				PLANCHER_HAUT_LNC,
+				PLANCHER_BAS_LNC,
+				BAIE_LNC,
+				PORTE_LNC,
+			]);
+			expect(findParoisLocalNonChauffe(INCONNU_ID, ENVELOPPE)).toEqual([]);
+		});
+		it("findMursLocalNonChauffe", () => {
+			expect(findMursLocalNonChauffe(LOCAL_NON_CHAUFFE_ID, ENVELOPPE)).toEqual([
+				MUR_LNC,
+			]);
+			expect(findMursLocalNonChauffe(INCONNU_ID, ENVELOPPE)).toEqual([]);
+		});
+		it("findPlanchersBasLocalNonChauffe", () => {
+			expect(
+				findPlanchersBasLocalNonChauffe(LOCAL_NON_CHAUFFE_ID, ENVELOPPE),
+			).toEqual([PLANCHER_BAS_LNC]);
+			expect(findPlanchersBasLocalNonChauffe(INCONNU_ID, ENVELOPPE)).toEqual(
+				[],
+			);
+		});
+		it("findPlanchersHautsLocalNonChauffe", () => {
+			expect(
+				findPlanchersHautsLocalNonChauffe(LOCAL_NON_CHAUFFE_ID, ENVELOPPE),
+			).toEqual([PLANCHER_HAUT_LNC]);
+			expect(findPlanchersHautsLocalNonChauffe(INCONNU_ID, ENVELOPPE)).toEqual(
+				[],
+			);
+		});
+		it("findBaiesLocalNonChauffe", () => {
+			expect(findBaiesLocalNonChauffe(LOCAL_NON_CHAUFFE_ID, ENVELOPPE)).toEqual(
+				[BAIE_LNC],
+			);
+			expect(findBaiesLocalNonChauffe(INCONNU_ID, ENVELOPPE)).toEqual([]);
+		});
+		it("findPortesLocalNonChauffe", () => {
+			expect(
+				findPortesLocalNonChauffe(LOCAL_NON_CHAUFFE_ID, ENVELOPPE),
+			).toEqual([PORTE_LNC]);
+			expect(findPortesLocalNonChauffe(INCONNU_ID, ENVELOPPE)).toEqual([]);
+		});
 	});
 });

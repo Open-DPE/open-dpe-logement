@@ -1,35 +1,57 @@
 import * as z from "zod";
-import { Generateur, GenerateurWithData } from "./generateur/types.js";
-import { Installation, InstallationWithData } from "./installation/types.js";
+import { Consommation } from "../common/types.js";
+import { Generateur, GenerateurPerformance } from "./generateur/types.js";
+import { Installation, InstallationPerformance } from "./installation/types.js";
 
-/**
- * @see https://schemas.open-dpe.fr/ecs
- */
-export const Ecs = z.object({
+const _Ecs = z.object({
 	generateurs: z.array(Generateur).min(1),
 	installations: z.array(Installation).min(1),
 });
 
-export const EcsData = z.object({
-	qgw: z.number(),
-	qgen: z.number(),
-	qdw_ind_vc: z.number(),
-	qdw_col_vc: z.number(),
-	qdw_col_hvc: z.number(),
-	becs: z.number(),
-	nadeq: z.number(),
-	nmax: z.number(),
-});
+const refine = (val: Ecs, ctx: z.RefinementCtx) => {
+	val.installations.forEach((installation, installationIndex) => {
+		installation.systemes.forEach((systeme, systemeIndex) => {
+			if (!val.generateurs.some((g) => g.id === systeme.generateur_id)) {
+				ctx.addIssue({
+					code: "custom",
+					path: [
+						"installations",
+						installationIndex,
+						"systemes",
+						systemeIndex,
+						"generateur_id",
+					],
+					message: `Le générateur référencé par le système de l'installation n'existe pas.`,
+				});
+			}
+		});
+	});
+};
 
-export const EcsWithData = z.intersection(
-	Ecs,
-	z.object({
-		data: EcsData,
-		generateurs: z.array(GenerateurWithData).min(1),
-		installations: z.array(InstallationWithData).min(1),
-	}),
-);
+export const Ecs = _Ecs.superRefine(refine);
+
+export const EcsPerformance = _Ecs
+	.extend({
+		generateurs: z.array(GenerateurPerformance).min(1),
+		installations: z.array(InstallationPerformance).min(1),
+		data: z.object({
+			consommations: z.array(Consommation),
+			becs: z.number(),
+			nmax: z.number(),
+			nadeq: z.number(),
+			surface: z.number(),
+			qgw: z.number(),
+			qgw_rec: z.number(),
+			qgen: z.number(),
+			qgen_rec: z.number(),
+			qdw: z.number(),
+			qdw_rec: z.number(),
+			qdw_ind_vc: z.number(),
+			qdw_col_vc: z.number(),
+			qdw_col_hvc: z.number(),
+		}),
+	})
+	.superRefine(refine);
 
 export type Ecs = z.infer<typeof Ecs>;
-export type EcsData = z.infer<typeof EcsData>;
-export type EcsWithData = z.infer<typeof EcsWithData>;
+export type EcsPerformance = z.infer<typeof EcsPerformance>;

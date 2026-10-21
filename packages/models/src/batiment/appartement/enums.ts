@@ -9,6 +9,7 @@ export const TypologieAppartement = z.enum({
 	T6: "T6",
 	T7: "T7",
 });
+
 export type TypologieAppartement = z.infer<typeof TypologieAppartement>;
 
 export const PositionAppartement = z.enum({

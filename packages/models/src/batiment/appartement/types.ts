@@ -1,12 +1,12 @@
 import * as z from "zod";
-import { id, description, surface, hauteur } from "../../common/types.js";
+import { id } from "../../common/types.js";
 import { PositionAppartement, TypologieAppartement } from "./enums.js";
 
 export const Appartement = z.object({
 	id,
-	description,
-	surface_habitable: surface,
-	hauteur_sous_plafond: hauteur,
+	description: z.string(),
+	surface_habitable: z.number().positive(),
+	hauteur_sous_plafond: z.number().positive(),
 	position: PositionAppartement,
 	typologie: TypologieAppartement,
 });

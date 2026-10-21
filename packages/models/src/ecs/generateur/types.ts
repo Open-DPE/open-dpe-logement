@@ -1,35 +1,8 @@
 import * as z from "zod";
+import { id, non_applicable, Consommation } from "../../common/types.js";
+import { Type, Bienergie, EnergieEcs, ModeCombustion, Label } from "./enums.js";
 
-import { Energie } from "../../common/enums.js";
-
-import {
-	id,
-	description,
-	annee_installation,
-	non_applicable,
-	nombre,
-	nombre_positif,
-	Consommations,
-} from "../../common/types.js";
-
-import {
-	TypeGenerateur,
-	Bienergie,
-	EnergieEcs,
-	LabelGenerateur,
-	ModeCombustion,
-	PositionChauffeEau,
-	TypeStockage,
-} from "./enums.js";
-
-/**
- * @see https://schemas.open-dpe.fr/ecs/generateur-base#/$defs/position
- * Les 6 propriétés sont dans `properties` mais seules `generateur_collectif`,
- * `generateur_multi_batiment`, `position_volume_chauffe` sont dans le `required`
- * du schéma — modélisées ici toujours présentes par cohérence avec la doctrine.
- */
 export const Position = z.object({
-	position_chauffe_eau: PositionChauffeEau.nullable(),
 	generateur_collectif: z.boolean(),
 	generateur_multi_batiment: z.boolean(),
 	position_volume_chauffe: z.boolean(),
@@ -37,281 +10,216 @@ export const Position = z.object({
 	reseau_chaleur_id: z.string().nullable(),
 });
 
-export const Stockage = z.object({
-	volume: nombre_positif,
-	type: TypeStockage,
-	position_volume_chauffe: z.boolean(),
-});
-
-/**
- * @see https://schemas.open-dpe.fr/ecs/generateur-base#/$defs/signaletique
- */
 export const Signaletique = z.object({
-	pn: nombre_positif.nullable(),
-	cop: nombre_positif.nullable(),
-	label: LabelGenerateur.nullable(),
+	pn: z.number().positive().nullable(),
+	cop: z.number().positive().nullable(),
+	volume_stockage: z.number().gte(0).nullable(),
+	ballon_vertical: z.boolean().nullable(),
+	label: Label.nullable(),
 	mode_combustion: ModeCombustion.nullable(),
-	presence_ventouse: z.boolean().nullable(),
-	pveilleuse: nombre.nullable(),
-	qp0: nombre_positif.nullable(),
-	rpn: nombre_positif.nullable(),
-});
-
-export const GenerateurData = z.object({
-	rdim: z.number(),
-	pn: z.number(),
-	pdim: z.number(),
-	pecs: z.number(),
-	paux: z.number(),
-	cop: z.number().nullable(),
-	rpn: z.number().nullable(),
-	qp0: z.number().nullable(),
+	ventouse: z.boolean().nullable(),
 	pveilleuse: z.number().nullable(),
-	cr: z.number(),
-	qgw: z.number(),
-	qgen: z.number(),
-	consommations: Consommations,
+	qp0: z.number().positive().nullable(),
+	rpn: z.number().positive().nullable(),
 });
 
-/**
- * @see https://schemas.open-dpe.fr/ecs/generateur-base
- */
 export const GenerateurBase = z.object({
 	id,
-	description,
-	annee_installation,
-	type: TypeGenerateur.nullable(),
+	description: z.string(),
+	type: Type.nullable(),
 	energie: EnergieEcs.nullable(),
 	bienergie: Bienergie.nullable(),
+	annee_installation: z.number().int().nullable(),
 	position: Position,
-	stockage: Stockage.nullable(),
 	signaletique: Signaletique,
 });
 
-/**
- * @see https://schemas.open-dpe.fr/ecs/generateur-combustion
- *
- * Les branches concrètes (`ChaudiereCombustion`, `PoeleBoisBouilleur`,
- * `ChauffeEauGaz`) doivent chaîner leurs propres surcharges de `position`/
- * `signaletique` à partir de `PositionCombustion`/`SignaletiqueCombustion` —
- * et non à partir de `Position`/`Signaletique` bruts — pour ne pas perdre les
- * contraintes `non_applicable` posées à ce niveau (`reseau_chaleur_id`, `cop`,
- * `label`), qui s'appliquent par `allOf` à toutes les branches filles du schéma.
- */
-export const PositionCombustion = Position.extend({
-	reseau_chaleur_id: non_applicable,
-});
-
-export const SignaletiqueCombustion = Signaletique.extend({
-	cop: non_applicable,
-	label: non_applicable,
-});
-
-export const GenerateurCombustion = GenerateurBase.extend({
-	type: TypeGenerateur.extract(["chaudiere", "poele_bouilleur", "chauffe_eau"]),
-	energie: EnergieEcs.extract([
-		"gaz_naturel",
-		"gpl",
-		"fioul",
-		"bois_buche",
-		"bois_plaquette",
-		"bois_granule",
-		"charbon",
-	]),
+export const ChaudiereBase = GenerateurBase.extend({
+	type: Type.extract([Type.enum.chaudiere]),
+	energie: EnergieEcs.exclude([EnergieEcs.enum.reseau_chaleur]),
 	bienergie: non_applicable,
-	position: PositionCombustion,
-	signaletique: SignaletiqueCombustion,
-});
-
-export const ChaudiereCombustion = GenerateurCombustion.extend({
-	type: TypeGenerateur.extract(["chaudiere"]),
-	position: PositionCombustion.extend({
-		position_chauffe_eau: non_applicable,
+	position: GenerateurBase.shape.position.extend({
+		reseau_chaleur_id: non_applicable,
 	}),
-});
-
-/**
- * Point de vigilance schéma : contrairement à la branche « Chaudière à
- * combustion » (qui hérite les 7 énergies de combustion sans restriction), la
- * branche « Poêle à bois bouilleur » restreint `energie` à
- * `[bois_buche, bois_plaquette, bois_granule]` — `charbon` n'y figure pas.
- */
-export const PoeleBoisBouilleur = GenerateurCombustion.extend({
-	type: TypeGenerateur.extract(["poele_bouilleur"]),
-	energie: EnergieEcs.extract(["bois_buche", "bois_plaquette", "bois_granule"]),
-	position: PositionCombustion.extend({
-		position_chauffe_eau: non_applicable,
-		generateur_collectif: z.literal(false),
-		generateur_multi_batiment: z.literal(false),
-	}),
-});
-
-export const ChauffeEauGaz = GenerateurCombustion.extend({
-	type: TypeGenerateur.extract(["chauffe_eau"]),
-	energie: EnergieEcs.extract(["gaz_naturel", "gpl"]),
-	position: PositionCombustion.extend({
-		generateur_collectif: z.literal(false),
-		generateur_multi_batiment: z.literal(false),
-		generateur_mixte_id: non_applicable,
-	}),
-	signaletique: SignaletiqueCombustion.extend({
-		mode_combustion: ModeCombustion.exclude(["basse_temperature"]).nullable(),
-	}),
-});
-
-/**
- * @see https://schemas.open-dpe.fr/ecs/generateur-electrique
- */
-export const PositionElectrique = Position.extend({
-	reseau_chaleur_id: non_applicable,
-});
-
-export const SignaletiqueElectrique = Signaletique.extend({
-	cop: non_applicable,
-	mode_combustion: non_applicable,
-	presence_ventouse: non_applicable,
-	pveilleuse: non_applicable,
-	qp0: non_applicable,
-	rpn: non_applicable,
-});
-
-export const GenerateurElectrique = GenerateurBase.extend({
-	type: TypeGenerateur.extract(["chauffe_eau", "chaudiere"]),
-	energie: EnergieEcs.extract(["electricite"]),
-	bienergie: non_applicable,
-	position: PositionElectrique,
-	signaletique: SignaletiqueElectrique,
-});
-
-export const ChaudiereElectrique = GenerateurElectrique.extend({
-	type: TypeGenerateur.extract(["chaudiere"]),
-	position: PositionElectrique.extend({
-		position_chauffe_eau: non_applicable,
-	}),
-	signaletique: SignaletiqueElectrique.extend({
+	signaletique: GenerateurBase.shape.signaletique.extend({
+		cop: non_applicable,
+		ballon_vertical: non_applicable,
 		label: non_applicable,
 	}),
 });
 
-export const ChauffeEauElectrique = GenerateurElectrique.extend({
-	type: TypeGenerateur.extract(["chauffe_eau"]),
-	position: PositionElectrique.extend({
+export const ChaudiereCombustion = ChaudiereBase.extend({
+	energie: EnergieEcs.exclude([
+		EnergieEcs.enum.electricite,
+		EnergieEcs.enum.reseau_chaleur,
+	]),
+});
+
+export const ChaudiereElectrique = ChaudiereBase.extend({
+	energie: EnergieEcs.extract([EnergieEcs.enum.electricite]),
+	signaletique: GenerateurBase.shape.signaletique.extend({
+		mode_combustion: non_applicable,
+		ventouse: non_applicable,
+		pveilleuse: non_applicable,
+		qp0: non_applicable,
+		rpn: non_applicable,
+	}),
+});
+
+export const Chaudiere = z.union([ChaudiereCombustion, ChaudiereElectrique]);
+
+export const ChauffeEauBase = GenerateurBase.extend({
+	type: Type.extract([
+		Type.enum.chauffe_eau,
+		Type.enum.cet_air_ambiant,
+		Type.enum.cet_air_exterieur,
+		Type.enum.cet_air_extrait,
+	]),
+	energie: EnergieEcs.extract([
+		EnergieEcs.enum.electricite,
+		EnergieEcs.enum.gaz_naturel,
+		EnergieEcs.enum.gpl,
+	]),
+	bienergie: non_applicable,
+	position: GenerateurBase.shape.position.extend({
 		generateur_collectif: z.literal(false),
 		generateur_multi_batiment: z.literal(false),
 		generateur_mixte_id: non_applicable,
-		position_chauffe_eau: PositionChauffeEau,
+		reseau_chaleur_id: non_applicable,
 	}),
 });
 
-/**
- * @see https://schemas.open-dpe.fr/ecs/generateur-thermodynamique
- */
-export const PositionThermodynamique = Position.extend({
-	position_chauffe_eau: non_applicable,
-	reseau_chaleur_id: non_applicable,
-});
-
-export const SignaletiqueThermodynamique = Signaletique.extend({
-	label: non_applicable,
-});
-
-export const GenerateurThermodynamique = GenerateurBase.extend({
-	type: TypeGenerateur.extract([
-		"cet_air_ambiant",
-		"cet_air_exterieur",
-		"cet_air_extrait",
-		"pac_air_eau",
-		"pac_eau_eau",
-		"pac_eau_glycolee_eau",
-		"pac_geothermique",
+export const ChauffeEauGaz = ChauffeEauBase.extend({
+	type: Type.extract([Type.enum.chauffe_eau]),
+	energie: EnergieEcs.extract([
+		EnergieEcs.enum.gaz_naturel,
+		EnergieEcs.enum.gpl,
 	]),
-	energie: EnergieEcs.extract(["electricite"]),
-	position: PositionThermodynamique,
-	signaletique: SignaletiqueThermodynamique,
+	signaletique: ChauffeEauBase.shape.signaletique.extend({
+		cop: non_applicable,
+		label: non_applicable,
+		ballon_vertical: non_applicable,
+		mode_combustion: ModeCombustion.exclude([
+			ModeCombustion.enum.basse_temperature,
+		]).nullable(),
+	}),
 });
 
-export const ChauffeEauThermodynamique = GenerateurThermodynamique.extend({
-	type: TypeGenerateur.extract([
-		"cet_air_ambiant",
-		"cet_air_exterieur",
-		"cet_air_extrait",
+export const ChauffeEauElectrique = ChauffeEauBase.extend({
+	type: Type.extract([Type.enum.chauffe_eau]),
+	energie: EnergieEcs.extract([EnergieEcs.enum.electricite]),
+	signaletique: ChauffeEauBase.shape.signaletique.extend({
+		cop: non_applicable,
+		mode_combustion: non_applicable,
+		ventouse: non_applicable,
+		pveilleuse: non_applicable,
+		qp0: non_applicable,
+		rpn: non_applicable,
+	}),
+});
+
+export const ChauffeEauThermodynamique = ChauffeEauBase.extend({
+	type: Type.extract([
+		Type.enum.cet_air_ambiant,
+		Type.enum.cet_air_exterieur,
+		Type.enum.cet_air_extrait,
+	]),
+	energie: EnergieEcs.extract([EnergieEcs.enum.electricite]),
+	signaletique: ChauffeEauBase.shape.signaletique.extend({
+		label: non_applicable,
+		ballon_vertical: non_applicable,
+		mode_combustion: non_applicable,
+		ventouse: non_applicable,
+		pveilleuse: non_applicable,
+		qp0: non_applicable,
+		rpn: non_applicable,
+	}),
+});
+
+export const ChauffeEau = z.union([
+	ChauffeEauElectrique,
+	ChauffeEauGaz,
+	ChauffeEauThermodynamique,
+]);
+
+export const PoeleBouilleur = GenerateurBase.extend({
+	type: Type.extract([Type.enum.poele_bouilleur]),
+	energie: EnergieEcs.extract([
+		EnergieEcs.enum.bois_buche,
+		EnergieEcs.enum.bois_plaquette,
+		EnergieEcs.enum.bois_granule,
 	]),
 	bienergie: non_applicable,
-	position: PositionThermodynamique.extend({
-		generateur_mixte_id: non_applicable,
+	position: GenerateurBase.shape.position.extend({
+		generateur_collectif: z.literal(false),
 		generateur_multi_batiment: z.literal(false),
+		reseau_chaleur_id: non_applicable,
 	}),
-	signaletique: SignaletiqueThermodynamique.extend({
-		mode_combustion: non_applicable,
-		presence_ventouse: non_applicable,
-		pveilleuse: non_applicable,
-		qp0: non_applicable,
-		rpn: non_applicable,
+	signaletique: GenerateurBase.shape.signaletique.extend({
+		cop: non_applicable,
+		label: non_applicable,
+		ballon_vertical: non_applicable,
 	}),
 });
 
-export const PacDoubleService = GenerateurThermodynamique.extend({
-	type: TypeGenerateur.extract([
-		"pac_air_eau",
-		"pac_eau_eau",
-		"pac_eau_glycolee_eau",
-		"pac_geothermique",
+export const PacBase = GenerateurBase.extend({
+	type: Type.extract([
+		Type.enum.pac_air_eau,
+		Type.enum.pac_eau_eau,
+		Type.enum.pac_eau_glycolee_eau,
+		Type.enum.pac_geothermique,
 	]),
+	energie: EnergieEcs.extract([EnergieEcs.enum.electricite]),
+	position: GenerateurBase.shape.position.extend({
+		reseau_chaleur_id: non_applicable,
+	}),
+	signaletique: GenerateurBase.shape.signaletique.extend({
+		ballon_vertical: non_applicable,
+		label: non_applicable,
+	}),
+});
+
+export const PacSimple = PacBase.extend({
 	bienergie: non_applicable,
-	signaletique: SignaletiqueThermodynamique.extend({
+	signaletique: GenerateurBase.shape.signaletique.extend({
 		mode_combustion: non_applicable,
-		presence_ventouse: non_applicable,
+		ventouse: non_applicable,
 		pveilleuse: non_applicable,
 		qp0: non_applicable,
 		rpn: non_applicable,
 	}),
 });
 
-/**
- * Pas de surcharge position/signaletique : hérite de `GenerateurThermodynamique`
- * (`label: non_applicable` seul override de signaletique — cohérent avec une PAC
- * hybride qui peut réellement avoir un `mode_combustion`/`qp0`/... via son appoint
- * combustion `bienergie`).
- */
-export const PacDoubleServiceHybride = GenerateurThermodynamique.extend({
-	type: TypeGenerateur.extract([
-		"pac_air_eau",
-		"pac_eau_eau",
-		"pac_eau_glycolee_eau",
-		"pac_geothermique",
-	]),
+export const PacHybride = PacBase.extend({
 	bienergie: Bienergie,
 });
 
-/**
- * @see https://schemas.open-dpe.fr/ecs/reseau-chaleur
- */
+export const Pac = z.union([PacSimple, PacHybride]);
+
 export const ReseauChaleur = GenerateurBase.extend({
-	type: TypeGenerateur.extract(["reseau_chaleur"]),
-	energie: EnergieEcs.extract(["reseau_chaleur"]),
+	type: Type.extract([Type.enum.reseau_chaleur]),
+	energie: EnergieEcs.extract([EnergieEcs.enum.reseau_chaleur]),
 	bienergie: non_applicable,
 	position: Position.extend({
 		generateur_collectif: z.literal(true),
 		generateur_multi_batiment: z.literal(true),
 		position_volume_chauffe: z.literal(false),
 		generateur_mixte_id: non_applicable,
-		position_chauffe_eau: non_applicable,
 	}),
 	signaletique: Signaletique.extend({
+		volume_stockage: non_applicable,
 		pn: non_applicable,
 		cop: non_applicable,
+		ballon_vertical: non_applicable,
 		label: non_applicable,
 		mode_combustion: non_applicable,
-		presence_ventouse: non_applicable,
+		ventouse: non_applicable,
 		pveilleuse: non_applicable,
 		qp0: non_applicable,
 		rpn: non_applicable,
 	}),
 });
 
-/**
- * @see https://schemas.open-dpe.fr/ecs/generateur-inconnu
- */
 export const GenerateurCollectifInconnu = GenerateurBase.extend({
 	type: z.literal(null),
 	energie: z.literal(null),
@@ -319,67 +227,77 @@ export const GenerateurCollectifInconnu = GenerateurBase.extend({
 	position: Position.extend({
 		generateur_collectif: z.literal(true),
 		position_volume_chauffe: z.literal(false),
-		position_chauffe_eau: non_applicable,
 		generateur_mixte_id: non_applicable,
 		reseau_chaleur_id: non_applicable,
 	}),
 	signaletique: Signaletique.extend({
+		volume_stockage: non_applicable,
 		pn: non_applicable,
 		cop: non_applicable,
+		ballon_vertical: non_applicable,
 		label: non_applicable,
 		mode_combustion: non_applicable,
-		presence_ventouse: non_applicable,
+		ventouse: non_applicable,
 		pveilleuse: non_applicable,
 		qp0: non_applicable,
 		rpn: non_applicable,
 	}),
 });
 
-/**
- * @see https://schemas.open-dpe.fr/ecs/generateur
- */
 export const Generateur = z.union([
-	ChaudiereCombustion,
-	PoeleBoisBouilleur,
-	ChauffeEauGaz,
-	ChaudiereElectrique,
-	ChauffeEauElectrique,
-	ChauffeEauThermodynamique,
-	PacDoubleService,
-	PacDoubleServiceHybride,
+	Chaudiere,
+	ChauffeEau,
+	PoeleBouilleur,
+	Pac,
 	ReseauChaleur,
 	GenerateurCollectifInconnu,
 ]);
 
-export const GenerateurWithData = z.intersection(
+export const GenerateurPerformance = z.intersection(
 	Generateur,
 	z.object({
-		data: GenerateurData,
+		data: z.object({
+			consommations: z.array(Consommation),
+			pn: z.number(),
+			pdim: z.number(),
+			pecs: z.number(),
+			vs: z.number(),
+			paux: z.number(),
+			cop: z.number().nullable(),
+			rpn: z.number().nullable(),
+			qp0: z.number().nullable(),
+			pveilleuse: z.number().nullable(),
+			qgw: z.number(),
+			qgw_rec: z.number(),
+			qgen: z.number(),
+			qgen_rec: z.number(),
+			cr: z.number(),
+			cper: z.number(),
+		}),
 	}),
 );
 
 export type Generateur = z.infer<typeof Generateur>;
-export type GenerateurWithData = z.infer<typeof GenerateurWithData>;
-export type GenerateurData = z.infer<typeof GenerateurData>;
+export type GenerateurPerformance = z.infer<typeof GenerateurPerformance>;
 export type Position = z.infer<typeof Position>;
-export type Stockage = z.infer<typeof Stockage>;
 export type Signaletique = z.infer<typeof Signaletique>;
 export type GenerateurBase = z.infer<typeof GenerateurBase>;
-export type GenerateurCombustion = z.infer<typeof GenerateurCombustion>;
+export type Chaudiere = z.infer<typeof Chaudiere>;
+export type ChaudiereBase = z.infer<typeof ChaudiereBase>;
 export type ChaudiereCombustion = z.infer<typeof ChaudiereCombustion>;
-export type PoeleBoisBouilleur = z.infer<typeof PoeleBoisBouilleur>;
-export type ChauffeEauGaz = z.infer<typeof ChauffeEauGaz>;
-export type GenerateurElectrique = z.infer<typeof GenerateurElectrique>;
 export type ChaudiereElectrique = z.infer<typeof ChaudiereElectrique>;
+export type ChauffeEau = z.infer<typeof ChauffeEau>;
+export type ChauffeEauBase = z.infer<typeof ChauffeEauBase>;
+export type ChauffeEauGaz = z.infer<typeof ChauffeEauGaz>;
 export type ChauffeEauElectrique = z.infer<typeof ChauffeEauElectrique>;
-export type GenerateurThermodynamique = z.infer<
-	typeof GenerateurThermodynamique
->;
 export type ChauffeEauThermodynamique = z.infer<
 	typeof ChauffeEauThermodynamique
 >;
-export type PacDoubleService = z.infer<typeof PacDoubleService>;
-export type PacDoubleServiceHybride = z.infer<typeof PacDoubleServiceHybride>;
+export type PoeleBouilleur = z.infer<typeof PoeleBouilleur>;
+export type Pac = z.infer<typeof Pac>;
+export type PacBase = z.infer<typeof PacBase>;
+export type PacSimple = z.infer<typeof PacSimple>;
+export type PacHybride = z.infer<typeof PacHybride>;
 export type ReseauChaleur = z.infer<typeof ReseauChaleur>;
 export type GenerateurCollectifInconnu = z.infer<
 	typeof GenerateurCollectifInconnu

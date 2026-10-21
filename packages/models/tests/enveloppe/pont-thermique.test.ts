@@ -1,140 +1,123 @@
 import { describe, expect, it } from "vitest";
+
+import { TypeLiaison } from "../../src/enveloppe/pont-thermique/enums.js";
+
 import {
+	Liaison,
+	LiaisonBaieMur,
+	LiaisonPlancherBasMur,
+	LiaisonPlancherHautMur,
+	LiaisonPlancherIntermediaireMur,
+	LiaisonPorteMur,
+	LiaisonRefendMur,
 	PontThermique,
-	PontThermiqueWithData,
-	LiaisonPlancher,
-	LiaisonMenuiserie,
-	LiaisonRefendOuIntermediaire,
-	isLiaisonPlancher,
-	isLiaisonMenuiserie,
-	isLiaisonRefendOuIntermediaire,
-	type LiaisonBase,
-} from "../../src/enveloppe/pont-thermique/index.js";
+	PontThermiquePerformance,
+} from "../../src/enveloppe/pont-thermique/types.js";
 
-const LIAISON_PLANCHER: LiaisonPlancher = {
-	type: "plancher_bas_mur",
-	mur_id: "550e8400-e29b-41d4-a716-446655440001",
-	plancher_id: "550e8400-e29b-41d4-a716-446655440002",
-	ouverture_id: null,
-	pont_thermique_partiel: false,
-};
+import {
+	isLiaisonBaieMur,
+	isLiaisonPlancherBasMur,
+	isLiaisonPlancherHautMur,
+	isLiaisonPlancherIntermediaireMur,
+	isLiaisonPorteMur,
+	isLiaisonRefendMur,
+} from "../../src/enveloppe/pont-thermique/guards.js";
 
-const LIAISON_MENUISERIE: LiaisonMenuiserie = {
-	type: "baie_mur",
-	mur_id: "550e8400-e29b-41d4-a716-446655440001",
-	plancher_id: null,
-	ouverture_id: "550e8400-e29b-41d4-a716-446655440003",
-	pont_thermique_partiel: false,
-};
+import {
+	LIAISON_BAIE_MUR,
+	LIAISON_PLANCHER_BAS_MUR,
+	LIAISON_PLANCHER_HAUT_MUR,
+	LIAISON_PLANCHER_INTERMEDIAIRE_MUR,
+	LIAISON_PORTE_MUR,
+	LIAISON_REFEND_MUR,
+	PONTS_THERMIQUES,
+	withPerformance,
+} from "./pont-thermique.fixtures.js";
+import { expectGuard } from "./utils.js";
 
-const LIAISON_REFEND: LiaisonRefendOuIntermediaire = {
-	type: "refend_mur",
-	mur_id: "550e8400-e29b-41d4-a716-446655440001",
-	plancher_id: null,
-	ouverture_id: null,
-	pont_thermique_partiel: false,
-};
-
-const PONT_THERMIQUE_VALIDE: PontThermique = {
-	id: "550e8400-e29b-41d4-a716-446655440010",
-	description: "Liaison plancher bas / mur",
-	longueur: 12,
-	kpt: 0.5,
-	liaison: LIAISON_PLANCHER,
-};
-
-describe("PontThermique.liaison — chaque branche de l'union valide (safeParse)", () => {
-	it.each([
-		["LiaisonPlancher", LiaisonPlancher, LIAISON_PLANCHER],
-		["LiaisonMenuiserie", LiaisonMenuiserie, LIAISON_MENUISERIE],
-		["LiaisonRefendOuIntermediaire", LiaisonRefendOuIntermediaire, LIAISON_REFEND],
-	] as const)("%s", (_label, schema, liaison) => {
-		expect(schema.safeParse(liaison).success).toBe(true);
-		expect(PontThermique.safeParse({ ...PONT_THERMIQUE_VALIDE, liaison }).success).toBe(true);
+describe("Fixtures valides", () => {
+	it("LIAISON_PLANCHER_BAS_MUR valide LiaisonPlancherBasMur", () => {
+		expect(
+			LiaisonPlancherBasMur.safeParse(LIAISON_PLANCHER_BAS_MUR).success,
+		).toBe(true);
+		expect(Liaison.safeParse(LIAISON_PLANCHER_BAS_MUR).success).toBe(true);
 	});
-});
-
-describe("Liaison — non_applicable croisés selon le type", () => {
-	it("rejette LiaisonPlancher avec ouverture_id renseigné", () => {
-		const invalide = { ...LIAISON_PLANCHER, ouverture_id: "550e8400-e29b-41d4-a716-446655440003" };
-		expect(LiaisonPlancher.safeParse(invalide).success).toBe(false);
+	it("LIAISON_PLANCHER_HAUT_MUR valide LiaisonPlancherHautMur", () => {
+		expect(
+			LiaisonPlancherHautMur.safeParse(LIAISON_PLANCHER_HAUT_MUR).success,
+		).toBe(true);
+		expect(Liaison.safeParse(LIAISON_PLANCHER_HAUT_MUR).success).toBe(true);
 	});
-
-	it("rejette LiaisonPlancher avec plancher_id=null (requis pour cette branche)", () => {
-		expect(LiaisonPlancher.safeParse({ ...LIAISON_PLANCHER, plancher_id: null }).success).toBe(false);
+	it("LIAISON_BAIE_MUR valide LiaisonBaieMur", () => {
+		expect(LiaisonBaieMur.safeParse(LIAISON_BAIE_MUR).success).toBe(true);
+		expect(Liaison.safeParse(LIAISON_BAIE_MUR).success).toBe(true);
 	});
-
-	it("rejette LiaisonMenuiserie avec plancher_id renseigné", () => {
-		const invalide = { ...LIAISON_MENUISERIE, plancher_id: "550e8400-e29b-41d4-a716-446655440002" };
-		expect(LiaisonMenuiserie.safeParse(invalide).success).toBe(false);
+	it("LIAISON_PORTE_MUR valide LiaisonPorteMur", () => {
+		expect(LiaisonPorteMur.safeParse(LIAISON_PORTE_MUR).success).toBe(true);
+		expect(Liaison.safeParse(LIAISON_PORTE_MUR).success).toBe(true);
 	});
-
-	it("rejette LiaisonMenuiserie avec ouverture_id=null (requis pour cette branche)", () => {
-		expect(LiaisonMenuiserie.safeParse({ ...LIAISON_MENUISERIE, ouverture_id: null }).success).toBe(
-			false,
+	it("LIAISON_REFEND_MUR valide LiaisonRefendMur", () => {
+		expect(LiaisonRefendMur.safeParse(LIAISON_REFEND_MUR).success).toBe(true);
+		expect(Liaison.safeParse(LIAISON_REFEND_MUR).success).toBe(true);
+	});
+	it("LIAISON_PLANCHER_INTERMEDIAIRE_MUR valide LiaisonPlancherIntermediaireMur", () => {
+		expect(
+			LiaisonPlancherIntermediaireMur.safeParse(
+				LIAISON_PLANCHER_INTERMEDIAIRE_MUR,
+			).success,
+		).toBe(true);
+		expect(Liaison.safeParse(LIAISON_PLANCHER_INTERMEDIAIRE_MUR).success).toBe(
+			true,
 		);
 	});
-
-	it("rejette LiaisonRefendOuIntermediaire avec plancher_id ou ouverture_id renseignés", () => {
-		expect(
-			LiaisonRefendOuIntermediaire.safeParse({
-				...LIAISON_REFEND,
-				plancher_id: "550e8400-e29b-41d4-a716-446655440002",
-			}).success,
-		).toBe(false);
-		expect(
-			LiaisonRefendOuIntermediaire.safeParse({
-				...LIAISON_REFEND,
-				ouverture_id: "550e8400-e29b-41d4-a716-446655440003",
-			}).success,
-		).toBe(false);
-	});
-});
-
-describe("Liaison.pont_thermique_partiel — contraint par type (régression §8.5 du rapport correctifs)", () => {
-	it.each([
-		["LiaisonPlancher", LiaisonPlancher, LIAISON_PLANCHER],
-		["LiaisonMenuiserie", LiaisonMenuiserie, LIAISON_MENUISERIE],
-	] as const)("rejette %s avec pont_thermique_partiel=true (seul false est autorisé)", (_label, schema, liaison) => {
-		expect(schema.safeParse({ ...liaison, pont_thermique_partiel: true }).success).toBe(false);
-	});
-
-	it.each([true, false] as const)(
-		"accepte LiaisonRefendOuIntermediaire avec pont_thermique_partiel=%s (seule variante à accepter un booléen réel)",
-		(pont_thermique_partiel) => {
+	it.each(PONTS_THERMIQUES.map((pt) => [pt.liaison.type, pt] as const))(
+		"pont thermique %s valide PontThermique",
+		(_, value) => {
+			expect(PontThermique.safeParse(value).success).toBe(true);
 			expect(
-				LiaisonRefendOuIntermediaire.safeParse({ ...LIAISON_REFEND, pont_thermique_partiel }).success,
+				PontThermiquePerformance.safeParse(withPerformance(value)).success,
 			).toBe(true);
 		},
 	);
 });
 
-describe("Guards Liaison", () => {
-	it("distingue les 3 branches par type", () => {
-		expect(isLiaisonPlancher(LIAISON_PLANCHER as LiaisonBase)).toBe(true);
-		expect(isLiaisonMenuiserie(LIAISON_MENUISERIE as LiaisonBase)).toBe(true);
-		expect(isLiaisonRefendOuIntermediaire(LIAISON_REFEND as LiaisonBase)).toBe(true);
-		expect(isLiaisonPlancher(LIAISON_MENUISERIE as LiaisonBase)).toBe(false);
-	});
-});
+describe("Guards", () => {
+	const build = (type: TypeLiaison) =>
+		({ ...LIAISON_REFEND_MUR, type }) as Liaison;
+	const TYPES = TypeLiaison.options;
 
-describe("PontThermique — champs propres", () => {
-	it("rejette longueur négative ou nulle", () => {
-		expect(PontThermique.safeParse({ ...PONT_THERMIQUE_VALIDE, longueur: 0 }).success).toBe(false);
+	it("isLiaisonPlancherBasMur", () => {
+		expect(isLiaisonPlancherBasMur(LIAISON_PLANCHER_BAS_MUR)).toBe(true);
+		expect(isLiaisonPlancherBasMur(LIAISON_PLANCHER_HAUT_MUR)).toBe(false);
+		expectGuard(isLiaisonPlancherBasMur, build, TYPES, ["plancher_bas_mur"]);
 	});
-
-	it("accepte kpt=null", () => {
-		expect(PontThermique.safeParse({ ...PONT_THERMIQUE_VALIDE, kpt: null }).success).toBe(true);
+	it("isLiaisonPlancherHautMur", () => {
+		expect(isLiaisonPlancherHautMur(LIAISON_PLANCHER_HAUT_MUR)).toBe(true);
+		expect(isLiaisonPlancherHautMur(LIAISON_PLANCHER_BAS_MUR)).toBe(false);
+		expectGuard(isLiaisonPlancherHautMur, build, TYPES, ["plancher_haut_mur"]);
 	});
-});
-
-describe("PontThermiqueWithData", () => {
-	it("accepte un PontThermique avec data complet", () => {
-		const valide: PontThermiqueWithData = { ...PONT_THERMIQUE_VALIDE, data: { pt: 0.5, kpt: 6 } };
-		expect(PontThermiqueWithData.safeParse(valide).success).toBe(true);
+	it("isLiaisonBaieMur", () => {
+		expect(isLiaisonBaieMur(LIAISON_BAIE_MUR)).toBe(true);
+		expect(isLiaisonBaieMur(LIAISON_PORTE_MUR)).toBe(false);
+		expectGuard(isLiaisonBaieMur, build, TYPES, ["baie_mur"]);
 	});
-
-	it("rejette un PontThermique sans data", () => {
-		expect(PontThermiqueWithData.safeParse(PONT_THERMIQUE_VALIDE).success).toBe(false);
+	it("isLiaisonPorteMur", () => {
+		expect(isLiaisonPorteMur(LIAISON_PORTE_MUR)).toBe(true);
+		expect(isLiaisonPorteMur(LIAISON_BAIE_MUR)).toBe(false);
+		expectGuard(isLiaisonPorteMur, build, TYPES, ["porte_mur"]);
+	});
+	it("isLiaisonRefendMur", () => {
+		expect(isLiaisonRefendMur(LIAISON_REFEND_MUR)).toBe(true);
+		expect(isLiaisonRefendMur(LIAISON_PLANCHER_INTERMEDIAIRE_MUR)).toBe(false);
+		expectGuard(isLiaisonRefendMur, build, TYPES, ["refend_mur"]);
+	});
+	it("isLiaisonPlancherIntermediaireMur", () => {
+		expect(
+			isLiaisonPlancherIntermediaireMur(LIAISON_PLANCHER_INTERMEDIAIRE_MUR),
+		).toBe(true);
+		expect(isLiaisonPlancherIntermediaireMur(LIAISON_REFEND_MUR)).toBe(false);
+		expectGuard(isLiaisonPlancherIntermediaireMur, build, TYPES, [
+			"plancher_intermediaire_mur",
+		]);
 	});
 });

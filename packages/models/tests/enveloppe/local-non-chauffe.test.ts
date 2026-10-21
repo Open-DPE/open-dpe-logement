@@ -1,72 +1,182 @@
 import { describe, expect, it } from "vitest";
-import { LocalNonChauffe } from "../../src/enveloppe/local-non-chauffe/index.js";
 
-/**
- * L'ancienne implémentation distinguait deux types (`EspaceTamponSolarise`,
- * exigeant des baies, et `AutreLocalNonChauffe`, exigeant des parois) via des
- * discriminateurs `isEspaceTamponSolarise`/`isAutreLocalNonChauffe`. Le schéma
- * actuel (`local-non-chauffe.yaml`) n'exprime plus cette dépendance à `type` :
- * son `anyOf` exige seulement au moins une paroi OU une baie, quel que soit le
- * type — cf. le point de vigilance dans `src/enveloppe/local-non-chauffe/types.ts`.
- * Ces tests valident donc la contrainte réellement portée par le schéma
- * aujourd'hui (via `.safeParse`), et non plus l'ancienne règle par type.
- */
+import { TypeLocalNonChauffe } from "../../src/enveloppe/local-non-chauffe/enums.js";
 
-const ESPACE_TAMPON = {
-	id: "550e8400-e29b-41d4-a716-446655440000",
-	description: "Véranda",
-	type: "espace_tampon_solarise" as const,
-	parois: [],
-	baies: [
-		{
-			id: "550e8400-e29b-41d4-a716-446655440001",
-			description: "Fenêtre véranda",
-			type_vitrage: "double_vitrage" as const,
-			materiau_menuiserie: "pvc" as const,
-			presence_rupteur_pont_thermique: null,
-			position: {
-				mitoyennete: "exterieur" as const,
-				surface: 2,
-				orientation: "sud" as const,
-				inclinaison: 90,
-			},
-		},
-	],
-};
+import {
+	EspaceTamponSolarise,
+	LocalNonChauffe,
+	LocalNonChauffeAutre,
+	LocalNonChauffePerformance,
+} from "../../src/enveloppe/local-non-chauffe/types.js";
 
-const GARAGE = {
-	id: "550e8400-e29b-41d4-a716-446655440000",
-	description: "Garage attenant",
-	type: "garage" as const,
-	parois: [
-		{
-			id: "550e8400-e29b-41d4-a716-446655440001",
-			description: "Paroi extérieure",
-			isolation: null,
-			position: { mitoyennete: "exterieur" as const, surface: 10 },
-		},
-	],
-	baies: [],
-};
+import {
+	isEspaceTamponSolarise,
+	isLocalNonChauffeAutre,
+} from "../../src/enveloppe/local-non-chauffe/guards.js";
 
-const VIDE = {
-	id: "550e8400-e29b-41d4-a716-446655440002",
-	description: "Local sans parois ni baies",
-	type: "garage" as const,
-	parois: [],
-	baies: [],
-};
+import {
+	Baie,
+	BaieAutre,
+	BaiePerformance,
+	BaieVitree,
+	PositionHorizontale,
+	PositionVerticale,
+} from "../../src/enveloppe/local-non-chauffe/baie/types.js";
 
-describe("LocalNonChauffe — contrainte anyOf (au moins une paroi ou une baie)", () => {
-	it("accepte un local avec seulement des baies, quel que soit son type", () => {
-		expect(LocalNonChauffe.safeParse(ESPACE_TAMPON).success).toBe(true);
+import {
+	isBaieAutre,
+	isBaieVitree,
+	isPositionHorizontale,
+	isPositionVerticale,
+} from "../../src/enveloppe/local-non-chauffe/baie/guards.js";
+
+import {
+	Paroi,
+	ParoiPerformance,
+} from "../../src/enveloppe/local-non-chauffe/paroi/types.js";
+
+import { TypeVitrage } from "../../src/enveloppe/baie/enums.js";
+
+import {
+	ESPACE_TAMPON_SOLARISE,
+	LNC_BAIE_AUTRE,
+	LNC_BAIE_VITREE,
+	LNC_PAROI,
+	LNC_POSITION_HORIZONTALE,
+	LNC_POSITION_VERTICALE,
+	LOCAL_NON_CHAUFFE,
+	withBaiePerformance,
+	withParoiPerformance,
+	withPerformance,
+} from "./local-non-chauffe.fixtures.js";
+import { expectCustomIssue, expectGuard } from "./utils.js";
+
+describe("Fixtures valides", () => {
+	it("LNC_PAROI valide Paroi", () => {
+		expect(Paroi.safeParse(LNC_PAROI).success).toBe(true);
+		expect(
+			ParoiPerformance.safeParse(withParoiPerformance(LNC_PAROI)).success,
+		).toBe(true);
 	});
-
-	it("accepte un local avec seulement des parois, quel que soit son type", () => {
-		expect(LocalNonChauffe.safeParse(GARAGE).success).toBe(true);
+	it("LNC_POSITION_VERTICALE valide PositionVerticale", () => {
+		expect(PositionVerticale.safeParse(LNC_POSITION_VERTICALE).success).toBe(
+			true,
+		);
 	});
+	it("LNC_POSITION_HORIZONTALE valide PositionHorizontale", () => {
+		expect(
+			PositionHorizontale.safeParse(LNC_POSITION_HORIZONTALE).success,
+		).toBe(true);
+	});
+	it("LNC_BAIE_AUTRE valide BaieAutre", () => {
+		expect(BaieAutre.safeParse(LNC_BAIE_AUTRE).success).toBe(true);
+		expect(Baie.safeParse(LNC_BAIE_AUTRE).success).toBe(true);
+		expect(
+			BaiePerformance.safeParse(withBaiePerformance(LNC_BAIE_AUTRE)).success,
+		).toBe(true);
+	});
+	it("LNC_BAIE_VITREE valide BaieVitree", () => {
+		expect(BaieVitree.safeParse(LNC_BAIE_VITREE).success).toBe(true);
+		expect(Baie.safeParse(LNC_BAIE_VITREE).success).toBe(true);
+		expect(
+			BaiePerformance.safeParse(withBaiePerformance(LNC_BAIE_VITREE)).success,
+		).toBe(true);
+	});
+	it("LOCAL_NON_CHAUFFE valide LocalNonChauffeAutre", () => {
+		expect(LocalNonChauffeAutre.safeParse(LOCAL_NON_CHAUFFE).success).toBe(
+			true,
+		);
+		expect(LocalNonChauffe.safeParse(LOCAL_NON_CHAUFFE).success).toBe(true);
+		expect(
+			LocalNonChauffePerformance.safeParse(withPerformance(LOCAL_NON_CHAUFFE))
+				.success,
+		).toBe(true);
+	});
+	it("ESPACE_TAMPON_SOLARISE valide EspaceTamponSolarise", () => {
+		expect(EspaceTamponSolarise.safeParse(ESPACE_TAMPON_SOLARISE).success).toBe(
+			true,
+		);
+		expect(LocalNonChauffe.safeParse(ESPACE_TAMPON_SOLARISE).success).toBe(
+			true,
+		);
+		expect(
+			LocalNonChauffePerformance.safeParse(
+				withPerformance(ESPACE_TAMPON_SOLARISE),
+			).success,
+		).toBe(true);
+	});
+});
 
-	it("rejette un local sans parois ni baies", () => {
-		expect(LocalNonChauffe.safeParse(VIDE).success).toBe(false);
+describe("Guards", () => {
+	const buildLnc = (type: TypeLocalNonChauffe) =>
+		({ ...LOCAL_NON_CHAUFFE, type }) as LocalNonChauffe;
+	const buildBaie = (type_vitrage: TypeVitrage | null) =>
+		({ ...LNC_BAIE_AUTRE, type_vitrage }) as Baie;
+	const VITRAGES = [...TypeVitrage.options, null];
+
+	it("isEspaceTamponSolarise", () => {
+		expect(isEspaceTamponSolarise(ESPACE_TAMPON_SOLARISE)).toBe(true);
+		expect(isEspaceTamponSolarise(LOCAL_NON_CHAUFFE)).toBe(false);
+		expectGuard(isEspaceTamponSolarise, buildLnc, TypeLocalNonChauffe.options, [
+			"espace_tampon_solarise",
+		]);
+	});
+	it("isLocalNonChauffeAutre", () => {
+		expect(isLocalNonChauffeAutre(LOCAL_NON_CHAUFFE)).toBe(true);
+		expect(isLocalNonChauffeAutre(ESPACE_TAMPON_SOLARISE)).toBe(false);
+		expectGuard(
+			isLocalNonChauffeAutre,
+			buildLnc,
+			TypeLocalNonChauffe.options,
+			TypeLocalNonChauffe.options.filter((o) => o !== "espace_tampon_solarise"),
+		);
+	});
+	it("baie.isPositionVerticale", () => {
+		expect(isPositionVerticale(LNC_POSITION_VERTICALE)).toBe(true);
+		expect(isPositionVerticale(LNC_POSITION_HORIZONTALE)).toBe(false);
+	});
+	it("baie.isPositionHorizontale", () => {
+		expect(isPositionHorizontale(LNC_POSITION_HORIZONTALE)).toBe(true);
+		expect(isPositionHorizontale(LNC_POSITION_VERTICALE)).toBe(false);
+	});
+	it("baie.isBaieVitree", () => {
+		expect(isBaieVitree(LNC_BAIE_VITREE)).toBe(true);
+		expect(isBaieVitree(LNC_BAIE_AUTRE)).toBe(false);
+		expectGuard(isBaieVitree, buildBaie, VITRAGES, [
+			"brique_verre",
+			"polycarbonate",
+		]);
+	});
+	it("baie.isBaieAutre", () => {
+		expect(isBaieAutre(LNC_BAIE_AUTRE)).toBe(true);
+		expect(isBaieAutre(LNC_BAIE_VITREE)).toBe(false);
+		expectGuard(isBaieAutre, buildBaie, VITRAGES, [
+			"simple_vitrage",
+			"double_vitrage",
+			"double_vitrage_fe",
+			"triple_vitrage",
+			"triple_vitrage_fe",
+			null,
+		]);
+	});
+});
+
+describe("Règles métier", () => {
+	// Règle : un local non chauffé doit avoir au moins une paroi ou une baie
+	it("rejette un local sans paroi ni baie", () => {
+		const value = { ...LOCAL_NON_CHAUFFE, parois: [], baies: [] };
+		expectCustomIssue(LocalNonChauffe.safeParse(value), []);
+	});
+	it("rejette un local calculé sans paroi ni baie", () => {
+		const value = withPerformance({
+			...LOCAL_NON_CHAUFFE,
+			parois: [],
+			baies: [],
+		});
+		expectCustomIssue(LocalNonChauffePerformance.safeParse(value), []);
+	});
+	it("accepte un local sans paroi avec une baie (cas limite)", () => {
+		const value = { ...LOCAL_NON_CHAUFFE, parois: [], baies: [LNC_BAIE_AUTRE] };
+		expect(LocalNonChauffe.safeParse(value).success).toBe(true);
 	});
 });

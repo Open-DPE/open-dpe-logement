@@ -1,81 +1,92 @@
 import * as z from "zod";
-import {
-	id,
-	description,
-	nombre_positif,
-	non_applicable,
-} from "../../common/types.js";
+import { id, non_applicable } from "../../common/types.js";
 import { TypeLiaison } from "./enums.js";
 
-/**
- * @see https://schemas.open-dpe.fr/enveloppe/pont-thermique#/$defs/liaison
- */
 export const LiaisonBase = z.object({
 	type: TypeLiaison,
 	mur_id: id,
-	plancher_id: id.nullable().default(null),
-	ouverture_id: id.nullable().default(null),
+	plancher_id: id.nullable(),
+	ouverture_id: id.nullable(),
 	pont_thermique_partiel: z.boolean(),
 });
 
-export const LiaisonPlancher = LiaisonBase.extend({
-	type: TypeLiaison.extract(["plancher_bas_mur", "plancher_haut_mur"]),
+export const LiaisonPlancherBasMur = LiaisonBase.extend({
+	type: TypeLiaison.extract([TypeLiaison.enum.plancher_bas_mur]),
 	pont_thermique_partiel: z.literal(false),
 	plancher_id: id,
 	ouverture_id: non_applicable,
 });
 
-export const LiaisonMenuiserie = LiaisonBase.extend({
-	type: TypeLiaison.extract(["porte_mur", "baie_mur"]),
+export const LiaisonPlancherHautMur = LiaisonBase.extend({
+	type: TypeLiaison.extract([TypeLiaison.enum.plancher_haut_mur]),
+	pont_thermique_partiel: z.literal(false),
+	plancher_id: id,
+	ouverture_id: non_applicable,
+});
+
+export const LiaisonBaieMur = LiaisonBase.extend({
+	type: TypeLiaison.extract([TypeLiaison.enum.baie_mur]),
 	pont_thermique_partiel: z.literal(false),
 	ouverture_id: id,
 	plancher_id: non_applicable,
 });
 
-export const LiaisonRefendOuIntermediaire = LiaisonBase.extend({
-	type: TypeLiaison.extract(["plancher_intermediaire_mur", "refend_mur"]),
+export const LiaisonPorteMur = LiaisonBase.extend({
+	type: TypeLiaison.extract([TypeLiaison.enum.porte_mur]),
+	pont_thermique_partiel: z.literal(false),
+	ouverture_id: id,
+	plancher_id: non_applicable,
+});
+
+export const LiaisonRefendMur = LiaisonBase.extend({
+	type: TypeLiaison.extract([TypeLiaison.enum.refend_mur]),
+	ouverture_id: non_applicable,
+	plancher_id: non_applicable,
+});
+
+export const LiaisonPlancherIntermediaireMur = LiaisonBase.extend({
+	type: TypeLiaison.extract([TypeLiaison.enum.plancher_intermediaire_mur]),
 	ouverture_id: non_applicable,
 	plancher_id: non_applicable,
 });
 
 export const Liaison = z.union([
-	LiaisonPlancher,
-	LiaisonMenuiserie,
-	LiaisonRefendOuIntermediaire,
+	LiaisonPlancherBasMur,
+	LiaisonPlancherHautMur,
+	LiaisonBaieMur,
+	LiaisonPorteMur,
+	LiaisonRefendMur,
+	LiaisonPlancherIntermediaireMur,
 ]);
 
-export type Liaison = z.infer<typeof Liaison>;
-export type LiaisonBase = z.infer<typeof LiaisonBase>;
-export type LiaisonPlancher = z.infer<typeof LiaisonPlancher>;
-export type LiaisonMenuiserie = z.infer<typeof LiaisonMenuiserie>;
-export type LiaisonRefendOuIntermediaire = z.infer<
-	typeof LiaisonRefendOuIntermediaire
->;
-
-export const PontThermiqueData = z.object({
-	pt: z.number(),
-	kpt: z.number(),
-});
-
-export type PontThermiqueData = z.infer<typeof PontThermiqueData>;
-
-/**
- * @see https://schemas.open-dpe.fr/enveloppe/pont-thermique
- */
 export const PontThermique = z.object({
 	id,
-	description,
-	longueur: nombre_positif,
-	kpt: nombre_positif.nullable().default(null),
+	description: z.string(),
+	longueur: z.number().positive(),
+	kpt: z.number().positive().nullable(),
 	liaison: Liaison,
 });
 
-export const PontThermiqueWithData = z.intersection(
+export const PontThermiquePerformance = z.intersection(
 	PontThermique,
 	z.object({
-		data: PontThermiqueData,
+		data: z.object({
+			pt: z.number(),
+			c: z.number(),
+			kpt: z.number(),
+		}),
 	}),
 );
 
 export type PontThermique = z.infer<typeof PontThermique>;
-export type PontThermiqueWithData = z.infer<typeof PontThermiqueWithData>;
+export type PontThermiquePerformance = z.infer<typeof PontThermiquePerformance>;
+export type Liaison = z.infer<typeof Liaison>;
+export type LiaisonBase = z.infer<typeof LiaisonBase>;
+export type LiaisonPlancherBasMur = z.infer<typeof LiaisonPlancherBasMur>;
+export type LiaisonPlancherHautMur = z.infer<typeof LiaisonPlancherHautMur>;
+export type LiaisonBaieMur = z.infer<typeof LiaisonBaieMur>;
+export type LiaisonPorteMur = z.infer<typeof LiaisonPorteMur>;
+export type LiaisonRefendMur = z.infer<typeof LiaisonRefendMur>;
+export type LiaisonPlancherIntermediaireMur = z.infer<
+	typeof LiaisonPlancherIntermediaireMur
+>;

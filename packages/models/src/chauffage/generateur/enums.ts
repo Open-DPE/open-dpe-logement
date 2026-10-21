@@ -1,7 +1,7 @@
 import * as z from "zod";
 import { Energie } from "../../common/enums.js";
 
-export const TypeGenerateur = z.enum({
+export const Type = z.enum({
 	chaudiere: "chaudiere",
 	convecteur_bi_jonction: "convecteur_bi_jonction",
 	convecteur_electrique: "convecteur_electrique",
@@ -25,21 +25,14 @@ export const TypeGenerateur = z.enum({
 	reseau_chaleur: "reseau_chaleur",
 });
 
-export type TypeGenerateur = z.infer<typeof TypeGenerateur>;
+export type Type = z.infer<typeof Type>;
 
-export const PositionChaudiere = z.enum({
-	chaudiere_murale: "chaudiere_murale",
-	chaudiere_sol: "chaudiere_sol",
-});
-
-export type PositionChaudiere = z.infer<typeof PositionChaudiere>;
-
-export const LabelGenerateur = z.enum({
+export const Label = z.enum({
 	flamme_verte: "flamme_verte",
 	nf_performance: "nf_performance",
 });
 
-export type LabelGenerateur = z.infer<typeof LabelGenerateur>;
+export type Label = z.infer<typeof Label>;
 
 export const ModeCombustion = z.enum({
 	standard: "standard",
@@ -54,26 +47,26 @@ export const Cascade = z.union([z.literal(0), z.literal(1), z.literal(2)]);
 export type Cascade = z.infer<typeof Cascade>;
 
 export const EnergieChauffage = Energie.extract([
-	"electricite",
-	"gaz_naturel",
-	"gpl",
-	"fioul",
-	"charbon",
-	"bois_buche",
-	"bois_plaquette",
-	"bois_granule",
-	"reseau_chaleur",
+	Energie.enum.electricite,
+	Energie.enum.gaz_naturel,
+	Energie.enum.gpl,
+	Energie.enum.fioul,
+	Energie.enum.charbon,
+	Energie.enum.bois_buche,
+	Energie.enum.bois_plaquette,
+	Energie.enum.bois_granule,
+	Energie.enum.reseau_chaleur,
 ]);
 
 export type EnergieChauffage = z.infer<typeof EnergieChauffage>;
 
 export const Bienergie = Energie.extract([
-	"gaz_naturel",
-	"gpl",
-	"fioul",
-	"bois_buche",
-	"bois_plaquette",
-	"bois_granule",
+	Energie.enum.gaz_naturel,
+	Energie.enum.gpl,
+	Energie.enum.fioul,
+	Energie.enum.bois_buche,
+	Energie.enum.bois_plaquette,
+	Energie.enum.bois_granule,
 ]);
 
 export type Bienergie = z.infer<typeof Bienergie>;

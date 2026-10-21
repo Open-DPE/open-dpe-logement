@@ -1,33 +1,26 @@
 import * as z from "zod";
+import { id, inclinaison } from "../../common/types.js";
 import { Orientation } from "../../common/enums.js";
-import { id, description, inclinaison, surface } from "../../common/types.js";
 
 export const PanneauPhotovoltaique = z.object({
 	id,
-	description,
+	description: z.string(),
 	orientation: Orientation,
 	inclinaison,
-	modules: z.number().int().min(1).max(1000),
-	surface: surface.nullable().default(null),
+	modules: z.number().int().gte(1).lte(1000),
+	surface: z.number().positive().nullable(),
 	installation_collective: z.boolean(),
 });
 
-export const PanneauPhotovoltaiqueData = z.object({
-	kpv: z.number(),
-	ppv: z.number(),
+export const PanneauPhotovoltaiquePerformance = PanneauPhotovoltaique.extend({
+	data: z.object({
+		kpv: z.number(),
+		ppv: z.number(),
+		spv: z.number(),
+	}),
 });
 
-export const PanneauPhotovoltaiqueWithData = z.intersection(
-	PanneauPhotovoltaique,
-	z.object({
-		data: PanneauPhotovoltaiqueData,
-	}),
-);
-
 export type PanneauPhotovoltaique = z.infer<typeof PanneauPhotovoltaique>;
-export type PanneauPhotovoltaiqueWithData = z.infer<
-	typeof PanneauPhotovoltaiqueWithData
->;
-export type PanneauPhotovoltaiqueData = z.infer<
-	typeof PanneauPhotovoltaiqueData
+export type PanneauPhotovoltaiquePerformance = z.infer<
+	typeof PanneauPhotovoltaiquePerformance
 >;

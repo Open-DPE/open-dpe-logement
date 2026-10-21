@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-export const UsageElectricite = z.enum({
+export const Usage = z.enum({
 	chauffage: "chauffage",
 	refroidissement: "refroidissement",
 	ecs: "ecs",
@@ -10,4 +10,4 @@ export const UsageElectricite = z.enum({
 	autres: "autres",
 });
 
-export type UsageElectricite = z.infer<typeof UsageElectricite>;
+export type Usage = z.infer<typeof Usage>;

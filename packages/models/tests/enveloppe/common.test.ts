@@ -1,89 +1,116 @@
 import { describe, expect, it } from "vitest";
+
+import { Mitoyennete } from "../../src/enveloppe/common/enums.js";
+
 import {
-	isSansIsolation,
-	isIsolationInconnue,
-	isTypeIsolationInconnue,
+	Isolation,
+	IsolationConnue,
+	IsolationInconnue,
+	Position,
+	PositionAutres,
+	PositionLocalNonChauffe,
+	SansIsolation,
+	TypeIsolationInconnue,
+} from "../../src/enveloppe/common/types.js";
+
+import {
 	isIsolationConnue,
-	isPositionLocalNonChauffe,
+	isIsolationInconnue,
 	isPositionAutres,
-	type Isolation,
-	type Position,
-} from "../../src/enveloppe/common/index.js";
+	isPositionLocalNonChauffe,
+	isSansIsolation,
+	isTypeIsolationInconnue,
+} from "../../src/enveloppe/common/guards.js";
 
-describe("discriminateurs Isolation", () => {
-	const sansIsolation: Isolation = {
-		etat: false,
-		type: null,
-		annee_installation: null,
-		epaisseur: null,
-		resistance_thermique: null,
-	};
-	const isolationInconnue: Isolation = {
-		etat: null,
-		type: null,
-		annee_installation: null,
-		epaisseur: null,
-		resistance_thermique: null,
-	};
-	const typeIsolationInconnue: Isolation = {
-		etat: true,
-		type: null,
-		annee_installation: null,
-		epaisseur: null,
-		resistance_thermique: null,
-	};
-	const isolationConnue: Isolation = {
-		etat: true,
-		type: "ite",
-		annee_installation: 2015,
-		epaisseur: 100,
-		resistance_thermique: 3.5,
-	};
+import {
+	ISOLATION_CONNUE,
+	ISOLATION_INCONNUE,
+	POSITION_EXTERIEUR,
+	POSITION_LOCAL_NON_CHAUFFE,
+	SANS_ISOLATION,
+	TYPE_ISOLATION_INCONNUE,
+} from "./common.fixtures.js";
+import { expectGuard } from "./utils.js";
 
-	it("isSansIsolation distingue uniquement le cas etat=false", () => {
-		expect(isSansIsolation(sansIsolation)).toBe(true);
-		expect(isSansIsolation(isolationInconnue)).toBe(false);
-		expect(isSansIsolation(typeIsolationInconnue)).toBe(false);
-		expect(isSansIsolation(isolationConnue)).toBe(false);
+describe("Fixtures valides", () => {
+	it("POSITION_EXTERIEUR valide PositionAutres", () => {
+		expect(PositionAutres.safeParse(POSITION_EXTERIEUR).success).toBe(true);
+		expect(Position.safeParse(POSITION_EXTERIEUR).success).toBe(true);
 	});
-
-	it("isIsolationInconnue distingue uniquement le cas etat=null", () => {
-		expect(isIsolationInconnue(isolationInconnue)).toBe(true);
-		expect(isIsolationInconnue(sansIsolation)).toBe(false);
-		expect(isIsolationInconnue(typeIsolationInconnue)).toBe(false);
+	it("POSITION_LOCAL_NON_CHAUFFE valide PositionLocalNonChauffe", () => {
+		expect(
+			PositionLocalNonChauffe.safeParse(POSITION_LOCAL_NON_CHAUFFE).success,
+		).toBe(true);
+		expect(Position.safeParse(POSITION_LOCAL_NON_CHAUFFE).success).toBe(true);
 	});
-
-	it("isTypeIsolationInconnue distingue etat=true avec type=null", () => {
-		expect(isTypeIsolationInconnue(typeIsolationInconnue)).toBe(true);
-		expect(isTypeIsolationInconnue(isolationConnue)).toBe(false);
-		expect(isTypeIsolationInconnue(sansIsolation)).toBe(false);
+	it("SANS_ISOLATION valide SansIsolation", () => {
+		expect(SansIsolation.safeParse(SANS_ISOLATION).success).toBe(true);
+		expect(Isolation.safeParse(SANS_ISOLATION).success).toBe(true);
 	});
-
-	it("isIsolationConnue distingue etat=true avec type renseigné", () => {
-		expect(isIsolationConnue(isolationConnue)).toBe(true);
-		expect(isIsolationConnue(typeIsolationInconnue)).toBe(false);
-		expect(isIsolationConnue(isolationInconnue)).toBe(false);
+	it("ISOLATION_INCONNUE valide IsolationInconnue", () => {
+		expect(IsolationInconnue.safeParse(ISOLATION_INCONNUE).success).toBe(true);
+		expect(Isolation.safeParse(ISOLATION_INCONNUE).success).toBe(true);
+	});
+	it("TYPE_ISOLATION_INCONNUE valide TypeIsolationInconnue", () => {
+		expect(
+			TypeIsolationInconnue.safeParse(TYPE_ISOLATION_INCONNUE).success,
+		).toBe(true);
+		expect(Isolation.safeParse(TYPE_ISOLATION_INCONNUE).success).toBe(true);
+	});
+	it("ISOLATION_CONNUE valide IsolationConnue", () => {
+		expect(IsolationConnue.safeParse(ISOLATION_CONNUE).success).toBe(true);
+		expect(Isolation.safeParse(ISOLATION_CONNUE).success).toBe(true);
 	});
 });
 
-describe("discriminateurs Position (paroi)", () => {
-	it("isPositionLocalNonChauffe vrai uniquement pour mitoyennete=local_non_chauffe", () => {
-		const position: Position = {
-			surface: 10,
-			mitoyennete: "local_non_chauffe",
-			local_non_chauffe_id: "550e8400-e29b-41d4-a716-446655440000",
-		};
-		expect(isPositionLocalNonChauffe(position)).toBe(true);
-		expect(isPositionAutres(position)).toBe(false);
+describe("Guards", () => {
+	const buildPosition = (mitoyennete: Mitoyennete) =>
+		({ ...POSITION_EXTERIEUR, mitoyennete }) as Position;
+
+	it("isPositionLocalNonChauffe", () => {
+		expect(isPositionLocalNonChauffe(POSITION_LOCAL_NON_CHAUFFE)).toBe(true);
+		expect(isPositionLocalNonChauffe(POSITION_EXTERIEUR)).toBe(false);
+		expectGuard(isPositionLocalNonChauffe, buildPosition, Mitoyennete.options, [
+			"local_non_chauffe",
+		]);
+	});
+	it("isPositionAutres", () => {
+		expect(isPositionAutres(POSITION_EXTERIEUR)).toBe(true);
+		expect(isPositionAutres(POSITION_LOCAL_NON_CHAUFFE)).toBe(false);
+		expectGuard(
+			isPositionAutres,
+			buildPosition,
+			Mitoyennete.options,
+			Mitoyennete.options.filter((o) => o !== "local_non_chauffe"),
+		);
 	});
 
-	it("isPositionAutres vrai pour les autres mitoyennetés", () => {
-		const position: Position = {
-			surface: 10,
-			mitoyennete: "exterieur",
-			local_non_chauffe_id: null,
-		};
-		expect(isPositionAutres(position)).toBe(true);
-		expect(isPositionLocalNonChauffe(position)).toBe(false);
+	// Chaque guard d'isolation n'accepte que sa propre variante
+	const ISOLATIONS = {
+		SANS_ISOLATION,
+		ISOLATION_INCONNUE,
+		TYPE_ISOLATION_INCONNUE,
+		ISOLATION_CONNUE,
+	};
+	const expectIsolationGuard = (
+		guard: (value: Isolation) => boolean,
+		expected: keyof typeof ISOLATIONS,
+	) => {
+		for (const [name, value] of Object.entries(ISOLATIONS)) {
+			expect(guard(value), name).toBe(name === expected);
+		}
+	};
+
+	it("isSansIsolation", () => {
+		expectIsolationGuard(isSansIsolation, "SANS_ISOLATION");
+	});
+	it("isIsolationInconnue", () => {
+		expectIsolationGuard(isIsolationInconnue, "ISOLATION_INCONNUE");
+	});
+	it("isTypeIsolationInconnue", () => {
+		expectIsolationGuard(isTypeIsolationInconnue, "TYPE_ISOLATION_INCONNUE");
+	});
+	it("isIsolationConnue", () => {
+		expectIsolationGuard(isIsolationConnue, "ISOLATION_CONNUE");
 	});
 });

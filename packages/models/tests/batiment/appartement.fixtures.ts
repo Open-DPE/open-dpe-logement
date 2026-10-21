@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from "uuid";
+import { type Appartement } from "../../src/batiment/appartement/types.js";
 
-export const APPARTEMENT = {
+export const APPARTEMENT: Appartement = {
 	id: uuidv4(),
 	description: "Appartement de test",
 	surface_habitable: 50,

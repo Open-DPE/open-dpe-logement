@@ -1,49 +1,63 @@
 import * as z from "zod";
-import {
-	id,
-	description,
-	nombre_positif,
-	annee_construction,
-	annee_renovation,
-} from "../../common/types.js";
-import { InertieParoi, Isolation, Position } from "../common/index.js";
+import { id } from "../../common/types.js";
+import { InertieParoi } from "../common/enums.js";
+import { Isolation, Position } from "../common/types.js";
 import { ConfigurationPlancherHaut, TypePlancherHaut } from "./enums.js";
 
-export const PlancherHautData = z.object({
-	sdep: z.number(),
-	b: z.number(),
-	dp: z.number(),
-	u: z.number(),
-	u0: z.number(),
-});
-
-export type PlancherHautData = z.infer<typeof PlancherHautData>;
-
-/**
- * @see https://schemas.open-dpe.fr/enveloppe/plancher-haut
- * Pas de polymorphisme propre au Plancher haut — `position`/`isolation`
- * mutualisés avec mur via `enveloppe/common`.
- */
-export const PlancherHaut = z.object({
+const _PlancherHaut = z.object({
 	id,
-	description,
+	description: z.string(),
 	configuration: ConfigurationPlancherHaut,
-	type: TypePlancherHaut.nullable().default(null),
-	inertie: InertieParoi.nullable().default(null),
-	annee_construction,
-	annee_renovation,
-	u0: nombre_positif.nullable().default(null),
-	u: nombre_positif.nullable().default(null),
+	type: TypePlancherHaut.nullable(),
+	inertie: InertieParoi.nullable(),
+	annee_construction: z.number().int().nullable(),
+	annee_renovation: z.number().int().nullable(),
+	u0: z.number().positive().nullable(),
+	u: z.number().positive().nullable(),
 	position: Position,
 	isolation: Isolation,
 });
 
-export const PlancherHautWithData = z.intersection(
-	PlancherHaut,
-	z.object({
-		data: PlancherHautData,
-	}),
-);
+const refine = (val: PlancherHaut, ctx: z.RefinementCtx) => {
+	if (
+		val.annee_construction &&
+		val.annee_renovation &&
+		val.annee_renovation < val.annee_construction
+	) {
+		ctx.addIssue({
+			code: "custom",
+			path: ["annee_renovation"],
+			message: `L'année de rénovation ne peut pas être antérieure à l'année de construction.`,
+		});
+	}
+	if (
+		val.annee_construction &&
+		val.isolation.annee_installation &&
+		val.isolation.annee_installation < val.annee_construction
+	) {
+		ctx.addIssue({
+			code: "custom",
+			path: ["isolation", "annee_installation"],
+			message: `L'année d'installation de l'isolation ne peut pas être antérieure à l'année de construction.`,
+		});
+	}
+};
+
+export const PlancherHaut = _PlancherHaut.superRefine(refine);
+
+export const PlancherHautPerformance = _PlancherHaut
+	.extend({
+		data: z.object({
+			sdep: z.number(),
+			b: z.number(),
+			dp: z.number(),
+			u: z.number(),
+			u0: z.number(),
+			aiu: z.number().nullable(),
+			isolation_aiu: z.boolean().nullable(),
+		}),
+	})
+	.superRefine(refine);
 
 export type PlancherHaut = z.infer<typeof PlancherHaut>;
-export type PlancherHautWithData = z.infer<typeof PlancherHautWithData>;
+export type PlancherHautPerformance = z.infer<typeof PlancherHautPerformance>;

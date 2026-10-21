@@ -27,34 +27,10 @@ export const Usage = z.enum({
 	ecs: "ecs",
 	refroidissement: "refroidissement",
 	eclairage: "eclairage",
-	auxiliaire: "auxiliaire",
+	auxiliaires: "auxiliaires",
 });
 
 export type Usage = z.infer<typeof Usage>;
-
-export const Scenario = z.enum({
-	conventionnel: "conventionnel",
-	depensier: "depensier",
-});
-
-export type Scenario = z.infer<typeof Scenario>;
-
-export const Mois = z.enum({
-	Janvier: "01",
-	Février: "02",
-	Mars: "03",
-	Avril: "04",
-	Mai: "05",
-	Juin: "06",
-	Juillet: "07",
-	Août: "08",
-	Septembre: "09",
-	Octobre: "10",
-	Novembre: "11",
-	Décembre: "12",
-});
-
-export type Mois = z.infer<typeof Mois>;
 
 export const Energie = z.enum({
 	electricite_renouvelable: "electricite_renouvelable",
@@ -71,3 +47,40 @@ export const Energie = z.enum({
 });
 
 export type Energie = z.infer<typeof Energie>;
+
+export const Mois = z.enum({
+	janvier: "janvier",
+	fevrier: "fevrier",
+	mars: "mars",
+	avril: "avril",
+	mai: "mai",
+	juin: "juin",
+	juillet: "juillet",
+	aout: "aout",
+	septembre: "septembre",
+	octobre: "octobre",
+	novembre: "novembre",
+	decembre: "decembre",
+});
+
+export type Mois = z.infer<typeof Mois>;
+
+export const Scenario = z.enum({
+	conventionnel: "conventionnel",
+	depensier: "depensier",
+});
+
+export type Scenario = z.infer<typeof Scenario>;
+
+export const ZoneClimatique = z.enum({
+	H1a: "H1a",
+	H1b: "H1b",
+	H1c: "H1c",
+	H2a: "H2a",
+	H2b: "H2b",
+	H2c: "H2c",
+	H2d: "H2d",
+	H3: "H3",
+});
+
+export type ZoneClimatique = z.infer<typeof ZoneClimatique>;

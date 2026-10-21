@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-export const MateriauMur = z.enum({
+export const Materiau = z.enum({
 	pierre_moellons: "pierre_moellons",
 	pierre_moellons_avec_remplissage: "pierre_moellons_avec_remplissage",
 	pise_ou_beton_terre: "pise_ou_beton_terre",
@@ -24,11 +24,12 @@ export const MateriauMur = z.enum({
 	ossature_bois_avec_remplissage_isolant:
 		"ossature_bois_avec_remplissage_isolant",
 	beton_cellulaire: "beton_cellulaire",
+	autres: "autres",
 });
 
-export type MateriauMur = z.infer<typeof MateriauMur>;
+export type Materiau = z.infer<typeof Materiau>;
 
-export const TypeDoublage = z.enum({
+export const Doublage = z.enum({
 	sans_doublage: "sans_doublage",
 	indetermine: "indetermine",
 	lame_air_inferieur_15mm: "lame_air_inferieur_15mm",
@@ -36,4 +37,4 @@ export const TypeDoublage = z.enum({
 	materiaux_connu: "materiaux_connu",
 });
 
-export type TypeDoublage = z.infer<typeof TypeDoublage>;
+export type Doublage = z.infer<typeof Doublage>;
