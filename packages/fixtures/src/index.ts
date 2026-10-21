@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { diagnostic } from "@open-dpe-logement/models";
+import { diagnostic } from "@open-dpe-logement/schemas";
 
 const datadir = join(dirname(fileURLToPath(import.meta.url)), "..", "data");
 

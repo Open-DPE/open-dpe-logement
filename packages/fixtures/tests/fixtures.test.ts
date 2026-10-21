@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diagnostic } from "@open-dpe-logement/models";
+import { diagnostic } from "@open-dpe-logement/schemas";
 import { loadFixtures } from "../src/index.js";
 
 /**
