@@ -1,4 +1,4 @@
-import { production } from "@open-dpe-logement/models";
+import { production } from "@open-dpe-logement/schemas";
 import { mapPanneauPhotovoltaique } from "./panneau-photovoltaique.js";
 import type { Input } from "./types.js";
 

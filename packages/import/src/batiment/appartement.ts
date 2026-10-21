@@ -1,4 +1,4 @@
-import { batiment } from "@open-dpe-logement/models";
+import { batiment } from "@open-dpe-logement/schemas";
 import { createId } from "../common.js";
 import type { Input, LogementVisite } from "./types.js";
 

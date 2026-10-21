@@ -1,4 +1,4 @@
-import { refroidissement } from "@open-dpe-logement/models";
+import { refroidissement } from "@open-dpe-logement/schemas";
 import type { Climatisation } from "./types.js";
 import { resolveId } from "../common.js";
 

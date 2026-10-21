@@ -1,4 +1,4 @@
-import { enveloppe } from "@open-dpe-logement/models";
+import { enveloppe } from "@open-dpe-logement/schemas";
 import type { Ets, BaieEts } from "../types.js";
 import { resolveId } from "../../common.js";
 

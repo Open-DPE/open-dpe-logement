@@ -1,4 +1,4 @@
-import { refroidissement } from "@open-dpe-logement/models";
+import { refroidissement } from "@open-dpe-logement/schemas";
 import type { Input } from "./types.js";
 import { mapGenerateur } from "./generateur.js";
 import { mapInstallation } from "./installation.js";

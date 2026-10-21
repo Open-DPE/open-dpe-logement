@@ -1,4 +1,4 @@
-import { enveloppe } from "@open-dpe-logement/models";
+import { enveloppe } from "@open-dpe-logement/schemas";
 import { createId } from "../common.js";
 import type { BaieVitree } from "./types.js";
 

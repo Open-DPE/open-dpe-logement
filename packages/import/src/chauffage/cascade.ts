@@ -1,4 +1,4 @@
-import { chauffage } from "@open-dpe-logement/models";
+import { chauffage } from "@open-dpe-logement/schemas";
 import type { Input, InstallationChauffage } from "./types.js";
 import { createId, resolveId } from "../common.js";
 import { supportsGenerateur } from "./common.js";

@@ -1,4 +1,4 @@
-import { enveloppe } from "@open-dpe-logement/models";
+import { enveloppe } from "@open-dpe-logement/schemas";
 import { mapIsolation } from "./paroi/isolation.js";
 import type { Input, Mur } from "./types.js";
 import { mapPosition } from "./paroi/position.js";

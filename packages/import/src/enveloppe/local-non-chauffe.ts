@@ -1,4 +1,4 @@
-import { enveloppe } from "@open-dpe-logement/models";
+import { enveloppe } from "@open-dpe-logement/schemas";
 import { createId, resolveId } from "../common.js";
 import type { Paroi } from "./types.js";
 import { mapMitoyennete } from "./paroi/common.js";

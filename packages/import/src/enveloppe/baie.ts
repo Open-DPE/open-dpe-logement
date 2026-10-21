@@ -1,4 +1,4 @@
-import { enveloppe } from "@open-dpe-logement/models";
+import { enveloppe } from "@open-dpe-logement/schemas";
 import { mapPosition as mapParoiPosition } from "./paroi/position.js";
 import { mapMasques } from "./masque.js";
 import type { Input, BaieVitree, BaieVitreeDoubleFenetre } from "./types.js";

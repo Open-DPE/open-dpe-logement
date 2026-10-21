@@ -1,4 +1,4 @@
-import { enveloppe } from "@open-dpe-logement/models";
+import { enveloppe } from "@open-dpe-logement/schemas";
 import { mapPosition as mapPositionParoi } from "./paroi/position.js";
 import type { Input, Porte } from "./types.js";
 import { findReference, resolveId } from "../common.js";

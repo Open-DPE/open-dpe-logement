@@ -1,4 +1,4 @@
-import { enveloppe } from "@open-dpe-logement/models";
+import { enveloppe } from "@open-dpe-logement/schemas";
 import type { Input, PontThermique } from "./types.js";
 import { findReference, resolveId } from "../common.js";
 import { MappingError } from "../errors.js";

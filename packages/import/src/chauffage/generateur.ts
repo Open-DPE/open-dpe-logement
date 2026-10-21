@@ -1,4 +1,4 @@
-import { chauffage, common } from "@open-dpe-logement/models";
+import { chauffage, common } from "@open-dpe-logement/schemas";
 
 import type {
 	Input,

@@ -1,4 +1,4 @@
-import { batiment } from "@open-dpe-logement/models";
+import { batiment } from "@open-dpe-logement/schemas";
 import type { Adresse } from "./types.js";
 
 export function mapAdresse(props: Adresse): batiment.Adresse {

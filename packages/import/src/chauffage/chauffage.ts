@@ -1,4 +1,4 @@
-import { chauffage } from "@open-dpe-logement/models";
+import { chauffage } from "@open-dpe-logement/schemas";
 import type { Input } from "./types.js";
 import { mapEmetteur } from "./emetteur.js";
 import { mapGenerateur } from "./generateur.js";

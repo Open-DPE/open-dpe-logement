@@ -1,4 +1,4 @@
-import { ecs } from "@open-dpe-logement/models";
+import { ecs } from "@open-dpe-logement/schemas";
 import type { Input, GenerateurEcs, InstallationEcs } from "./types.js";
 import { mapAnneeConstruction, findReference, resolveId } from "../common.js";
 import { MappingError } from "../errors.js";

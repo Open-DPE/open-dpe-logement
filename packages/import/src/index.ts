@@ -1,6 +1,6 @@
 import { type Result, buildFailure } from "@open-dpe-logement/common";
 import * as from from "@open-dpe-logement/ademe-models";
-import * as to from "@open-dpe-logement/models";
+import * as to from "@open-dpe-logement/schemas";
 import { mapDiagnostic } from "./diagnostic/diagnostic.js";
 import { resetIdRegistry } from "./common.js";
 import { ImportError } from "./errors.js";

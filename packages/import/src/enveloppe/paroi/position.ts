@@ -1,4 +1,4 @@
-import { enveloppe } from "@open-dpe-logement/models";
+import { enveloppe } from "@open-dpe-logement/schemas";
 import type { Input, Paroi } from "../types.js";
 import { resolveId } from "../../common.js";
 import { MappingError } from "../../errors.js";

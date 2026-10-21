@@ -1,4 +1,4 @@
-import { ecs } from "@open-dpe-logement/models";
+import { ecs } from "@open-dpe-logement/schemas";
 import type { Input, InstallationEcs } from "./types.js";
 import { mapAnneeEtablissement, resolveId } from "../common.js";
 import * as systeme from "./systeme.js";

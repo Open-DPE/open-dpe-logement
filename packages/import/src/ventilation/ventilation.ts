@@ -1,4 +1,4 @@
-import { ventilation } from "@open-dpe-logement/models";
+import { ventilation } from "@open-dpe-logement/schemas";
 import type { Input } from "./types.js";
 import { mapInstallation } from "./installation.js";
 

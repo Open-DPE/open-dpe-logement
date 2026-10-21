@@ -1,4 +1,4 @@
-import { batiment } from "@open-dpe-logement/models";
+import { batiment } from "@open-dpe-logement/schemas";
 import { mapAnneeConstruction } from "../common.js";
 import { type Input } from "./types.js";
 import { mapAdresse } from "./adresse.js";

@@ -1,4 +1,4 @@
-import { enveloppe } from "@open-dpe-logement/models";
+import { enveloppe } from "@open-dpe-logement/schemas";
 import type { Input } from "./types.js";
 import { mapBaie } from "./baie.js";
 import { mapLocalNonChauffe } from "./local-non-chauffe.js";

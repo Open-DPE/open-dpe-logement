@@ -1,4 +1,4 @@
-import { enveloppe } from "@open-dpe-logement/models";
+import { enveloppe } from "@open-dpe-logement/schemas";
 import { mapAnneeConstruction, mapAnneeEtablissement } from "../../common.js";
 import type { Input, ParoiOpaque } from "../types.js";
 

@@ -1,4 +1,4 @@
-import { production } from "@open-dpe-logement/models";
+import { production } from "@open-dpe-logement/schemas";
 import { createId } from "../common.js";
 import type { PanneauxPv } from "./types.js";
 

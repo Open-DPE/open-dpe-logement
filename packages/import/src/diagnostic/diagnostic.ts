@@ -1,4 +1,4 @@
-import { diagnostic } from "@open-dpe-logement/models";
+import { diagnostic } from "@open-dpe-logement/schemas";
 import type { Input } from "../types.js";
 import { mapBatiment } from "../batiment/batiment.js";
 import { mapChauffage } from "../chauffage/chauffage.js";
