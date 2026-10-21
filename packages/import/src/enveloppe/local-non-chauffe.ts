@@ -17,8 +17,8 @@ export function mapLocalNonChauffe(
 	const { paroi } = props;
 
 	const mitoyennete = mapMitoyennete(props);
-	const surface_aue = surfaceAue(props);
-	const surface_aiu = surfaceAiu(props);
+	const surface_aue = props.paroi.donnee_entree.surface_aue ?? 0;
+	const surface_aiu = props.paroi.donnee_entree.surface_aiu ?? 0;
 
 	if (mitoyennete !== enveloppe.common.Mitoyennete.enum.local_non_chauffe)
 		return null;
@@ -107,14 +107,6 @@ function mapIsolation(
 		default:
 			return null;
 	}
-}
-
-function surfaceAue(props: Props): number {
-	return props.paroi.donnee_entree.surface_aue ?? 0;
-}
-
-function surfaceAiu(props: Props): number {
-	return props.paroi.donnee_entree.surface_aiu ?? 0;
 }
 
 function surfaceParoi(props: Props): number {

@@ -41,17 +41,12 @@ export function mapBaie(props: Props): enveloppe.baie.Baie {
 	}
 }
 
-function mapBaieBriqueVerre(
-	props: Props & {
-		type:
-			| typeof enveloppe.baie.TypeBaie.enum.brique_verre_pleine
-			| typeof enveloppe.baie.TypeBaie.enum.brique_verre_creuse;
-	},
-): enveloppe.baie.BaieBriqueVerre {
+function mapBaieBase(
+	props: Props,
+): Omit<enveloppe.baie.Baie, "type" | "vitrage" | "menuiserie"> {
 	return {
 		id: mapId(props),
 		description: mapDescription(props),
-		type: props.type,
 		protection_solaire: mapProtectionSolaire(props),
 		type_fermeture: mapTypeFermeture(props),
 		annee_installation: null,
@@ -60,12 +55,25 @@ function mapBaieBriqueVerre(
 		u: mapU(props),
 		sw: mapSw(props),
 		position: mapPosition(props),
+		survitrage: mapSurvitrage(props),
+	};
+}
+
+function mapBaieBriqueVerre(
+	props: Props & {
+		type:
+			| typeof enveloppe.baie.TypeBaie.enum.brique_verre_pleine
+			| typeof enveloppe.baie.TypeBaie.enum.brique_verre_creuse;
+	},
+): enveloppe.baie.BaieBriqueVerre {
+	return {
+		...mapBaieBase(props),
+		type: props.type,
 		vitrage: {
 			type: enveloppe.baie.TypeVitrage.enum.brique_verre,
 			nature_lame: null,
 			epaisseur_lame: null,
 		},
-		survitrage: mapSurvitrage(props),
 		menuiserie: null,
 	};
 }
@@ -76,23 +84,13 @@ function mapBaiePolycarbonate(
 	},
 ): enveloppe.baie.BaiePolycarbonate {
 	return {
-		id: mapId(props),
-		description: mapDescription(props),
+		...mapBaieBase(props),
 		type: props.type,
-		protection_solaire: mapProtectionSolaire(props),
-		type_fermeture: mapTypeFermeture(props),
-		annee_installation: null,
-		ug: mapUg(props),
-		uw: mapUw(props),
-		u: mapU(props),
-		sw: mapSw(props),
-		position: mapPosition(props),
 		vitrage: {
 			type: enveloppe.baie.TypeVitrage.enum.polycarbonate,
 			nature_lame: null,
 			epaisseur_lame: null,
 		},
-		survitrage: mapSurvitrage(props),
 		menuiserie: null,
 	};
 }
@@ -107,19 +105,9 @@ function mapBaieFenetreOuPorteFenetre(
 	},
 ): enveloppe.baie.BaieFenetreOuPorteFenetre {
 	return {
-		id: mapId(props),
-		description: mapDescription(props),
+		...mapBaieBase(props),
 		type: props.type,
-		protection_solaire: mapProtectionSolaire(props),
-		type_fermeture: mapTypeFermeture(props),
-		annee_installation: null,
-		ug: mapUg(props),
-		uw: mapUw(props),
-		u: mapU(props),
-		sw: mapSw(props),
-		position: mapPosition(props),
 		vitrage: mapVitrage(props),
-		survitrage: mapSurvitrage(props),
 		menuiserie: mapMenuiserie(props),
 	};
 }

@@ -13,46 +13,29 @@ import { resolveId } from "../common.js";
 type Props = {
 	input: Input;
 	installation: InstallationChauffage;
+	sdb: chauffage.installation.Installation | null;
 };
 
 export function mapInstallation(
 	props: Props,
 ): chauffage.installation.Installation {
+	const { installation } = props;
 	return {
-		id: mapID(props.installation),
-		description: mapDescription(props.installation),
-		surface: mapSurface(props.installation),
-		comptage_individuel: mapComptageIndividuel(props.installation),
-		solaire_thermique: mapSolaireThermique(props.installation),
-		systemes: mapSystemes(props),
+		id: resolveId(installation.donnee_entree.reference),
+		description: installation.donnee_entree.description ?? "Non renseigné",
+		//Déduction de la surface chauffée de l'éventuelle installation d'appoint électrique dans la salle de bain.
+		surface: props.sdb
+			? installation.donnee_entree.surface_chauffee - props.sdb.surface
+			: installation.donnee_entree.surface_chauffee,
+		comptage_individuel: mapComptageIndividuel(props),
+		solaire_thermique: mapSolaireThermique(props),
+		systemes: fetchGenerateurs(props)
+			.map((generateur) => systeme.mapSysteme({ ...props, generateur }))
+			.filter((systeme) => systeme !== null),
 	};
 }
 
-function mapID(props: InstallationChauffage): string {
-	return resolveId(props.donnee_entree.reference);
-}
-
-function mapDescription(props: InstallationChauffage): string {
-	return props.donnee_entree.description ?? "Non renseigné";
-}
-
-/**
- * Déduction de la surface chauffée de l'éventuelle installation d'appoint électrique dans la salle de bain.
- */
-function mapSurface(props: InstallationChauffage): number {
-	return props.donnee_entree.surface_chauffee - mapSurfaceSdb(props);
-}
-
-function mapSurfaceSdb(props: InstallationChauffage): number {
-	const max = 0.1 * props.donnee_entree.surface_chauffee;
-	const value = fetchEmetteurs(props).reduce(
-		(acc, emetteur) => acc + emetteur.donnee_entree.surface_chauffee,
-		0,
-	);
-	return value ? Math.min(value, max) : max;
-}
-
-function mapComptageIndividuel(props: InstallationChauffage): boolean {
+function mapComptageIndividuel(props: Props): boolean {
 	return fetchEmetteurs(props).some((emetteur) => {
 		switch (emetteur.donnee_entree.tv_intermittence_id) {
 			case 170:
@@ -82,49 +65,31 @@ function mapComptageIndividuel(props: InstallationChauffage): boolean {
 }
 
 function mapSolaireThermique(
-	props: InstallationChauffage,
+	props: Props,
 ): chauffage.installation.SolaireThermique | null {
-	const usage = mapUsageSolaire(props);
-	if (usage === null) return null;
-
-	return {
-		usage,
-		annee_installation: null,
-		fch: mapFch(props),
-	};
-}
-
-function mapUsageSolaire(
-	props: InstallationChauffage,
-): chauffage.installation.UsageSolaire | null {
-	switch (props.donnee_entree.enum_cfg_installation_ch_id) {
+	switch (props.installation.donnee_entree.enum_cfg_installation_ch_id) {
 		case "2":
 		case "7":
-			return chauffage.installation.UsageSolaire.enum.chauffage;
+			return {
+				usage: chauffage.installation.UsageSolaire.enum.chauffage,
+				annee_installation: null,
+				fch: props.installation.donnee_entree.fch_saisi || null,
+			};
+
 		default:
 			return null;
 	}
 }
 
-function mapFch(props: InstallationChauffage): number | null {
-	return props.donnee_entree.fch_saisi || null;
-}
-
-function mapSystemes(props: Props): chauffage.systeme.Systeme[] {
-	return fetchGenerateurs(props.installation)
-		.map((generateur) => systeme.mapSysteme({ ...props, generateur }))
-		.filter((systeme) => systeme !== null);
-}
-
-function fetchEmetteurs(props: InstallationChauffage): EmetteurChauffage[] {
-	return props.emetteur_chauffage_collection.filter(
+function fetchEmetteurs(props: Props): EmetteurChauffage[] {
+	return props.installation.emetteur_chauffage_collection.filter(
 		(emetteur) =>
 			emetteur.donnee_entree.enum_lien_generateur_emetteur_id !== "3",
 	);
 }
 
-function fetchGenerateurs(props: InstallationChauffage): GenerateurChauffage[] {
-	return props.generateur_chauffage_collection.filter(
+function fetchGenerateurs(props: Props): GenerateurChauffage[] {
+	return props.installation.generateur_chauffage_collection.filter(
 		(generateur) =>
 			generateur.donnee_entree.enum_lien_generateur_emetteur_id !== "3",
 	);

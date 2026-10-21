@@ -22,23 +22,13 @@ export function mapEmetteur(props: Props): chauffage.emetteur.Emetteur | null {
 	const type = mapType(props);
 	if (type === null) return null;
 	return {
-		id: mapID(props),
-		description: mapDescription(props),
+		id: resolveId(props.emetteur.donnee_entree.reference),
+		description: props.emetteur.donnee_entree.description ?? "Non renseigné",
 		type,
 		temperature_distribution: mapTemperatureDistribution(props),
 		robinet_thermostatique: mapRobinetThermostatique(props),
 		annee_installation: mapAnneeInstallation(props),
 	};
-}
-
-function mapID(props: Props): chauffage.emetteur.Emetteur["id"] {
-	return resolveId(props.emetteur.donnee_entree.reference);
-}
-
-function mapDescription(
-	props: Props,
-): chauffage.emetteur.Emetteur["description"] {
-	return props.emetteur.donnee_entree.description ?? "Non renseigné";
 }
 
 function mapType(props: Props): chauffage.emetteur.Emetteur["type"] | null {
@@ -79,8 +69,14 @@ function mapType(props: Props): chauffage.emetteur.Emetteur["type"] | null {
 		case "39":
 			return chauffage.emetteur.Type.enum.radiateur_bitube;
 		case "41":
+			return chauffage.emetteur.Type.enum.autres;
 		case "45":
 			return chauffage.emetteur.Type.enum.radiateur;
+		case "46":
+		case "47":
+		case "48":
+		case "49":
+			return chauffage.emetteur.Type.enum.autres;
 	}
 }
 

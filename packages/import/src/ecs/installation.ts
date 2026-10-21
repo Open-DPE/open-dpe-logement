@@ -9,59 +9,36 @@ type Props = {
 };
 
 export function mapInstallation(props: Props): ecs.installation.Installation {
+	const { installation } = props;
 	return {
-		id: mapID(props.installation),
-		description: mapDescription(props.installation),
-		surface: mapSurface(props.installation),
-		systemes: mapSystemes(props),
+		id: resolveId(installation.donnee_entree.reference),
+		description: installation.donnee_entree.description ?? "Non renseigné",
+		surface: installation.donnee_entree.surface_habitable,
 		solaire_thermique: mapSolaireThermique(props),
+		systemes: props.installation.generateur_ecs_collection.map((item) =>
+			systeme.mapSysteme({
+				input: props.input,
+				installation: props.installation,
+				generateur: item,
+			}),
+		),
 	};
 }
 
-export function mapID(
-	props: InstallationEcs,
-): ecs.installation.Installation["id"] {
-	return resolveId(props.donnee_entree.reference);
-}
-
-export function mapDescription(
-	props: InstallationEcs,
-): ecs.installation.Installation["description"] {
-	return props.donnee_entree.description ?? "Non renseigné";
-}
-
-export function mapSurface(
-	props: InstallationEcs,
-): ecs.installation.Installation["surface"] {
-	return props.donnee_entree.surface_habitable;
-}
-
-export function mapSystemes(
-	props: Props,
-): ecs.installation.Installation["systemes"] {
-	return props.installation.generateur_ecs_collection.map((item) =>
-		systeme.mapSysteme({
-			input: props.input,
-			installation: props.installation,
-			generateur: item,
-		}),
-	);
-}
-
-export function mapSolaireThermique(
+function mapSolaireThermique(
 	props: Props,
 ): ecs.installation.SolaireThermique | null {
+	const { installation } = props;
 	const usage = mapUsageSolaire(props.installation);
 	if (!usage) return null;
-
 	return {
 		usage,
 		annee_installation: mapAnneeInstallationSolaire(props),
-		fecs: mapFecs(props.installation),
+		fecs: installation.donnee_entree.fecs_saisi || null,
 	};
 }
 
-export function mapUsageSolaire(
+function mapUsageSolaire(
 	props: InstallationEcs,
 ): ecs.installation.SolaireThermique["usage"] | null {
 	const Enum = ecs.installation.UsageSolaire.enum;
@@ -76,7 +53,7 @@ export function mapUsageSolaire(
 	}
 }
 
-export function mapAnneeInstallationSolaire(
+function mapAnneeInstallationSolaire(
 	props: Props,
 ): ecs.installation.SolaireThermique["annee_installation"] | null {
 	switch (props.installation.donnee_entree.enum_type_installation_solaire_id) {
@@ -85,10 +62,4 @@ export function mapAnneeInstallationSolaire(
 		default:
 			return null;
 	}
-}
-
-export function mapFecs(
-	props: InstallationEcs,
-): ecs.installation.SolaireThermique["fecs"] | null {
-	return props.donnee_entree.fecs_saisi || null;
 }

@@ -8,27 +8,64 @@ type Props = {
 };
 
 export function mapIsolation(props: Props): enveloppe.common.Isolation {
-	const etat = mapEtat(props);
-	const value = {
+	switch (mapEtat(props)) {
+		case false:
+			return mapSansIsolation();
+		case null:
+			return mapIsolationInconnue();
+		case true: {
+			const type = mapType(props);
+			return type
+				? mapIsolationConnue(props, type)
+				: mapTypeIsolationInconnue();
+		}
+	}
+}
+
+function mapSansIsolation(): enveloppe.common.SansIsolation {
+	return {
+		etat: false,
 		type: null,
 		epaisseur: null,
 		resistance_thermique: null,
 		annee_installation: null,
 	};
-	if (etat) {
-		const type = mapType(props);
-		return type
-			? {
-					...value,
-					etat,
-					type,
-					epaisseur: mapEpaisseur(props),
-					resistance_thermique: mapResistanceThermique(props),
-					annee_installation: mapAnneeInstallation(props),
-				}
-			: { ...value, etat, type };
-	}
-	return { ...value, etat };
+}
+
+function mapIsolationInconnue(): enveloppe.common.IsolationInconnue {
+	return {
+		etat: null,
+		type: null,
+		epaisseur: null,
+		resistance_thermique: null,
+		annee_installation: null,
+	};
+}
+
+function mapTypeIsolationInconnue(): enveloppe.common.TypeIsolationInconnue {
+	return {
+		etat: true,
+		type: null,
+		epaisseur: null,
+		resistance_thermique: null,
+		annee_installation: null,
+	};
+}
+
+function mapIsolationConnue(
+	props: Props,
+	type: enveloppe.common.TypeIsolation,
+): enveloppe.common.Isolation {
+	const { paroi } = props;
+	return {
+		etat: true,
+		type,
+		epaisseur: paroi.donnee_entree.epaisseur_isolation
+			? paroi.donnee_entree.epaisseur_isolation * 10
+			: null,
+		resistance_thermique: paroi.donnee_entree.resistance_isolation || null,
+		annee_installation: mapAnneeInstallation(props),
+	};
 }
 
 function mapEtat(props: Props): boolean | null {
@@ -67,16 +104,6 @@ function mapType(props: Props): enveloppe.common.TypeIsolation | null {
 		case "8":
 			return enveloppe.common.TypeIsolation.enum.itr_ite;
 	}
-}
-
-function mapEpaisseur(props: Props): number | null {
-	return props.paroi.donnee_entree.epaisseur_isolation
-		? props.paroi.donnee_entree.epaisseur_isolation * 10
-		: null;
-}
-
-function mapResistanceThermique(props: Props): number | null {
-	return props.paroi.donnee_entree.resistance_isolation || null;
 }
 
 function mapAnneeInstallation(props: Props): number | null {

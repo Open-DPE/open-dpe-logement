@@ -18,13 +18,13 @@ const enums = {
 
 export function mapMur(props: Props): enveloppe.mur.Mur {
 	return {
-		id: mapId(props),
-		description: mapDescription(props),
+		id: resolveId(props.paroi.donnee_entree.reference),
+		description: props.paroi.donnee_entree.description ?? "Non renseigné",
 		composants: mapComposants(props),
 		doublage: mapDoublage(props),
 		enduit_isolant: mapEnduitIsolant(props),
-		u: mapU(props),
-		u0: mapU0(props),
+		u: props.paroi.donnee_entree.umur_saisi || null,
+		u0: props.paroi.donnee_entree.umur0_saisi || null,
 		inertie: inertie(props),
 		annee_construction: null,
 		annee_renovation: null,
@@ -35,7 +35,7 @@ export function mapMur(props: Props): enveloppe.mur.Mur {
 
 function mapComposants(props: Props): enveloppe.mur.Composant[] {
 	const materiau = mapMateriau(props);
-	const epaisseur = mapEpaisseur(props);
+	const epaisseur = props.paroi.donnee_entree.epaisseur_structure || null;
 	const materiau_ancien = mapMateriauAncien(props);
 
 	if (!materiau || !epaisseur) return [];
@@ -49,14 +49,6 @@ function mapComposants(props: Props): enveloppe.mur.Composant[] {
 			u0: null,
 		},
 	];
-}
-
-function mapId(props: Props): enveloppe.mur.Mur["id"] {
-	return resolveId(props.paroi.donnee_entree.reference);
-}
-
-function mapDescription(props: Props): enveloppe.mur.Mur["description"] {
-	return props.paroi.donnee_entree.description ?? "Non renseigné";
 }
 
 function mapMateriau(props: Props): enveloppe.mur.Composant["materiau"] | null {
@@ -110,12 +102,6 @@ function mapMateriau(props: Props): enveloppe.mur.Composant["materiau"] | null {
 	}
 }
 
-function mapEpaisseur(
-	props: Props,
-): enveloppe.mur.Composant["epaisseur"] | null {
-	return props.paroi.donnee_entree.epaisseur_structure || null;
-}
-
 function mapMateriauAncien(
 	props: Props,
 ): enveloppe.mur.Composant["materiau_ancien"] {
@@ -129,14 +115,6 @@ function mapEnduitIsolant(props: Props): enveloppe.mur.Mur["enduit_isolant"] {
 	return "enduit_isolant_paroi_ancienne" in props.paroi.donnee_entree
 		? (props.paroi.donnee_entree.enduit_isolant_paroi_ancienne ?? null)
 		: null;
-}
-
-function mapU(props: Props): enveloppe.mur.Mur["u"] {
-	return props.paroi.donnee_entree.umur_saisi || null;
-}
-
-function mapU0(props: Props): enveloppe.mur.Mur["u0"] {
-	return props.paroi.donnee_entree.umur0_saisi || null;
 }
 
 function mapDoublage(props: Props): enveloppe.mur.Mur["doublage"] {

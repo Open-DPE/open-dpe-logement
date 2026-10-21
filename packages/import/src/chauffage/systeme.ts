@@ -22,103 +22,74 @@ export function mapSysteme(props: Props): chauffage.systeme.Systeme | null {
 	)
 		return null;
 
-	const type = mapType(props);
 	const value = {
-		id: mapID(props.generateur),
-		description: mapDescription(props.generateur),
-		regulation: mapRegulation(props.installation),
-		programmation: mapProgrammation(props.installation),
-		generateur_id: mapGenerateurID(props.generateur),
+		id: resolveId(props.generateur.donnee_entree.reference),
+		description: props.generateur.donnee_entree.description ?? "Non renseigné",
+		regulation: fetchEmetteurs(props).some(
+			({ donnee_entree }) => donnee_entree.enum_type_regulation_id === "2",
+		),
+		programmation: mapProgrammation(props),
+		generateur_id: resolveId(props.generateur.donnee_entree.reference),
 	};
 
-	switch (type) {
-		case chauffage.TypeChauffage.enum.central:
+	const type_distribution = mapTypeDistribution(props);
+	switch (type_distribution) {
+		case chauffage.systeme.TypeDistribution.enum.hydraulique:
+		case chauffage.systeme.TypeDistribution.enum.aeraulique:
 			return {
 				...value,
-				type,
-				reseau: mapReseau(props),
+				type: chauffage.TypeChauffage.enum.central,
+				reseau: mapReseau(props, type_distribution),
 			};
 
-		case chauffage.TypeChauffage.enum.divise:
+		case null:
 			return {
 				...value,
-				type,
+				type: chauffage.TypeChauffage.enum.divise,
 				reseau: null,
 			};
 	}
 }
 
-function mapID(props: GenerateurChauffage): string {
-	return resolveId(props.donnee_entree.reference);
-}
-
-function mapDescription(props: GenerateurChauffage): string {
-	return props.donnee_entree.description ?? "Non renseigné";
-}
-
-/**
- * Système central si le générateur alimente un réseau de distribution
- * (hydraulique ou aéraulique), divisé sinon (émission directe : effet joule,
- * poêle, insert, radiateur gaz...).
- */
-function mapType(props: Props): chauffage.TypeChauffage {
-	return mapTypeDistribution(props) !== null
-		? chauffage.TypeChauffage.enum.central
-		: chauffage.TypeChauffage.enum.divise;
-}
-
-function mapGenerateurID(props: GenerateurChauffage): string {
-	return resolveId(props.donnee_entree.reference);
-}
-
-function mapRegulation(
-	props: InstallationChauffage,
-): chauffage.systeme.Systeme["regulation"] {
-	for (const emetteur of props.emetteur_chauffage_collection) {
-		if (emetteur.donnee_entree.enum_type_regulation_id === "2") {
-			return true;
-		}
-	}
-	return false;
-}
-
 function mapProgrammation(
-	props: InstallationChauffage,
+	props: Props,
 ): chauffage.systeme.Systeme["programmation"] {
-	const TypeProgrammation = chauffage.systeme.TypeProgrammation;
-	for (const emetteur of props.emetteur_chauffage_collection) {
+	for (const emetteur of fetchEmetteurs(props)) {
 		switch (emetteur.donnee_entree.enum_equipement_intermittence_id) {
 			case "1":
-				return TypeProgrammation.enum.absent;
+				return chauffage.systeme.TypeProgrammation.enum.absent;
 			case "2":
-				return TypeProgrammation.enum.central_sans_minimum_temperature;
+				return chauffage.systeme.TypeProgrammation.enum
+					.central_sans_minimum_temperature;
 			case "3":
-				return TypeProgrammation.enum.central_avec_minimum_temperature;
+				return chauffage.systeme.TypeProgrammation.enum
+					.central_avec_minimum_temperature;
 			case "4":
-				return TypeProgrammation.enum.terminal_avec_minimum_temperature;
+				return chauffage.systeme.TypeProgrammation.enum
+					.terminal_avec_minimum_temperature;
 			case "5":
-				return TypeProgrammation.enum
+				return chauffage.systeme.TypeProgrammation.enum
 					.terminal_avec_minimum_temperature_detection_presence;
 			case "6":
-				return TypeProgrammation.enum.central_collectif_sans_detection_presence;
+				return chauffage.systeme.TypeProgrammation.enum
+					.central_collectif_sans_detection_presence;
 			case "7":
-				return TypeProgrammation.enum.central_collectif_avec_detection_presence;
+				return chauffage.systeme.TypeProgrammation.enum
+					.central_collectif_avec_detection_presence;
 		}
 	}
-
-	return TypeProgrammation.enum.absent;
+	return chauffage.systeme.TypeProgrammation.enum.absent;
 }
 
-function mapReseau(props: Props): chauffage.systeme.Reseau {
-	// Appelée uniquement pour un système central : un réseau existe.
-	const type_distribution =
-		mapTypeDistribution(props) ??
-		chauffage.systeme.TypeDistribution.enum.hydraulique;
+function mapReseau(
+	props: Props,
+	type_distribution: chauffage.systeme.TypeDistribution,
+): chauffage.systeme.Reseau {
 	const value = {
 		fluide_frigorigene: mapFluideFrigorigene(props),
-		circulateur_externe: mapCirculateurExterne(props.installation),
+		circulateur_externe: mapCirculateurExterne(props),
 		temperature_distribution: mapTemperatureDistribution(props),
-		niveaux_desservis: mapNiveauxDesservis(props.installation),
+		niveaux_desservis: mapNiveauxDesservis(props),
 		isolation: mapIsolation(props),
 		emissions: mapEmissions(props),
 	};
@@ -205,8 +176,8 @@ function mapFluideFrigorigene(props: Props): boolean {
 	return false;
 }
 
-function mapCirculateurExterne(props: InstallationChauffage): boolean {
-	switch (props.donnee_entree.enum_type_installation_id) {
+function mapCirculateurExterne(props: Props): boolean {
+	switch (props.installation.donnee_entree.enum_type_installation_id) {
 		case "1":
 			return false;
 		case "2":
@@ -237,9 +208,9 @@ function mapTemperatureDistribution(
 	}
 }
 
-function mapNiveauxDesservis(props: InstallationChauffage): number {
-	return props.donnee_entree.nombre_niveau_installation_ch > 0
-		? props.donnee_entree.nombre_niveau_installation_ch
+function mapNiveauxDesservis(props: Props): number {
+	return props.installation.donnee_entree.nombre_niveau_installation_ch > 0
+		? props.installation.donnee_entree.nombre_niveau_installation_ch
 		: 1;
 }
 

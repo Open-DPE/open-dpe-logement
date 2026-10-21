@@ -10,24 +10,12 @@ type Props = {
 export function mapAppartement(props: Props): batiment.appartement.Appartement {
 	return {
 		id: createId(),
-		description: mapDescription(props),
-		surface_habitable: mapSurfaceHabitable(props),
-		hauteur_sous_plafond: mapHauteurSousPlafond(props),
+		description: props.logement_visite.description ?? "Non renseigné",
+		surface_habitable: props.logement_visite.surface_habitable_logement || 0,
+		hauteur_sous_plafond: props.input.logement.caracteristique_generale.hsp,
 		position: mapPosition(props),
 		typologie: mapTypologie(props),
 	};
-}
-
-function mapDescription(props: Props): string {
-	return props.logement_visite.description ?? "Non renseigné";
-}
-
-function mapSurfaceHabitable(props: Props): number {
-	return props.logement_visite.surface_habitable_logement || 0;
-}
-
-function mapHauteurSousPlafond(props: Props): number {
-	return props.input.logement.caracteristique_generale.hsp;
 }
 
 function mapPosition(props: Props): batiment.appartement.PositionAppartement {

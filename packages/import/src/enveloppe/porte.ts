@@ -13,12 +13,12 @@ export function mapPorte(props: Props): enveloppe.porte.Porte {
 	return {
 		id: resolveId(props.paroi.donnee_entree.reference),
 		description: props.paroi.donnee_entree.description ?? "Non renseigné",
-		isolation: mapIsolation(props.paroi),
-		materiau: mapMateriau(props.paroi),
+		isolation: mapIsolation(props),
+		materiau: mapMateriau(props),
 		annee_installation: null,
-		u: mapU(props.paroi),
+		u: props.paroi.donnee_entree.uporte_saisi || null,
 		position: mapPosition(props),
-		menuiserie: mapMenuiserie(props.paroi),
+		menuiserie: mapMenuiserie(props),
 		vitrage: mapVitrage(props),
 	};
 }
@@ -27,8 +27,8 @@ function mapPosition(props: Props): enveloppe.porte.Position {
 	return {
 		...mapPositionParoi(props),
 		paroi_id: mapParoiId(props),
-		type_pose: mapTypePose(props.paroi),
-		sas: mapSas(props.paroi),
+		type_pose: mapTypePose(props),
+		sas: props.paroi.donnee_entree.enum_type_porte_id === "14",
 	};
 }
 
@@ -49,8 +49,8 @@ function mapParoiId(props: Props): enveloppe.porte.Position["paroi_id"] {
 	return match ? resolveId(match) : null;
 }
 
-function mapTypePose(props: Porte): enveloppe.common.TypePose {
-	switch (props.donnee_entree.enum_type_pose_id) {
+function mapTypePose(props: Props): enveloppe.common.TypePose {
+	switch (props.paroi.donnee_entree.enum_type_pose_id) {
 		case "1":
 			return enveloppe.common.TypePose.enum.nu_exterieur;
 		case "2":
@@ -61,26 +61,13 @@ function mapTypePose(props: Porte): enveloppe.common.TypePose {
 	}
 }
 
-function mapSas(props: Porte): boolean {
-	switch (props.donnee_entree.enum_type_porte_id) {
-		case "14":
-			return true;
-		default:
-			return false;
-	}
-}
-
 function mapVitrage(props: Props): enveloppe.porte.Vitrage | null {
-	const surface = mapSurface(props);
-	if (surface === 0) return null;
-	return {
-		surface,
-		type: mapType(props.paroi),
-	};
+	const surface = mapSurfaceVitrage(props);
+	return surface ? { surface, type: mapType(props) } : null;
 }
 
-function mapType(props: Porte): enveloppe.porte.TypeVitrage | null {
-	switch (props.donnee_entree.enum_type_porte_id) {
+function mapType(props: Props): enveloppe.porte.TypeVitrage | null {
+	switch (props.paroi.donnee_entree.enum_type_porte_id) {
 		case "2":
 		case "3":
 		case "6":
@@ -88,103 +75,80 @@ function mapType(props: Porte): enveloppe.porte.TypeVitrage | null {
 		case "10":
 		case "11":
 			return enveloppe.porte.TypeVitrage.enum.simple_vitrage;
-
 		case "4":
 		case "8":
 		case "12":
 		case "15":
 			return enveloppe.porte.TypeVitrage.enum.double_vitrage;
-
 		default:
 			return null;
 	}
 }
 
-function mapSurface(props: Props): number {
+function mapSurfaceVitrage(props: Props): number {
 	const { paroi } = props;
 	const { surface } = mapPosition(props);
-
 	switch (paroi.donnee_entree.enum_type_porte_id) {
 		case "2":
 		case "6":
 		case "10":
 			return 0.15 * surface;
-
 		case "3":
 		case "7":
 		case "11":
 			return 0.45 * surface;
-
 		case "4":
 		case "8":
 		case "12":
 		case "15":
 			return 0.3 * surface;
-
 		default:
 			return 0;
 	}
 }
 
-function mapMenuiserie(props: Porte): enveloppe.porte.Menuiserie {
+function mapMenuiserie(props: Props): enveloppe.porte.Menuiserie {
+	const { paroi } = props;
 	return {
-		largeur_dormant: mapLargeurDormant(props),
-		joint: mapJoint(props),
-		retour_isolation: mapRetourIsolation(props),
+		largeur_dormant: paroi.donnee_entree.largeur_dormant
+			? paroi.donnee_entree.largeur_dormant * 10
+			: null,
+		joint:
+			"presence_joint" in paroi.donnee_entree
+				? (paroi.donnee_entree.presence_joint ?? null)
+				: null,
+		retour_isolation: paroi.donnee_entree.presence_retour_isolation ?? null,
 	};
 }
 
-function mapLargeurDormant(props: Porte): number | null {
-	return props.donnee_entree.largeur_dormant
-		? props.donnee_entree.largeur_dormant * 10
-		: null;
-}
-
-function mapJoint(props: Porte): boolean | null {
-	return "presence_joint" in props.donnee_entree
-		? (props.donnee_entree.presence_joint ?? null)
-		: null;
-}
-
-function mapRetourIsolation(props: Porte): boolean | null {
-	return props.donnee_entree.presence_retour_isolation ?? null;
-}
-
-function mapMateriau(props: Porte): enveloppe.porte.MateriauPorte | null {
-	switch (props.donnee_entree.enum_type_porte_id) {
+function mapMateriau(props: Props): enveloppe.porte.MateriauPorte | null {
+	switch (props.paroi.donnee_entree.enum_type_porte_id) {
 		case "1":
 		case "2":
 		case "3":
 		case "4":
 			return enveloppe.porte.MateriauPorte.enum.bois;
-
 		case "5":
 		case "6":
 		case "7":
 		case "8":
 			return enveloppe.porte.MateriauPorte.enum.pvc;
-
 		case "9":
 		case "10":
 		case "11":
 		case "12":
 			return enveloppe.porte.MateriauPorte.enum.metal;
-
 		default:
 			return null;
 	}
 }
 
-function mapIsolation(props: Porte): boolean | null {
-	switch (props.donnee_entree.enum_type_porte_id) {
+function mapIsolation(props: Props): boolean | null {
+	switch (props.paroi.donnee_entree.enum_type_porte_id) {
 		case "13":
 		case "15":
 			return true;
 		default:
 			return false;
 	}
-}
-
-function mapU(props: Porte): number | null {
-	return props.donnee_entree.uporte_saisi || null;
 }

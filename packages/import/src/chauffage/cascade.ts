@@ -12,20 +12,12 @@ export function mapCascade(props: Props): chauffage.cascade.Cascade | null {
 	const generateurs = mapGenerateurs(props);
 	return generateurs.length > 1
 		? {
-				id: mapID(),
-				description: mapDescription(),
+				id: createId(),
+				description: "Cascade reconstituée",
 				priorite: mapPriorite(props),
 				generateurs,
 			}
 		: null;
-}
-
-function mapID(): chauffage.cascade.Cascade["id"] {
-	return createId();
-}
-
-function mapDescription(): chauffage.cascade.Cascade["description"] {
-	return "Cascade reconstituée";
 }
 
 function mapPriorite(props: Props): chauffage.cascade.Cascade["priorite"] {
@@ -47,12 +39,12 @@ function mapGenerateurs(
 			const enum_type_generateur_ch_id =
 				g.donnee_entree.enum_type_generateur_ch_id;
 			if (
-				!supportsGenerateur(enum_type_generateur_ch_id) ||
+				!supportsGenerateur(enum_type_generateur_ch_id) &&
 				g.donnee_entree.priorite_generateur_cascade
 			)
 				return false;
 
-			switch (enum_type_generateur_ch_id) {
+			switch (g.donnee_entree.enum_type_generateur_ch_id) {
 				case "48":
 				case "49":
 				case "53":

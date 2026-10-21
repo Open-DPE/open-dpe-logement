@@ -31,29 +31,36 @@ export function mapGenerateur(
 	}
 }
 
-function mapPac(
+function mapGenerateurBase(
 	props: Props,
-	type: refroidissement.generateur.Pac["type"],
-): refroidissement.generateur.Pac {
+): Omit<refroidissement.generateur.Generateur, "type" | "energie"> {
+	const { climatisation } = props;
 	return {
-		id: mapID(props),
-		description: mapDescription(props),
-		type,
-		energie: enums.energie.electricite,
+		id: resolveId(climatisation.donnee_entree.reference),
+		description: climatisation.donnee_entree.description ?? "Non renseigné",
 		annee_installation: mapAnneeInstallation(props),
 		seer: mapSeer(props),
 		reseau_froid_id: null,
 	};
 }
 
+function mapPac(
+	props: Props,
+	type: refroidissement.generateur.Pac["type"],
+): refroidissement.generateur.Pac {
+	return {
+		...mapGenerateurBase(props),
+		type,
+		energie: enums.energie.electricite,
+		reseau_froid_id: null,
+	};
+}
+
 function mapReseauFroid(props: Props): refroidissement.generateur.ReseauFroid {
 	return {
-		id: mapID(props),
-		description: mapDescription(props),
+		...mapGenerateurBase(props),
 		type: enums.type.reseau_froid,
 		energie: enums.energie.reseau_froid,
-		annee_installation: mapAnneeInstallation(props),
-		seer: mapSeer(props),
 		reseau_froid_id: null,
 	};
 }
@@ -63,24 +70,11 @@ function mapClimatiseur(
 	type: refroidissement.generateur.Climatiseur["type"],
 ): refroidissement.generateur.Climatiseur {
 	return {
-		id: mapID(props),
-		description: mapDescription(props),
+		...mapGenerateurBase(props),
 		type,
 		energie: mapEnergieClimatiseur(props),
-		annee_installation: mapAnneeInstallation(props),
-		seer: mapSeer(props),
 		reseau_froid_id: null,
 	};
-}
-
-function mapID(props: Props): refroidissement.generateur.Generateur["id"] {
-	return resolveId(props.climatisation.donnee_entree.reference);
-}
-
-function mapDescription(
-	props: Props,
-): refroidissement.generateur.Generateur["description"] {
-	return props.climatisation.donnee_entree.description ?? "Non renseigné";
 }
 
 function mapType(props: Props): refroidissement.generateur.Generateur["type"] {

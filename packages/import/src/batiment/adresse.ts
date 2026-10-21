@@ -2,33 +2,21 @@ import { batiment } from "@open-dpe-logement/models";
 import type { Adresse } from "./types.js";
 
 export function mapAdresse(props: Adresse): batiment.Adresse {
+	const code_postal = props.ban_postcode ?? props.code_postal_brut;
 	return {
-		ban_id: mapBANId(props),
-		nom: mapNom(props),
-		code_postal: mapCodePostal(props),
-		code_insee: mapCodeInsee(props),
-		commune: mapCommune(props),
+		ban_id: props.ban_id ?? null,
+		nom: props.ban_label ?? props.adresse_brut,
+		code_postal,
+		code_insee: mapCodeInsee(props, code_postal),
+		commune: props.ban_city ?? props.nom_commune_brut,
 	};
 }
 
-function mapBANId(props: Adresse): batiment.Adresse["ban_id"] {
-	return props.ban_id ?? null;
-}
-
-function mapNom(props: Adresse): batiment.Adresse["nom"] {
-	return props.ban_label ?? props.adresse_brut;
-}
-
-function mapCodePostal(props: Adresse): batiment.Adresse["code_postal"] {
-	return props.ban_postcode ?? props.code_postal_brut;
-}
-
-function mapCodeInsee(props: Adresse): batiment.Adresse["code_insee"] {
-	if (!props.ban_citycode) return mapCodePostal(props);
+function mapCodeInsee(
+	props: Adresse,
+	code_postal: string,
+): batiment.Adresse["code_insee"] {
+	if (!props.ban_citycode) return code_postal;
 	const matches = props.ban_citycode.match(/\d[A-Z0-9]\d{3}/);
-	return matches ? matches[0] : mapCodePostal(props);
-}
-
-function mapCommune(props: Adresse): batiment.Adresse["commune"] {
-	return props.ban_city ?? props.nom_commune_brut;
+	return matches ? matches[0] : code_postal;
 }

@@ -40,13 +40,11 @@ export function mapChauffage(input: Input): chauffage.Chauffage {
 			.map((installation) => mapCascade({ input, installation }))
 			.filter((c) => null !== c),
 
-		installations: [
-			...input.logement.installation_chauffage_collection.map((installation) =>
-				mapInstallation({ input, installation }),
-			),
-			...input.logement.installation_chauffage_collection.map((installation) =>
-				mapInstallationSdb({ input, installation }),
-			),
-		].filter((i) => null !== i),
+		installations: input.logement.installation_chauffage_collection
+			.flatMap((installation) => {
+				const sdb = mapInstallationSdb({ input, installation });
+				return [sdb, mapInstallation({ input, installation, sdb })];
+			})
+			.filter((i) => null !== i),
 	};
 }

@@ -30,14 +30,26 @@ export function mapInstallation(
 	}
 }
 
+function mapInstallationBase(
+	props: Props,
+): Omit<ventilation.installation.Installation, "type"> {
+	const { ventilation } = props;
+	return {
+		id: resolveId(ventilation.donnee_entree.reference),
+		description: ventilation.donnee_entree.description ?? "Non renseigné",
+		surface: props.ventilation.donnee_entree.surface_ventile,
+		annee_installation: mapAnneeInstallation(props),
+		installation_collective: mapInstallationCollective(props),
+		echangeur_thermique: mapEchangeurThermique(props),
+	};
+}
+
 function mapInstallationNaturelle(
 	props: Props,
 	type: ventilation.installation.InstallationNaturelle["type"],
 ): ventilation.installation.InstallationNaturelle {
 	return {
-		id: mapId(props),
-		description: mapDescription(props),
-		surface: mapSurface(props),
+		...mapInstallationBase(props),
 		type,
 		annee_installation: null,
 		installation_collective: null,
@@ -49,13 +61,8 @@ function mapInstallationVMCDoubleFlux(
 	props: Props,
 ): ventilation.installation.InstallationVMCDoubleFlux {
 	return {
-		id: mapId(props),
-		description: mapDescription(props),
-		surface: mapSurface(props),
+		...mapInstallationBase(props),
 		type: enums.type.vmc_double_flux,
-		annee_installation: mapAnneeInstallation(props),
-		installation_collective: mapInstallationCollective(props),
-		echangeur_thermique: mapEchangeurThermique(props),
 	};
 }
 
@@ -63,13 +70,8 @@ function mapInstallationPuitClimatique(
 	props: Props,
 ): ventilation.installation.InstallationPuitClimatique {
 	return {
-		id: mapId(props),
-		description: mapDescription(props),
-		surface: mapSurface(props),
+		...mapInstallationBase(props),
 		type: enums.type.puit_climatique,
-		annee_installation: mapAnneeInstallation(props),
-		installation_collective: mapInstallationCollective(props),
-		echangeur_thermique: mapEchangeurThermique(props),
 	};
 }
 
@@ -78,26 +80,10 @@ function mapInstallationAutres(
 	type: ventilation.installation.InstallationMecaniqueAutres["type"],
 ): ventilation.installation.InstallationMecaniqueAutres {
 	return {
-		id: mapId(props),
-		description: mapDescription(props),
-		surface: mapSurface(props),
+		...mapInstallationBase(props),
 		type,
-		annee_installation: mapAnneeInstallation(props),
-		installation_collective: mapInstallationCollective(props),
 		echangeur_thermique: null,
 	};
-}
-
-function mapId(props: Props): string {
-	return resolveId(props.ventilation.donnee_entree.reference);
-}
-
-function mapDescription(props: Props): string {
-	return props.ventilation.donnee_entree.description ?? "Non renseigné";
-}
-
-function mapSurface(props: Props): number {
-	return props.ventilation.donnee_entree.surface_ventile;
 }
 
 function mapType(props: Props): ventilation.installation.TypeVentilation {

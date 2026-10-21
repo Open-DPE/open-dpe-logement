@@ -14,22 +14,47 @@ export function mapBatiment(props: Input): batiment.Batiment {
 	}
 }
 
+function mapBatimentBase(props: Input): Omit<batiment.Batiment, "type"> {
+	return {
+		annee_construction: mapAnneeConstruction(props),
+		annee_renovation: null,
+		altitude: mapAltitude(props),
+		surface_habitable:
+			props.logement.caracteristique_generale.surface_habitable_immeuble ||
+			props.logement.caracteristique_generale.surface_habitable_logement ||
+			0,
+		hauteur_sous_plafond: props.logement.caracteristique_generale.hsp,
+		materiaux_anciens: props.logement.meteo.batiment_materiaux_anciens,
+		rnb_id:
+			"id_batiment_rnb" in props.administratif.geolocalisation
+				? (props.administratif.geolocalisation.id_batiment_rnb ?? null)
+				: null,
+
+		adresse: mapAdresse(
+			props.administratif.geolocalisation.adresses.adresse_bien,
+		),
+
+		logements: mapLogements(props),
+
+		appartements_visites:
+			"dpe_immeuble" in props && props.dpe_immeuble
+				? props.dpe_immeuble.logement_visite_collection.map((logementVisite) =>
+						mapAppartement({
+							input: props,
+							logement_visite: logementVisite,
+						}),
+					)
+				: [],
+	};
+}
+
 function mapMaison(
 	props: Input,
 	type: typeof batiment.TypeBatiment.enum.maison,
 ): batiment.Maison {
 	return {
+		...mapBatimentBase(props),
 		type,
-		annee_construction: mapAnneeConstruction(props),
-		annee_renovation: null,
-		altitude: mapAltitude(props),
-		surface_habitable: mapSurfaceHabitable(props),
-		hauteur_sous_plafond: mapHauteurSousPlafond(props),
-		materiaux_anciens: mapMateriauxAnciens(props),
-		rnb_id: mapRNBId(props),
-		adresse: mapAdresse(
-			props.administratif.geolocalisation.adresses.adresse_bien,
-		),
 		logements: 1,
 		appartements_visites: [],
 	};
@@ -39,21 +64,7 @@ function mapImmeuble(
 	props: Input,
 	type: typeof batiment.TypeBatiment.enum.immeuble,
 ): batiment.Immeuble {
-	return {
-		type,
-		annee_construction: mapAnneeConstruction(props),
-		annee_renovation: null,
-		altitude: mapAltitude(props),
-		surface_habitable: mapSurfaceHabitable(props),
-		hauteur_sous_plafond: mapHauteurSousPlafond(props),
-		materiaux_anciens: mapMateriauxAnciens(props),
-		rnb_id: mapRNBId(props),
-		adresse: mapAdresse(
-			props.administratif.geolocalisation.adresses.adresse_bien,
-		),
-		logements: mapLogements(props),
-		appartements_visites: mapAppartementsVisites(props),
-	};
+	return { ...mapBatimentBase(props), type };
 }
 
 function mapType(props: Input): batiment.TypeBatiment {
@@ -99,39 +110,4 @@ function mapLogements(props: Input): number {
 			return 3;
 		}
 	}
-}
-
-function mapSurfaceHabitable(props: Input): number {
-	return (
-		props.logement.caracteristique_generale.surface_habitable_immeuble ||
-		props.logement.caracteristique_generale.surface_habitable_logement ||
-		0
-	);
-}
-
-function mapHauteurSousPlafond(props: Input): number {
-	return props.logement.caracteristique_generale.hsp;
-}
-
-function mapMateriauxAnciens(props: Input): boolean {
-	return props.logement.meteo.batiment_materiaux_anciens;
-}
-
-function mapRNBId(props: Input): string | null {
-	return "id_batiment_rnb" in props.administratif.geolocalisation
-		? (props.administratif.geolocalisation.id_batiment_rnb ?? null)
-		: null;
-}
-
-function mapAppartementsVisites(
-	props: Input,
-): batiment.appartement.Appartement[] {
-	return "dpe_immeuble" in props && props.dpe_immeuble
-		? props.dpe_immeuble.logement_visite_collection.map((logementVisite) =>
-				mapAppartement({
-					input: props,
-					logement_visite: logementVisite,
-				}),
-			)
-		: [];
 }

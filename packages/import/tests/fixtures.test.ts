@@ -28,12 +28,14 @@ const MIN_SUCCESS_RATE = 0.95;
  * garanti valide par les tests d'`ademe-models`, l'ignorer masquerait une
  * fixture non couverte.
  */
-function load(fixture: { id: string; xml: string }): dpe.DPELogementExistant {
+function load(fixture: { id: string; xml: string }): dpe.DPE {
 	const parsed = parseXML(fixture.xml);
-	if (!parsed.success) throw new Error(`${fixture.id} : ${parsed.error.message}`);
+	if (!parsed.success)
+		throw new Error(`${fixture.id} : ${parsed.error.message}`);
 
 	const result = parse("dpe", parsed.data);
-	if (!result.success) throw new Error(`${fixture.id} : ${result.error.message}`);
+	if (!result.success)
+		throw new Error(`${fixture.id} : ${result.error.message}`);
 
 	return result.data;
 }

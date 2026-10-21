@@ -20,28 +20,18 @@ export function mapPlancherHaut(
 	props: Props,
 ): enveloppe.plancherHaut.PlancherHaut {
 	return {
-		id: mapId(props),
-		description: mapDescription(props),
+		id: resolveId(props.paroi.donnee_entree.reference),
+		description: props.paroi.donnee_entree.description ?? "Non renseigné",
 		configuration: mapConfiguration(props),
 		type: mapType(props),
-		u: mapU(props),
-		u0: mapU0(props),
+		u: props.paroi.donnee_entree.uph_saisi || null,
+		u0: props.paroi.donnee_entree.uph0_saisi || null,
 		inertie: inertie(props),
 		annee_construction: null,
 		annee_renovation: null,
 		position: mapPosition(props),
 		isolation: mapIsolation(props),
 	};
-}
-
-function mapId(props: Props): enveloppe.plancherHaut.PlancherHaut["id"] {
-	return resolveId(props.paroi.donnee_entree.reference);
-}
-
-function mapDescription(
-	props: Props,
-): enveloppe.plancherHaut.PlancherHaut["description"] {
-	return props.paroi.donnee_entree.description ?? "Non renseigné";
 }
 
 function mapConfiguration(
@@ -52,7 +42,6 @@ function mapConfiguration(
 		case "11":
 		case "16":
 			return enums.configuration.terrasse;
-
 		case "12":
 		case "13":
 			return enums.configuration.rampants;
@@ -102,14 +91,6 @@ function mapType(props: Props): enveloppe.plancherHaut.PlancherHaut["type"] {
 		default:
 			return null;
 	}
-}
-
-function mapU(props: Props): enveloppe.plancherHaut.PlancherHaut["u"] {
-	return props.paroi.donnee_entree.uph_saisi || null;
-}
-
-function mapU0(props: Props): enveloppe.plancherHaut.PlancherHaut["u0"] {
-	return props.paroi.donnee_entree.uph0_saisi || null;
 }
 
 function inertie(props: Props): enveloppe.plancherHaut.PlancherHaut["inertie"] {

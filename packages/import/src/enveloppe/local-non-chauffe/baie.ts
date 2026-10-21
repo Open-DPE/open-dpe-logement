@@ -23,32 +23,34 @@ export function mapBaie(props: Props): enveloppe.localNonChauffe.baie.Baie {
 	}
 }
 
-export function mapBaieVitree(
+function mapBaieBase(
 	props: Props,
-	type: enveloppe.localNonChauffe.baie.BaieVitree["type_vitrage"],
-) {
+): Omit<enveloppe.localNonChauffe.baie.Baie, "type_vitrage"> {
 	return {
-		id: mapId(props),
-		description: mapDescription(props),
-		type_vitrage: type,
-		rupteur_pont_thermique: mapRupteurPontThermique(props),
-		materiau_menuiserie: null,
-		position: mapPosition(props),
-	};
-}
-
-export function mapBaieAutre(
-	props: Props,
-	type: enveloppe.localNonChauffe.baie.BaieAutre["type_vitrage"],
-) {
-	return {
-		id: mapId(props),
-		description: mapDescription(props),
-		type_vitrage: type,
+		id: resolveId(props.baie.donnee_entree.reference),
+		description: props.baie.donnee_entree.description ?? "Non renseigné",
 		rupteur_pont_thermique: mapRupteurPontThermique(props),
 		materiau_menuiserie: mapMateriauMenuiserie(props),
 		position: mapPosition(props),
 	};
+}
+
+function mapBaieVitree(
+	props: Props,
+	type: enveloppe.localNonChauffe.baie.BaieVitree["type_vitrage"],
+) {
+	return {
+		...mapBaieBase(props),
+		type_vitrage: type,
+		materiau_menuiserie: null,
+	};
+}
+
+function mapBaieAutre(
+	props: Props,
+	type: enveloppe.localNonChauffe.baie.BaieAutre["type_vitrage"],
+) {
+	return { ...mapBaieBase(props), type_vitrage: type };
 }
 
 function mapPosition(
@@ -57,22 +59,12 @@ function mapPosition(
 	const orientation = mapOrientation(props);
 	const value = {
 		mitoyennete: enveloppe.common.Mitoyennete.enum.exterieur,
-		surface: mapSurface(props),
+		surface: props.baie.donnee_entree.surface_totale_baie,
 		inclinaison: mapInclinaison(props),
 	};
 	return orientation === enveloppe.common.OrientationParoi.enum.horizontale
 		? { ...value, orientation, inclinaison: 0 }
 		: { ...value, orientation };
-}
-
-function mapId(props: Props): enveloppe.localNonChauffe.baie.Baie["id"] {
-	return resolveId(props.baie.donnee_entree.reference);
-}
-
-function mapDescription(
-	props: Props,
-): enveloppe.localNonChauffe.baie.Baie["description"] {
-	return props.baie.donnee_entree.description ?? "Non renseigné";
 }
 
 function mapTypeVitrage(
@@ -170,12 +162,6 @@ function mapMateriauMenuiserie(
 	}
 }
 
-function mapSurface(
-	props: Props,
-): enveloppe.localNonChauffe.baie.Position["surface"] {
-	return props.baie.donnee_entree.surface_totale_baie;
-}
-
 /**
  * Baie horizontale si l'inclinaison OU l'orientation source l'indique (même
  * incohérence possible que pour les baies du logement, cf. enveloppe/baie.ts).
@@ -208,6 +194,7 @@ function mapOrientation(
 ): enveloppe.localNonChauffe.baie.Position["orientation"] {
 	if (isHorizontale(props))
 		return enveloppe.common.OrientationParoi.enum.horizontale;
+
 	switch (props.baie.donnee_entree.enum_orientation_id) {
 		case "1":
 			return enveloppe.common.OrientationParoi.enum.sud;

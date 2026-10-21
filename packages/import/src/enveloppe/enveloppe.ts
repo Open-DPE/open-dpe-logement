@@ -14,10 +14,12 @@ export function mapEnveloppe(input: Input): enveloppe.Enveloppe {
 	const espaces_tampons_solarises = mapEspacesTamponsSolarises(input);
 
 	return {
-		exposition_multiple: mapExposition(input),
+		exposition_multiple: input.logement.ventilation_collection.some(
+			(ventilation) => ventilation.donnee_entree.plusieurs_facade_exposee,
+		),
 		q4pa_conv: mapQ4paConv(input),
-		brasseurs_air: mapBrasseursAir(input),
-		niveaux: mapNiveaux(input),
+		brasseurs_air: input.logement.sortie.confort_ete?.brasseur_air ?? false,
+		niveaux: [mapNiveau(input)],
 		locaux_non_chauffes: [
 			...mapLocauxNonChauffes(input),
 			...espaces_tampons_solarises,
@@ -42,10 +44,14 @@ export function mapEnveloppe(input: Input): enveloppe.Enveloppe {
 				}),
 		),
 		baies: [
-			...mapBaies({
-				input,
-				espaces_tampons_solarises,
-			}),
+			...input.logement.enveloppe.baie_vitree_collection.map((paroi) =>
+				mapBaie({
+					key: "baie_vitree",
+					paroi,
+					input,
+					espaces_tampons_solarises,
+				}),
+			),
 			...mapDoublesFenetres({
 				input,
 				espaces_tampons_solarises,
@@ -65,15 +71,6 @@ export function mapEnveloppe(input: Input): enveloppe.Enveloppe {
 	};
 }
 
-function mapExposition(
-	input: Input,
-): enveloppe.Enveloppe["exposition_multiple"] {
-	for (const ventilation of input.logement.ventilation_collection) {
-		if (ventilation.donnee_entree.plusieurs_facade_exposee) return true;
-	}
-	return false;
-}
-
 function mapQ4paConv(input: Input): number | null {
 	for (const item of input.logement.ventilation_collection) {
 		if (
@@ -84,14 +81,6 @@ function mapQ4paConv(input: Input): number | null {
 		}
 	}
 	return null;
-}
-
-function mapBrasseursAir(input: Input): boolean {
-	return input.logement.sortie.confort_ete?.brasseur_air ?? false;
-}
-
-function mapNiveaux(input: Input): enveloppe.Enveloppe["niveaux"] {
-	return [mapNiveau(input)];
 }
 
 function mapLocauxNonChauffes(
@@ -113,21 +102,6 @@ function mapEspacesTamponsSolarises(
 ): Array<enveloppe.localNonChauffe.EspaceTamponSolarise> {
 	return input.logement.enveloppe.ets_collection.map((ets) =>
 		mapEspaceTamponSolarise({ input, ets }),
-	);
-}
-
-function mapBaies(props: {
-	input: Input;
-	espaces_tampons_solarises: Array<enveloppe.localNonChauffe.EspaceTamponSolarise>;
-}): enveloppe.Enveloppe["baies"] {
-	const { input, espaces_tampons_solarises } = props;
-	return input.logement.enveloppe.baie_vitree_collection.map((paroi) =>
-		mapBaie({
-			key: "baie_vitree",
-			paroi,
-			input,
-			espaces_tampons_solarises,
-		}),
 	);
 }
 

@@ -240,7 +240,7 @@ export function mapGenerateur(
 		case "53":
 		case "54": {
 			const energie = mapEnergie(props);
-			return mapGenerateurAirChaudCombustion(
+			return mapRadiateurGaz(
 				props,
 				energie && common.isEnergieGaz(energie)
 					? energie
@@ -408,8 +408,8 @@ function mapGenerateurBase(
 	props: Props,
 ): Omit<chauffage.generateur.GenerateurBase, "type" | "energie" | "bienergie"> {
 	return {
-		id: mapID(props),
-		description: mapDescription(props),
+		id: resolveId(props.generateur.donnee_entree.reference),
+		description: props.generateur.donnee_entree.description || "Non renseigné",
 		annee_installation: mapAnneeInstallation(props),
 		position: mapPosition(props),
 		signaletique: mapSignaletique(props),
@@ -560,31 +560,6 @@ function mapGenerateurAirChaudCombustion(
 	energie: chauffage.generateur.GenerateurAirChaudCombustion["energie"],
 ): chauffage.generateur.GenerateurAirChaudCombustion {
 	return { ...mapGenerateurAirChaudBase(props), energie };
-}
-
-function mapGenerateurAirChaudElectrique(
-	props: Props,
-): chauffage.generateur.GenerateurAirChaudElectrique {
-	const value = mapGenerateurAirChaudBase(props);
-	return {
-		...value,
-		energie: enums.energie.electricite,
-		signaletique: {
-			...value.signaletique,
-			scop: null,
-			label: null,
-			chaudiere_murale: null,
-			mode_combustion: null,
-			ventouse: null,
-			regulation: null,
-			rpn: null,
-			rpint: null,
-			pveilleuse: null,
-			qp0: null,
-			tfonc30: null,
-			tfonc100: null,
-		},
-	};
 }
 
 function mapRadiateurGaz(
@@ -803,14 +778,6 @@ function mapGenerateurCollectifInconnu(
 			tfonc100: null,
 		},
 	};
-}
-
-function mapID(props: Props): string {
-	return resolveId(props.generateur.donnee_entree.reference);
-}
-
-function mapDescription(props: Props): string {
-	return props.generateur.donnee_entree.description || "Non renseigné";
 }
 
 function mapEnergie(props: Props): chauffage.generateur.EnergieChauffage {

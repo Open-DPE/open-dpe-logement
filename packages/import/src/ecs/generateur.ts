@@ -217,8 +217,8 @@ function mapGenerateurBase(
 	props: Props,
 ): Omit<ecs.generateur.GenerateurBase, "type" | "energie" | "bienergie"> {
 	return {
-		id: mapID(props),
-		description: mapDescription(props),
+		id: resolveId(props.generateur.donnee_entree.reference),
+		description: props.generateur.donnee_entree.description ?? "Non renseigné",
 		annee_installation: mapAnneeInstallation(props),
 		position: mapPosition(props),
 		signaletique: mapSignaletique(props),
@@ -487,43 +487,6 @@ function mapGenerateurCollectifInconnu(
 	};
 }
 
-function mapID(props: Props): ecs.generateur.Generateur["id"] {
-	return resolveId(props.generateur.donnee_entree.reference);
-}
-
-function mapDescription(
-	props: Props,
-): ecs.generateur.Generateur["description"] {
-	return props.generateur.donnee_entree.description ?? "Non renseigné";
-}
-
-function mapBienergie(props: Props): ecs.generateur.Generateur["bienergie"] {
-	switch (props.generateur.donnee_entree.enum_type_generateur_ecs_id) {
-		case "120":
-		case "121":
-			return enums.energie.gaz_naturel;
-		case "122":
-		case "123":
-			return enums.energie.fioul;
-		case "124":
-		case "125":
-			return enums.energie.bois_granule;
-		case "126":
-		case "127":
-			return enums.energie.bois_buche;
-		case "128":
-		case "129":
-		case "130":
-		case "131":
-			return enums.energie.bois_plaquette;
-		case "132":
-		case "133":
-			return enums.energie.gpl;
-		default:
-			return null;
-	}
-}
-
 function mapAnneeInstallation(
 	props: Props,
 ): ecs.generateur.Generateur["annee_installation"] {
@@ -626,19 +589,16 @@ function mapAnneeInstallation(
 }
 
 function mapPosition(props: Props): ecs.generateur.Position {
+	const { generateur } = props;
 	return {
 		generateur_collectif: mapGenerateurCollectif(props),
 		generateur_multi_batiment: mapGenerateurMultiBatiment(props),
-		position_volume_chauffe: mapPositionVolumeChauffe(props),
-		reseau_chaleur_id: mapReseauChaleurID(props),
 		generateur_mixte_id: mapGenerateurMixteID(props),
+		position_volume_chauffe:
+			generateur.donnee_entree.position_volume_chauffe ?? false,
+		reseau_chaleur_id:
+			generateur.donnee_entree.identifiant_reseau_chaleur ?? null,
 	};
-}
-
-function mapReseauChaleurID(
-	props: Props,
-): ecs.generateur.Position["reseau_chaleur_id"] {
-	return props.generateur.donnee_entree.identifiant_reseau_chaleur ?? null;
 }
 
 /**
@@ -711,12 +671,6 @@ function mapGenerateurCollectif(
 		default:
 			return false;
 	}
-}
-
-function mapPositionVolumeChauffe(
-	props: Props,
-): ecs.generateur.Position["position_volume_chauffe"] {
-	return props.generateur.donnee_entree.position_volume_chauffe ?? false;
 }
 
 function mapSignaletique(props: Props): ecs.generateur.Signaletique {

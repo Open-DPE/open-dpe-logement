@@ -21,24 +21,24 @@ type Props = {
 export function mapInstallationSdb(
 	props: Props,
 ): chauffage.installation.Installation | null {
-	if (fetchEmetteurs(props.installation).length === 0) return null;
+	if (fetchEmetteurs(props).length === 0) return null;
+
+	const { installation } = props;
 
 	return {
-		id: mapID(props.installation),
+		id: resolveId(`sdb:${installation.donnee_entree.reference}`),
 		description: "Salle de bain",
-		surface: mapSurface(props.installation),
-		comptage_individuel: mapComptageIndividuel(props.installation),
+		surface: mapSurface(props),
+		comptage_individuel: mapComptageIndividuel(props),
 		solaire_thermique: null,
-		systemes: mapSystemes(props),
+		systemes: fetchGenerateurs(props)
+			.map((generateur) => systeme.mapSysteme({ ...props, generateur }))
+			.filter((systeme) => systeme !== null),
 	};
 }
 
-function mapID(props: InstallationChauffage): string {
-	return resolveId(`sdb:${props.donnee_entree.reference}`);
-}
-
-function mapSurface(props: InstallationChauffage): number {
-	const max = 0.1 * props.donnee_entree.surface_chauffee;
+function mapSurface(props: Props): number {
+	const max = 0.1 * props.installation.donnee_entree.surface_chauffee;
 	const value = fetchEmetteurs(props).reduce(
 		(acc, emetteur) => acc + emetteur.donnee_entree.surface_chauffee,
 		0,
@@ -46,7 +46,7 @@ function mapSurface(props: InstallationChauffage): number {
 	return value ? Math.min(value, max) : max;
 }
 
-function mapComptageIndividuel(props: InstallationChauffage): boolean {
+function mapComptageIndividuel(props: Props): boolean {
 	return fetchEmetteurs(props).some((emetteur) => {
 		switch (emetteur.donnee_entree.tv_intermittence_id) {
 			case 170:
@@ -74,25 +74,16 @@ function mapComptageIndividuel(props: InstallationChauffage): boolean {
 		}
 	});
 }
-
-function mapSystemes(props: Props): chauffage.systeme.Systeme[] {
-	return fetchGenerateurs(props.installation)
-		.map((generateur) => systeme.mapSysteme({ ...props, generateur }))
-		.filter(
-			(systeme): systeme is chauffage.systeme.Systeme => systeme !== null,
-		);
-}
-
-function fetchEmetteurs(props: InstallationChauffage): EmetteurChauffage[] {
-	return props.emetteur_chauffage_collection.filter(
-		(emetteur) =>
-			emetteur.donnee_entree.enum_lien_generateur_emetteur_id === "3",
+function fetchEmetteurs(props: Props): EmetteurChauffage[] {
+	return props.installation.emetteur_chauffage_collection.filter(
+		({ donnee_entree }) =>
+			donnee_entree.enum_lien_generateur_emetteur_id === "3",
 	);
 }
 
-function fetchGenerateurs(props: InstallationChauffage): GenerateurChauffage[] {
-	return props.generateur_chauffage_collection.filter(
-		(generateur) =>
-			generateur.donnee_entree.enum_lien_generateur_emetteur_id === "3",
+function fetchGenerateurs(props: Props): GenerateurChauffage[] {
+	return props.installation.generateur_chauffage_collection.filter(
+		({ donnee_entree }) =>
+			donnee_entree.enum_lien_generateur_emetteur_id === "3",
 	);
 }
