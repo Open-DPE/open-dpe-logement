@@ -102,6 +102,28 @@ enveloppe.porte.u:
         presence_sas: false
       expect: 4
 
+    # Le taux de vitrage est un ratio 0–1 côté formule, converti en % avant
+    # interrogation de l'abaque (bornes `taux_vitrage/lt` et `/gte` à 30 %).
+    - title: Porte PVC largement vitrée en simple vitrage (50 %) → 4.5 W/m².K
+      with:
+        u_saisi: null
+        taux_vitrage: 0.5
+        type_vitrage: simple_vitrage
+        isolation: false
+        materiau: pvc
+        presence_sas: false
+      expect: 4.5
+
+    - title: Porte bois vitrée en simple vitrage à exactement 30 % → 4.5 W/m².K (borne incluse)
+      with:
+        u_saisi: null
+        taux_vitrage: 0.3
+        type_vitrage: simple_vitrage
+        isolation: false
+        materiau: bois
+        presence_sas: false
+      expect: 4.5
+
     - title: Porte bois partiellement vitrée en double vitrage → 3.3 W/m².K
       with:
         u_saisi: null
@@ -141,6 +163,26 @@ enveloppe.porte.u:
         materiau: metal
         presence_sas: false
       expect: 5.5
+
+    - title: Porte métallique largement vitrée en double vitrage (40 %) → 4.8 W/m².K
+      with:
+        u_saisi: null
+        taux_vitrage: 0.4
+        type_vitrage: double_vitrage
+        isolation: false
+        materiau: metal
+        presence_sas: false
+      expect: 4.8
+
+    - title: Porte métallique vitrée en triple vitrage à exactement 30 % → 4.8 W/m².K (borne incluse)
+      with:
+        u_saisi: null
+        taux_vitrage: 0.3
+        type_vitrage: triple_vitrage
+        isolation: false
+        materiau: metal
+        presence_sas: false
+      expect: 4.8
 
     - title: Matériau hors abaque → erreur ValeurForfaitaire
       with:

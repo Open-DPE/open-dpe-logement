@@ -1,0 +1,229 @@
+enveloppe . plancher haut:
+  titre: Plancher haut
+
+enveloppe . plancher haut . dp:
+  titre: Déperdition thermique
+  type: nombre
+  unité: W/K
+  valeur: sdep * u * b
+
+enveloppe . plancher haut . sdep:
+  titre: Surface déperditive
+  type: nombre
+  unité: m²
+  variations:
+    - si: mitoyennete = enveloppe . paroi . mitoyennete . local residentiel
+      alors: 0
+      sinon: surface
+
+enveloppe . plancher haut . b:
+  titre: Coefficient de réduction des déperditions thermiques
+  valeur: enveloppe . paroi . b
+  contexte:
+    enveloppe . paroi . b . mitoyennete: mitoyennete
+    enveloppe . paroi . b . bver: bver
+    enveloppe . paroi . b . local non chauffe: local non chauffe
+
+enveloppe . plancher haut . bver:
+  titre: Coefficient de réduction des déperditions thermiques en présence d'un espace tampon solarisé
+  type: nombre
+  applicable si: { est défini: espace tampon solarise }
+  valeur: enveloppe . paroi . bver
+  contexte:
+    enveloppe . paroi . bver . espace tampon solarise: espace tampon solarise
+    enveloppe . paroi . bver . isolation: isolation . defaut
+
+enveloppe . plancher haut . u:
+  titre: Coefficient de transmission thermique du plancher haut
+  type: nombre
+  unité: W/m².K
+  variations:
+    - si: { est défini: u saisi }
+      alors: u saisi
+    - si:
+        toutes ces conditions:
+          - est applicable: isolation . resistance
+          - est défini: isolation . resistance
+          - isolation . resistance > 0
+      alors: 1 / (1 / u0 + isolation . resistance)
+    - si:
+        toutes ces conditions:
+          - est applicable: isolation . epaisseur
+          - est défini: isolation . epaisseur
+      alors: 1 / (1 / u0 + isolation . epaisseur / 1000 / 0.04)
+  par défaut:
+    le minimum de:
+      - u0
+      - valeur forfaitaire:
+          table: enveloppe . plancher haut . u
+          valeur: u
+          critères:
+            zone_climatique: climat . zone climatique
+            effet_joule: chauffage . effet joule
+            configuration: configuration
+            annee_construction_isolation:
+              variations:
+                - si: { est applicable: annee isolation }
+                  alors: annee isolation
+                - si: annee construction <= 1974
+                  alors: 1976
+                  sinon: annee construction
+
+enveloppe . plancher haut . u0:
+  titre: Coefficient de transmission thermique du plancher haut non isolé
+  type: nombre
+  unité: W/m².K
+  par défaut: 2.5
+  variations:
+    - si: { est défini: enveloppe . plancher haut . u0 saisi }
+      alors: enveloppe . plancher haut . u0 saisi
+    - si: type = type . plafond avec ou sans remplissage
+      alors: 1.45
+    - si: type = type . plafond entre solives metalliques
+      alors: 1.45
+    - si: type = type . plafond entre solives bois
+      alors: 1.2
+    - si: type = type . bardeaux et remplissage
+      alors: 1.2
+    - si: type = type . plafond bois sur solives bois
+      alors: 2
+    - si: type = type . plafond bois sous solives bois
+      alors: 2.3
+    - si: type = type . toiture chaume
+      alors: 0.24
+
+enveloppe . plancher haut . u saisi:
+  titre: Coefficient de transmission thermique du plancher haut connu et justifié
+  type: nombre
+  unité: W/m².K
+
+enveloppe . plancher haut . u0 saisi:
+  titre: Coefficient de transmission thermique du plancher haut non isolé saisi
+  type: nombre
+  unité: W/m².K
+
+enveloppe . plancher haut . surface:
+  titre: Surface
+  type: nombre
+  unité: m²
+
+enveloppe . plancher haut . mitoyennete:
+  titre: Mitoyenneté
+  une possibilité:
+    - enveloppe . paroi . exterieur
+    - enveloppe . paroi . enterre
+    - enveloppe . paroi . vide sanitaire
+    - enveloppe . paroi . terre plein
+    - enveloppe . paroi . sous sol non chauffe
+    - enveloppe . paroi . local non chauffe
+    - enveloppe . paroi . local non residentiel
+    - enveloppe . paroi . local residentiel
+    - enveloppe . paroi . local non accessible
+
+enveloppe . plancher haut . configuration:
+  titre: Configuration
+  type: texte
+  une possibilité:
+    - plancher
+    - rampants
+    - terrasse
+  avec:
+    plancher: "'plancher'"
+    rampants: "'rampants'"
+    terrasse: "'terrasse'"
+
+enveloppe . plancher haut . type:
+  titre: Type
+  type: texte
+  une possibilité:
+    - plafond avec ou sans remplissage
+    - plafond entre solives metalliques
+    - plafond entre solives bois
+    - plafond bois sur solives metalliques
+    - plafond bois sous solives metalliques
+    - bardeaux et remplissage
+    - dalle beton
+    - plafond bois sur solives bois
+    - plafond bois sous solives bois
+    - plafond lourd
+    - combles amenages sous rampant
+    - toiture chaume
+    - plafond patre
+    - bac acier
+  avec:
+    plafond avec ou sans remplissage: "'plafond_avec_ou_sans_remplissage'"
+    plafond entre solives metalliques: "'plafond_entre_solives_metalliques'"
+    plafond entre solives bois: "'plafond_entre_solives_bois'"
+    plafond bois sur solives metalliques: "'plafond_bois_sur_solives_metalliques'"
+    plafond bois sous solives metalliques: "'plafond_bois_sous_solives_metalliques'"
+    bardeaux et remplissage: "'bardeaux_et_remplissage'"
+    dalle beton: "'dalle_beton'"
+    plafond bois sur solives bois: "'plafond_bois_sur_solives_bois'"
+    plafond bois sous solives bois: "'plafond_bois_sous_solives_bois'"
+    plafond lourd: "'plafond_lourd'"
+    combles amenages sous rampant: "'combles_amenages_sous_rampant'"
+    toiture chaume: "'toiture_chaume'"
+    plafond patre: "'plafond_patre'"
+    bac acier: "'bac_acier'"
+
+enveloppe . plancher haut . isolation:
+  titre: Isolation
+  type: booléen
+
+enveloppe . plancher haut . isolation . defaut:
+  titre: Isolation par défaut
+  type: booléen
+  valeur: isolation
+  par défaut: annee construction >= 1975
+
+enveloppe . plancher haut . isolation . type:
+  titre: Type d'isolation
+  applicable si: isolation
+  une possibilité:
+    - enveloppe . paroi . type isolation . iti
+    - enveloppe . paroi . type isolation . ite
+    - enveloppe . paroi . type isolation . itr
+    - enveloppe . paroi . type isolation . iti ite
+    - enveloppe . paroi . type isolation . itr iti
+    - enveloppe . paroi . type isolation . itr ite
+    - enveloppe . paroi . type isolation . itr iti ite
+
+enveloppe . plancher haut . isolation . annee installation:
+  titre: Année d'isolation
+  type: nombre
+  applicable si: isolation
+
+enveloppe . plancher haut . isolation . epaisseur:
+  titre: Epaisseur de l'isolation
+  type: nombre
+  unité: mm
+  applicable si: isolation
+
+enveloppe . plancher haut . isolation . resistance:
+  titre: Résistance thermique de l'isolation
+  type: nombre
+  unité: m².K/W
+  applicable si: isolation
+
+enveloppe . plancher haut . annee construction:
+  titre: Année de construction
+  type: nombre
+  par défaut:
+    variations:
+      - si: { est defini: annee renovation }
+        alors: annee renovation
+        sinon: batiment . annee construction
+
+enveloppe . plancher haut . annee renovation:
+  titre: Année de rénovation
+  type: nombre
+
+enveloppe . plancher haut . local non chauffe:
+  titre: Local non chauffé
+  applicable si: mitoyennete = enveloppe . paroi . mitoyennete . local non chauffe
+  importe: enveloppe . local non chauffe
+
+enveloppe . plancher haut . espace tampon solarise:
+  titre: Espace tampon solarisé
+  applicable si: mitoyennete = enveloppe . paroi . mitoyennete . local non chauffe
+  importe: enveloppe . espace tampon solarise

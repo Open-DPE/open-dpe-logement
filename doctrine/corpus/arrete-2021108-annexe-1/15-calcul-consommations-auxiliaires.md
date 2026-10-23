@@ -63,9 +63,9 @@ Avec pour G et H les valeurs tabulées suivantes selon le type d'équipements :
 
 |            Type d'équipement            | G (W) | H (W/kW) |
 | :-------------------------------------: | :---: | :------: |
-|      Chaudière au gaz ou au fioul       |  20   |   1,6    |
+|      Chaudière au gaz ou au fioul       |  20   |   1.6    |
 |      Chaudière bois atmosphérique       |   0   |    0     |
-| Chaudière bois assistée par ventilateur | 73,3  |   10,5   |
+| Chaudière bois assistée par ventilateur | 73.3  |   10.5   |
 |         Générateurs d'air chaud         |   0   |    4     |
 |             Radiateurs gaz              |  40   |    0     |
 |             Chauffe-eau gaz             |   0   |    0     |
@@ -135,8 +135,8 @@ Avec :
 
 | Émetteur | Fcot Chauffage |
 | :------: | :------------: |
-| Plancher |     0,156      |
-|  Autre   |     0,802      |
+| Plancher |     0.156      |
+|  Autre   |     0.802      |
 
 En présence de plusieurs types d'émetteurs, le coefficient Fcot le plus défavorable sera pris, c'est-à-dire pour l'émetteur « Autre ».
 
@@ -154,7 +154,7 @@ $$qvem_{nom}(chaud) = \frac{Pnc * rat}{1{,}163 * \delta\theta_{dim}}$$
 
 | Température de distribution de chauffage | δθdim |
 | :--------------------------------------: | :---: |
-|             Moyenne / Basse              | 7,5°C |
+|             Moyenne / Basse              | 7.5°C |
 |                  Haute                   | 15°C  |
 
 - $rat$ : ratio du besoin couvert par l'équipement

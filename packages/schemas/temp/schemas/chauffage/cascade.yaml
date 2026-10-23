@@ -1,0 +1,29 @@
+$id: https://schemas.open-dpe.fr/cascade
+$schema: https://json-schema.org/draft/2020-12/schema
+title: Cascade
+type: object
+additionalProperties: false
+properties:
+  id:
+    title: Identifiant
+    $ref: /common#/$defs/id
+  description:
+    title: Description
+    type: string
+  priorite:
+    title: Cascade avec priorité
+    type: [boolean, "null"]
+  generateurs:
+    title: Liste des générateurs en cascade
+    description: L'ordre des générateurs en cascade, du plus prioritaire au moins prioritaire.
+    type: array
+    minItems: 2
+    uniqueItems: true
+    items:
+      title: Identifiant du générateur en cascade
+      $ref: /common#/$defs/id
+required:
+  - id
+  - description
+  - priorite
+  - generateurs

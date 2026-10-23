@@ -307,27 +307,60 @@ ecs.systeme.rd:
         production_volume_habitable: false
       expect: 0.28
 
-    # ⚠ Écart abaque : dans `ecs/rd.csv`, les lignes collectives génériques
-    # (`1;;1;;0.28` et `1;;0;;0.26`, bouclage laissé vide donc joker) précèdent
-    # les lignes spécifiques au bouclage (`boucle` → 0.52/0.55, `trace` → 0.83).
-    # La recherche retenant la première correspondance, ces dernières ne sont
-    # jamais atteintes. Ces cas documentent le comportement actuel — voir le
-    # recensement des écarts.
-    - title: Réseau collectif bouclé, alimentation contiguë → 0.28 (ligne 0.55 inatteignable)
+    # Dans `ecs/rd.csv`, les lignes spécifiques au bouclage précèdent désormais
+    # les lignes collectives génériques (jokers de repli), reléguées en fin de
+    # table. La recherche retenant la première correspondance, les valeurs de
+    # bouclage sont atteintes.
+    - title: Réseau collectif bouclé, alimentation contiguë → 0.55
       with:
         installation_collective: true
         bouclage_reseau: boucle
         alimentation_contigue: true
         production_volume_habitable: false
-      expect: 0.28
+      expect: 0.55
 
-    - title: Réseau collectif tracé → 0.83
+    - title: Réseau collectif bouclé, alimentation non contiguë → 0.52
+      with:
+        installation_collective: true
+        bouclage_reseau: boucle
+        alimentation_contigue: false
+        production_volume_habitable: false
+      expect: 0.52
+
+    - title: Réseau collectif tracé, alimentation contiguë → 0.83
+      with:
+        installation_collective: true
+        bouclage_reseau: trace
+        alimentation_contigue: true
+        production_volume_habitable: false
+      expect: 0.83
+
+    - title: Réseau collectif tracé, alimentation non contiguë → 0.83
       with:
         installation_collective: true
         bouclage_reseau: trace
         alimentation_contigue: false
         production_volume_habitable: false
       expect: 0.83
+
+    # Repli : bouclage non caractérisé → lignes génériques de fin de table.
+    # `set_bouclage_reseau` retournant `non_boucle` par défaut, ce cas ne se
+    # produit pas via le graphe de règles, mais la signature l'autorise.
+    - title: Réseau collectif sans bouclage caractérisé, alimentation contiguë → 0.28
+      with:
+        installation_collective: true
+        bouclage_reseau: null
+        alimentation_contigue: true
+        production_volume_habitable: false
+      expect: 0.28
+
+    - title: Réseau collectif sans bouclage caractérisé, alimentation non contiguë → 0.26
+      with:
+        installation_collective: true
+        bouclage_reseau: null
+        alimentation_contigue: false
+        production_volume_habitable: false
+      expect: 0.26
 
     - title: Installation individuelle en volume habitable, alimentation contiguë → 0.93
       with:

@@ -1,0 +1,18 @@
+$id: https://schemas.open-dpe.fr/logement
+$schema: https://json-schema.org/draft/2020-12/schema
+title: Logement
+type: object
+additionalProperties: false
+properties:
+  description:
+    $ref: /common#/$defs/description
+  surface_habitable:
+    title: Surface habitable en m²
+    $ref: /common#/$defs/surface
+  hauteur_sous_plafond:
+    title: Hauteur sous plafond moyenne en m
+    $ref: /common#/$defs/hauteur
+required:
+  - description
+  - surface_habitable
+  - hauteur_sous_plafond

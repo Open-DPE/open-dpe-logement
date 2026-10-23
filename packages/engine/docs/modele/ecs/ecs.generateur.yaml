@@ -1,0 +1,336 @@
+ecs . generateur:
+  titre: Générateur d'eau chaude sanitaire
+
+ecs . generateur . pn:
+  titre: Puissance nominale
+  unité: kW
+  variations:
+    - si: pn saisi
+      alors: pn saisi
+      sinon: pdim
+
+ecs . generateur . pn saisi:
+  titre: Puissance nominale connue et justifiée
+  type: nombre
+  unité: kW
+
+ecs . generateur . pdim:
+  titre: Puissance dimensionnée
+  type: nombre
+  unité: kW
+  variations:
+    - si: { est défini: generateur mixte }
+      alors:
+        le maximum de:
+          - generateur mixte . pch
+          - pecs
+      sinon: pecs
+
+ecs . generateur . pecs:
+  titre: Puissance conventionnelle d'eau chaude sanitaire
+  type: nombre
+  unité: kW
+  variations:
+    - si: pn saisi > 0
+      alors: pn saisi
+    - si: vs = 0
+      alors: 21
+    - si: vs <= 20
+      alors: 21 - 0.8 * vs
+    - si: vs <= 150
+      alors: 5 - 1.751 * ((vs - 20) / 65)
+    - si: vs > 150
+      alors: (7.14 * vs + 428) / 1000
+
+ecs . generateur . vs:
+  titre: Volume de stockage
+  type: nombre
+  unité: L
+  plancher: 0
+  variations:
+    - si: { est non défini: type }
+      alors: 50 * batiment . logements
+      sinon:
+        par défaut: 0
+
+ecs . generateur . paux:
+  titre: Puissance auxiliaire
+  type: nombre
+  unité: kW
+  valeur: G + H * Pn
+  variations:
+    - si: multi batiment
+      alors: 0
+    - si: { est défini: generateur mixte }
+      alors: 0
+    - si: { toutes ces conditions: [est chaudiere bois, ventouse] }
+      alors:
+        valeur: 73.3 + 10.5 * Pn
+        avec:
+          Pn:
+            variations:
+              - si: pn > 70
+                alors: 70
+                sinon: pn
+    - si: est chaudiere combustion
+      alors:
+        valeur: 20 + 1.6 * Pn
+        avec:
+          Pn:
+            variations:
+              - si: pn > 400
+                alors: 400
+                sinon: pn
+    - si: est generateur air chaud combustion
+      alors:
+        valeur: 4 * Pn
+        avec:
+          Pn:
+            variations:
+              - si: pn > 300
+                alors: 300
+                sinon: pn
+    - si: est radiateur gaz
+      alors: 40
+
+ecs . generateur . cr:
+  titre: Coefficient de perte du ballon de stockage
+  type: nombre
+  unité: Wh/l.°C.jour
+  variations:
+    - si: ecs . generateur . vs = 0
+      alors: 0
+      sinon:
+        valeur forfaitaire:
+          table: ecs . cr
+          valeur: cr
+          critères:
+            type_generateur: ecs . generateur . type
+            energie_generateur: ecs . generateur . energie
+            ballon_vertical: ecs . generateur . ballon vertical
+            label_generateur: ecs . generateur . label
+            volume_stockage: ecs . generateur . vs
+
+ecs . generateur . qgen:
+  titre: Pertes de génération
+  type: nombre
+  unité: Wh/an
+  variations:
+    - si: { est défini: generateur mixte }
+      alors: 0
+    - si: { est applicable: qp0 }
+      alors: 0.48 * cper * qp0
+      sinon: 0
+
+ecs . generateur . qgen rec:
+  titre: Pertes de génération récupérables pour le chauffage
+  type: nombre
+  unité: Wh/an
+  somme:
+    - chaque: mois
+      dans: mois . liste
+      valeur: ecs . generateur . qgen rec . j
+      contexte: { ecs . generateur . qgen rec . j . mois: mois }
+
+ecs . generateur . qgen rec . j:
+  titre: Pertes de génération récupérables pour le chauffage
+  type: nombre
+  unité: Wh/mois
+  variations:
+    - si: generateur . volume chauffe
+      alors: qgen * dper
+      sinon: 0
+  avec:
+    mois: mois
+    dper:
+      valeur: chauffage . nref * (1790 / 8760)
+      contexte: { chauffage . nref . mois: mois }
+
+ecs . generateur . qgw:
+  titre: Pertes de stockage
+  type: nombre
+  unité: Wh/an
+  variations:
+    - si: vs = 0
+      alors: 0
+    - si: energie = energie . electricite
+      alors: 8592 * (45 / 24) * vs * cr
+      sinon: 67662 * vs ** 0.55
+
+ecs . generateur . type:
+  titre: Type
+  par défaut: chaudiere
+  une possibilité:
+    - chauffe eau
+    - chaudiere
+    - cet air ambiant
+    - cet air exterieur
+    - cet air extrait
+    - pac air eau
+    - pac eau eau
+    - pac eau glycolee eau
+    - pac geothermique
+    - poele bouilleur
+    - reseau chaleur
+  avec:
+    chauffe eau: "'chauffe_eau'"
+    chaudiere: "'chaudiere'"
+    cet air ambiant: "'cet_air_ambiant'"
+    cet air exterieur: "'cet_air_exterieur'"
+    cet air extrait: "'cet_air_extrait'"
+    pac air eau: "'pac_air_eau'"
+    pac eau eau: "'pac_eau_eau'"
+    pac eau glycolee eau: "'pac_eau_glycolee_eau'"
+    pac geothermique: "'pac_geothermique'"
+    poele bouilleur: "'poele_bouilleur'"
+    reseau chaleur: "'reseau_chaleur'"
+
+ecs . generateur . energie:
+  titre: Énergie
+  par défaut: fioul
+  une possibilité:
+    - energie . electricite
+    - energie . gaz naturel
+    - energie . gpl
+    - energie . fioul
+    - energie . bois buche
+    - energie . bois plaquette
+    - energie . bois granule
+    - energie . charbon
+    - energie . reseau chaleur
+
+ecs . generateur . bienergie:
+  titre: Biénergie
+  une possibilité:
+    - energie . gaz naturel
+    - energie . gpl
+    - energie . fioul
+    - energie . bois buche
+    - energie . bois plaquette
+    - energie . bois granule
+
+ecs . generateur . collectif:
+  titre: Générateur collectif
+  type: booléen
+
+ecs . generateur . multi batiment:
+  titre: Générateur multi-bâtiment
+  type: booléen
+
+ecs . generateur . reseau chaleur:
+  titre: Réseau de chaleur
+  type: texte
+  applicable si: type = type . reseau chaleur
+
+ecs . generateur . volume chauffe:
+  titre: Position à l'intérieur du volume de chauffe
+  type: booléen
+
+ecs . generateur . annee installation:
+  titre: Année d'installation
+  type: nombre
+  par défaut: batiment . annee construction
+
+ecs . generateur . ballon vertical:
+  titre: Ballon électrique vertical
+  type: booléen
+  par défaut: oui
+
+ecs . generateur . label:
+  titre: Label
+  une possibilité:
+    - ne performance a
+    - ne performance b
+    - ne performance c
+  avec:
+    ne performance a: "'ne_performance_a'"
+    ne performance b: "'ne_performance_b'"
+    ne performance c: "'ne_performance_c'"
+
+ecs . generateur . est chaudiere combustion:
+  titre: Chaudière à combustion
+  toutes ces conditions:
+    - type = type . chaudiere
+    - energie != energie . electricite
+
+ecs . generateur . est chaudiere bois:
+  titre: Chaudière à bois
+  toutes ces conditions:
+    - type = type . chaudiere
+    - une de ces conditions:
+        - energie = energie . bois buche
+        - energie = energie . bois plaquette
+        - energie = energie . bois granule
+        - energie = energie . charbon
+
+ecs . generateur . est chaudiere electrique:
+  titre: Chaudière électrique
+  toutes ces conditions:
+    - type = type . chaudiere
+    - energie = energie . electricite
+
+ecs . generateur . est poele bouilleur:
+  titre: Poêle bouilleur
+  valeur: type = type . poele bouilleur
+
+ecs . generateur . est chauffe eau combustion:
+  titre: Chauffe-eau à combustion
+  toutes ces conditions:
+    - type = type . chauffe eau
+    - energie != energie . electricite
+
+ecs . generateur . est chauffe eau electrique:
+  titre: Chauffe-eau électrique
+  toutes ces conditions:
+    - type = type . chauffe eau
+    - energie = energie . electricite
+
+ecs . generateur . est chauffe eau thermodynamique:
+  titre: Chauffe-eau thermodynamique
+  une de ces conditions:
+    - type = type . cet air ambiant
+    - type = type . cet air exterieur
+    - type = type . cet air extrait
+
+ecs . generateur . est pac classique:
+  titre: PAC classique
+  toutes ces conditions:
+    - une de ces conditions:
+        - type = type . pac air eau
+        - type = type . pac eau eau
+        - type = type . pac eau glycolee eau
+        - type = type . pac geothermique
+    - { est non défini: bienergie }
+
+ecs . generateur . est pac hybride:
+  titre: PAC hybride
+  toutes ces conditions:
+    - une de ces conditions:
+        - type = type . pac air eau
+        - type = type . pac eau eau
+        - type = type . pac eau glycolee eau
+        - type = type . pac geothermique
+    - { est défini: bienergie }
+
+ecs . generateur . est pac:
+  titre: PAC
+  une de ces conditions:
+    - est chauffe eau thermodynamique
+    - est pac classique
+    - est pac hybride
+
+ecs . generateur . est combustion:
+  titre: Combustion
+  une de ces conditions:
+    - est chaudiere combustion
+    - est poele bouilleur
+    - est chauffe eau combustion
+    - est pac hybride
+
+ecs . generateur . est reseau chaleur:
+  titre: Réseau de chaleur
+  valeur: type = type . reseau chaleur
+
+ecs . generateur . generateur mixte:
+  titre: Générateur mixte
+  importe: chauffage . generateur

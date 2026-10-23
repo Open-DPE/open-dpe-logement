@@ -1,0 +1,51 @@
+eclairage:
+  titre: Eclairage
+
+eclairage . consommations:
+  titre: Consommations
+  type: liste
+  valeur:
+    - valeur: consommation
+      contexte:
+        consommation . cef: cecl
+        consommation . energie: energie . electricite
+        consommation . usage: usage . eclairage
+        consommation . usage enr: production . usage . eclairage
+
+eclairage . cecl:
+  titre: Consommation conventionnelle d'éclairage
+  type: nombre
+  unité: kWh/an
+  valeur: (c * pecl * nhecl) / 1000
+  avec:
+    c:
+      titre: Coefficient correspondant au taux d'utilisation de l'éclairage en l'absence d'éclairage naturel
+      type: nombre
+      valeur: 0.9
+    pecl:
+      titre: Puissance d'éclairage conventionnelle
+      type: nombre
+      unité: W/m²
+      valeur: 1.4
+
+eclairage . nhecl:
+  titre: Nombre d'heures d'éclairage
+  type: nombre
+  unité: h/an
+  variations:
+    - si: climat . zone climatique . H1a
+      alors: 1500
+    - si: climat . zone climatique . H1b
+      alors: 1445
+    - si: climat . zone climatique . H1c
+      alors: 1476
+    - si: climat . zone climatique . H2a
+      alors: 1500
+    - si: climat . zone climatique . H2b
+      alors: 1531
+    - si: climat . zone climatique . H2c
+      alors: 1566
+    - si: climat . zone climatique . H2d
+      alors: 1566
+    - si: climat . zone climatique . H3
+      alors: 1506

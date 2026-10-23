@@ -53,6 +53,11 @@ production.celec_autres:
 production.celec:
   rule: celec
   cases:
+    # Méthode 3CL-DPE 2021 §16.2 :
+    # Celec_tot_aux_dist = Caux_dist_ch + Caux_dist_fr + Caux_dist_ecs.
+    # Les auxiliaires de distribution du refroidissement (`celec_aux_fr`) sont
+    # comptés dans l'usage `auxiliaires_distribution`, et non dans l'usage
+    # `refroidissement` qui ne porte que `Cfr`.
     - title: Répartition des consommations d'électricité par usage
       with:
         celec_ch: 900
@@ -63,6 +68,7 @@ production.celec:
         celec_aux_gen_ecs: 50
         celec_ecl: 200
         celec_fr: 300
+        celec_aux_fr: 15
         celec_aux_vent: 120
         celec_autres: 2900
       expect:
@@ -71,7 +77,7 @@ production.celec:
         refroidissement: 300
         eclairage: 200
         auxiliaires_ventilation: 120
-        auxiliaires_distribution: 50
+        auxiliaires_distribution: 65
         autres: 2900
 
     - title: Installation non électrique → seuls les usages mobiliers subsistent
@@ -84,6 +90,7 @@ production.celec:
         celec_aux_gen_ecs: 0
         celec_ecl: 0
         celec_fr: 0
+        celec_aux_fr: 0
         celec_aux_vent: 0
         celec_autres: 2900
       expect:

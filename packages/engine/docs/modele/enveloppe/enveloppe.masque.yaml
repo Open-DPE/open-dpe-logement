@@ -1,0 +1,98 @@
+enveloppe . masque:
+  titre: Masque
+
+enveloppe . masque . fe1:
+  titre: Facteur d'ensoleillement des masques proches
+  type: nombre
+  applicable si:
+    une de ces conditions:
+      - type = type . fond balcon
+      - type = type . fond et flanc loggias
+      - type = type . balcon ou auvent
+      - type = type . paroi laterale sans obstacle au sud
+      - type = type . paroi laterale avec obstacle au sud
+  valeur forfaitaire:
+    table: enveloppe . masque . fe1
+    valeur: fe1
+    critères:
+      type_masque: type
+      orientation: baie . orientation
+      profondeur: profondeur
+
+enveloppe . masque . fe2:
+  titre: Facteur d'ensoleillement des masques lointains homogènes
+  type: nombre
+  applicable si: type = type . homogene
+  valeur forfaitaire:
+    table: enveloppe . masque . fe2
+    valeur: fe2
+    critères:
+      orientation: baie . orientation
+      hauteur: hauteur
+
+enveloppe . masque . omb:
+  titre: Facteur d'ombrage
+  type: nombre
+  applicable si: type = type . homogene
+  valeur forfaitaire:
+    table: enveloppe . masque . omb
+    valeur: omb
+    critères:
+      orientation: baie . orientation
+      secteur: secteur
+      hauteur: hauteur
+
+enveloppe . masque . type:
+  titre: Type
+  une possibilité:
+    - homogene
+    - non homogene
+    - fond balcon
+    - fond et flanc loggias
+    - balcon ou auvent
+    - paroi laterale sans obstacle au sud
+    - paroi laterale avec obstacle au sud
+  avec:
+    homogene: "'homogene'"
+    non homogene: "'non_homogene'"
+    fond balcon: "'fond_balcon'"
+    fond et flanc loggias: "'fond_et_flanc_loggias'"
+    balcon ou auvent: "'balcon_ou_auvent'"
+    paroi laterale sans obstacle au sud: "'paroi_laterale_sans_obstacle_au_sud'"
+    paroi laterale avec obstacle au sud: "'paroi_laterale_avec_obstacle_au_sud'"
+
+enveloppe . masque . hauteur:
+  titre: Hauteur
+  type: nombre
+  unité: °
+  applicable si:
+    une de ces conditions:
+      - type = type . homogene
+      - type = type . non homogene
+
+enveloppe . masque . profondeur:
+  titre: Profondeur
+  type: nombre
+  unité: m
+  applicable si:
+    une de ces conditions:
+      - type = type . fond balcon
+      - type = type . fond et flanc loggias
+      - type = type . balcon ou auvent
+
+enveloppe . masque . secteur:
+  titre: Secteur
+  une possibilité:
+    - lateral
+    - lateral sud
+    - central
+    - central sud
+  avec:
+    lateral: "'lateral'"
+    lateral sud: "'lateral_sud'"
+    central: "'central'"
+    central sud: "'central_sud'"
+  applicable si: type = type . non homogene
+
+enveloppe . masque . baie:
+  importe: enveloppe . baie

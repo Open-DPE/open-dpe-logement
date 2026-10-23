@@ -1,0 +1,63 @@
+production . panneau photovoltaique:
+  titre: Panneau photovoltaïque
+
+production . panneau photovoltaique . ppv:
+  titre: Production d'électricité
+  type: nombre
+  unité: kWh
+  somme:
+    - chaque: mois
+      dans: mois . liste
+      valeur: kpv * surface * r * production . epv * c
+      contexte: { production . epv . mois: mois }
+
+# https://github.com/dpe-audit/dpe-logement/issues/42
+production . panneau photovoltaique . kpv:
+  titre: Coefficient de pondération
+  description: Coefficient de pondération prenant en compte l'altération par rapport à l'orientation optimale du panneau photovoltaïque
+  type: nombre
+  valeur forfaitaire:
+    valeur: kpv
+    table: production . kpv
+    criteres:
+      orientation: orientation
+      inclinaison: inclinaison
+
+production . panneau photovoltaique . r:
+  titre: Rendement moyen des modules
+  type: nombre
+  valeur: 0.17
+
+production . panneau photovoltaique . c:
+  titre: Coefficient de perte
+  type: nombre
+  valeur: 0.86
+
+production . panneau photovoltaique . modules:
+  titre: Nombre de modules
+  type: nombre
+  plancher: 1
+  par défaut: 1
+
+production . panneau photovoltaique . surface:
+  titre: Surface totale des capteurs
+  type: nombre
+  unité: m²
+  par défaut: 1.6 * modules
+
+production . panneau photovoltaique . orientation:
+  titre: Orientation du panneau photovoltaïque
+  une possibilité:
+    - "'nord'"
+    - "'nord_est'"
+    - "'est'"
+    - "'sud_est'"
+    - "'sud'"
+    - "'sud_ouest'"
+    - "'ouest'"
+    - "'nord_ouest'"
+
+production . panneau photovoltaique . inclinaison:
+  titre: Inclinaison du panneau photovoltaïque
+  type: nombre
+  unité: °

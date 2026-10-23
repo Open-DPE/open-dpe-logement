@@ -1,0 +1,21 @@
+id: enveloppe . masque . fe2
+description: Facteur d'ensoleillement des masques lointains homogènes
+fields:
+  - name: orientation
+    title: Orientation de la façade
+    type: string
+    format: enums
+    x-enum: enveloppe:paroi:orientation
+    required: true
+  - name: hauteur/gte
+    title: Hauteur angulaire du masque (supérieure ou égale à) en degrés
+    type: number
+    required: false
+  - name: hauteur/lt
+    title: Hauteur angulaire du masque (inférieure à) en degrés
+    type: number
+    required: false
+  - name: fe2
+    title: Facteur d'ensoleillement du masque lointain homogène
+    type: number
+    required: true

@@ -172,6 +172,16 @@ chauffage.qgen_rec:
     - ecs.qgen
     - chauffage.generateur.qgen_rec
 
+chauffage.qgen_ecs_rec:
+  id: chauffage.qgen_ecs_rec
+  description: Pertes de génération ECS récupérables
+  references: Méthode 3CL-DPE 2021 §9.1.1
+  type: number
+  unite: Wh/mois
+  dependances:
+    - ecs.qgen
+    - chauffage.nref
+
 chauffage.nref:
   id: chauffage.nref
   description: Nombre d'heures de chauffage

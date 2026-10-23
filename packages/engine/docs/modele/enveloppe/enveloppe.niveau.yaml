@@ -1,0 +1,48 @@
+enveloppe . niveau:
+  titre: Niveau
+
+enveloppe . niveau . surface:
+  titre: Surface
+  type: nombre
+  unité: m²
+
+enveloppe . niveau . inertie:
+  titre: Inertie
+  une possibilité:
+    - tres lourde
+    - lourde
+    - moyenne
+    - legere
+  avec:
+    tres lourde: "'tres lourde'"
+    lourde: "'lourde'"
+    moyenne: "'moyenne'"
+    legere: "'legere'"
+  valeur:
+    trouve: inertie
+    dans: tables . enveloppe . inertie . niveau
+    pour:
+      inertie_planchers_bas: enveloppe . niveau . inertie . planchers bas
+      inertie_planchers_hauts: enveloppe . niveau . inertie . planchers hauts
+      inertie_parois_verticales: enveloppe . niveau . inertie . parois verticales
+
+enveloppe . niveau . inertie . planchers hauts:
+  titre: Inertie moyenne des planchers hauts
+  une possibilité:
+    - enveloppe . paroi . inertie . lourde
+    - enveloppe . paroi . inertie . legere
+  par défaut: enveloppe . paroi . inertie . legere
+
+enveloppe . niveau . inertie . planchers bas:
+  titre: Inertie moyenne des planchers bas
+  une possibilité:
+    - enveloppe . paroi . inertie . lourde
+    - enveloppe . paroi . inertie . legere
+  par défaut: enveloppe . paroi . inertie . lourde
+
+enveloppe . niveau . inertie . parois verticales:
+  titre: Inertie moyenne des parois verticales
+  une possibilité:
+    - enveloppe . paroi . inertie . lourde
+    - enveloppe . paroi . inertie . legere
+  par défaut: enveloppe . paroi . inertie . legere

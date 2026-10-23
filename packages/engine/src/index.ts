@@ -1,39 +1,40 @@
-import { common, diagnostic } from "@open-dpe-logement/models";
-import { createContext } from "./core/context.js";
-import { init as initAbaques } from "@open-dpe-logement/engine-abaques";
-import { calcule as calculeDiagnostic } from "./rules/diagnostic/service.js";
-import * as formulas from "./rules/formulas.js";
+import type { diagnostic } from "@open-dpe-logement/schemas";
+import { Scenario } from "./types/index.js";
+import {
+	createTableRepository,
+	load as loadTables,
+	type TableRepository,
+} from "./tables/index.js";
+import { createContext, type EngineContext } from "./core/context.js";
 
-type CalculeResponse = {
-	data: diagnostic.DiagnosticWithData;
-	log: Map<string, unknown>;
-};
+export type { Context, Rule, Scope, Value } from "./core.js";
+export type { EngineContext } from "./core/context.js";
 
+// API provisoire : remplacée par `createEngine()` à l'étape suivante.
 class Engine {
-	private initialized: boolean = false;
+	private tableRepository: TableRepository | null = null;
 
+	/** Charge les tables de valeurs forfaitaires (une seule fois). */
 	async init(): Promise<void> {
-		if (!this.initialized) {
-			await initAbaques();
-			this.initialized = true;
+		this.tableRepository ??= createTableRepository(await loadTables());
+	}
+
+	/**
+	 * Contexte d'évaluation d'un diagnostic : les règles sont évaluées à la
+	 * demande (`context.get("batiment . surface reference")`).
+	 */
+	contexte(
+		situation: diagnostic.Diagnostic,
+		scenario: Scenario = Scenario.conventionnel,
+	): EngineContext {
+		if (!this.tableRepository) {
+			throw new Error("Appeler init() au préalable.");
 		}
-	}
-
-	calcule(
-		diagnostic: diagnostic.Diagnostic,
-		scenario: common.Scenario = common.Scenario.enum.conventionnel,
-	): CalculeResponse {
-		if (!this.initialized) throw new Error("Call init() first.");
-
-		const context = createContext(diagnostic, scenario);
-		const data = calculeDiagnostic(context);
-		const log = context.log();
-		return { data, log };
-	}
-
-	formules(): typeof formulas {
-		if (!this.initialized) throw new Error("Call init() first.");
-		return formulas;
+		return createContext({
+			situation,
+			scenario,
+			tableRepository: this.tableRepository,
+		});
 	}
 }
 

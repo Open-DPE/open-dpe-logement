@@ -1,0 +1,27 @@
+id: enveloppe . masque . fe1
+description: Facteur d'ensoleillement des masques proches
+fields:
+  - name: type
+    title: Type de masque
+    type: string
+    format: enums
+    x-enum: enveloppe:masque:type
+    required: true
+  - name: orientation
+    title: Orientation de la façade
+    type: string
+    format: enums
+    x-enum: enveloppe:paroi:orientation
+    required: true
+  - name: profondeur/gte
+    title: Profondeur du masque (supérieure ou égale à) en mètres
+    type: number
+    required: false
+  - name: profondeur/lt
+    title: Profondeur du masque (inférieure à) en mètres
+    type: number
+    required: false
+  - name: fe1
+    title: Facteur d'ensoleillement du masque proche
+    type: number
+    required: true

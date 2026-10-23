@@ -1,0 +1,197 @@
+ecs:
+  titre: Eau chaude sanitaire
+
+ecs . generateurs:
+  titre: Liste des générateurs
+  type: liste
+  elements: ecs . generateur
+
+ecs . installations:
+  titre: Liste des installations
+  type: liste
+  elements: ecs . installation
+
+ecs . generateur:
+  titre: Générateur d'eau chaude sanitaire
+
+ecs . generateur . id:
+  titre: Identifiant du générateur
+  type: texte
+  format: uuid
+
+ecs . generateur . description:
+  titre: Description du générateur
+  type: texte
+
+ecs . generateur . type:
+  titre: Type du générateur
+  type: texte
+
+ecs . generateur . energie:
+  titre: Énergie du générateur
+  type: texte
+
+ecs . generateur . bienergie:
+  titre: Énergie secondaire du générateur
+  type: texte
+
+ecs . generateur . annee_installation:
+  titre: Année d'installation du générateur
+  type: nombre
+
+ecs . generateur . position:
+  titre: Position du générateur
+
+ecs . generateur . position . generateur_collectif:
+  titre: Générateur collectif
+  type: booléen
+
+ecs . generateur . position . generateur_multi_batiment:
+  titre: Générateur multi-bâtiment
+  type: booléen
+
+ecs . generateur . position . position_volume_chauffe:
+  titre: Position du générateur à l'intérieur du volume de chauffe
+  type: booléen
+
+ecs . generateur . position . generateur_mixte_id:
+  titre: Identifiant du générateur de chauffage associé
+  type: texte
+  format: uuid
+
+ecs . generateur . position . reseau_chaleur_id:
+  titre: Identifiant du réseau de chaleur
+  type: texte
+
+ecs . generateur . signaletique:
+  titre: Fiche signalétique du générateur
+
+ecs . generateur . signaletique . pn:
+  titre: Puissance nominale connue et justifiée
+  type: nombre
+  unite: kW
+
+ecs . generateur . signaletique . cop:
+  titre: Coefficient de performance connu et justifié
+  type: nombre
+
+ecs . generateur . signaletique . volume_stockage:
+  titre: Volume de stockage
+  type: nombre
+  unite: L
+
+ecs . generateur . signaletique . ballon_vertical:
+  titre: Ballon vertical
+  type: booléen
+
+ecs . generateur . signaletique . label:
+  titre: Label du générateur
+  type: texte
+
+ecs . generateur . signaletique . mode_combustion:
+  titre: Mode de combustion du générateur
+  type: texte
+
+ecs . generateur . signaletique . ventouse:
+  titre: Présence de ventilateur ou autre dispositif de circulation d'air ou de produit de combustion dans le circuit de combustion
+  type: booléen
+
+ecs . generateur . signaletique . veilleuse:
+  titre: Présence d'une veilleuse
+  type: nombre
+  unite: W
+
+ecs . generateur . signaletique . qp0:
+  titre: Pertes à l'arrêt
+  type: nombre
+  unite: W
+
+ecs . generateur . signaletique . rpn:
+  titre: Rendement à pleine puissance
+  type: nombre
+
+ecs . installation:
+  titre: Installation d'eau chaude sanitaire
+
+ecs . installation . id:
+  titre: Identifiant de l'installation
+  type: texte
+  format: uuid
+
+ecs . installation . description:
+  titre: Description de l'installation
+  type: texte
+
+ecs . installation . surface:
+  titre: Surface de l'installation
+  type: nombre
+  unite: m²
+
+ecs . installation . solaire_thermique:
+  titre: Solaire thermique
+
+ecs . installation . solaire_thermique . usage:
+  titre: Usage du solaire thermique
+  type: texte
+
+ecs . installation . solaire_thermique . annee_installation:
+  titre: Année d'installation du solaire thermique
+  type: nombre
+
+ecs . installation . solaire_thermique . fecs:
+  titre: Facteur de couverture solaire connu et justifié
+  type: nombre
+
+ecs . installation . systemes:
+  titre: Liste des sytèmes associés
+  type: liste
+  elements: ecs . systeme
+
+ecs . systeme:
+  titre: Système d'eau chaude sanitaire
+
+ecs . systeme . id:
+  titre: Identifiant du système
+  type: texte
+  format: uuid
+
+ecs . systeme . description:
+  titre: Description du système
+  type: texte
+
+ecs . systeme . generateur_id:
+  titre: Identifiant du générateur associé
+  type: texte
+  format: uuid
+
+ecs . systeme . reseau:
+  titre: Réseau d'eau chaude sanitaire
+
+ecs . systeme . reseau . alimentation_contigue:
+  titre: Alimentation contigue
+  description: Un réseau est considéré contigu lorsque les pièces alimentées ont une paroi mitoyenne (mur, plafond, plancher)
+  type: booléen
+
+ecs . systeme . reseau . niveaux_desservis:
+  titre: Nombre de niveaux desservis
+  type: nombre
+
+ecs . systeme . reseau . isolation:
+  titre: Isolation du réseau
+  type: booléen
+
+ecs . systeme . reseau . bouclage:
+  titre: Type de bouclage du réseau
+  type: texte
+
+ecs . systeme . stockage:
+  titre: Stockage indépendant
+
+ecs . systeme . stockage . volume:
+  titre: Volume de stockage
+  type: nombre
+  unite: L
+
+ecs . systeme . stockage . volume chauffe:
+  titre: Position du stockage à l'intérieur du volume chauffé
+  type: booléen

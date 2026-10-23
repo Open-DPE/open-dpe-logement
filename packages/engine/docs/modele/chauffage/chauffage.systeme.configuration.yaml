@@ -1,0 +1,253 @@
+chauffage . systeme . configuration:
+  titre: Configuration de chauffage
+
+chauffage . systeme . configuration . bch:
+  titre: Besoin de chauffage
+  type: nombre
+  unité: kWh/an
+  somme:
+    - chaque: mois
+      dans: mois . liste
+      valeur: bch . j
+      contexte: { bch . j . mois: mois }
+
+chauffage . systeme . configuration . bch . j:
+  titre: Besoin de chauffage mensuel
+  type: nombre
+  unité: kWh/mois
+  variations:
+    - si: installation . mixte = non
+      alors: bch
+    - si: generateur . collectif
+      alors: bch * (1 - (dht / dh14))
+      sinon: bch * (dht / dh14)
+
+  avec:
+    mois: mois
+    bch:
+      valeur: installation . bch . j
+      contexte: { installation . bch . j . mois: mois }
+    dh14:
+      valeur: chauffage . dh14
+      contexte: { chauffage . dh14 . mois: mois }
+    dht:
+      valeur: dht
+      contexte: { dht . mois: mois }
+
+chauffage . systeme . configuration . rdim:
+  titre: Ratio de dimensionnement
+  type: nombre
+  variations:
+    - si: { est applicable: rdim . base }
+      alors: rdim . base
+    - si: { est applicable: rdim . releve }
+      alors: rdim . releve
+    - si: { est applicable: rdim . appoint }
+      alors: rdim . appoint
+
+chauffage . systeme . configuration . rdim . base:
+  titre: Ratio de dimensionnement - Base
+  type: nombre
+  applicable si: role = role . base
+  valeur: (1 - (releve + appoint)) * 1 / (systemes . base . n + 1)
+  avec:
+    releve:
+      somme:
+        - chaque: systeme
+          dans: systemes . releve
+          valeur: systeme . rdim
+    appoint:
+      somme:
+        - chaque: systeme
+          dans: systemes . appoint
+          valeur: systeme . rdim
+
+chauffage . systeme . configuration . rdim . releve:
+  titre: Ratio de dimensionnement - Relève
+  type: nombre
+  applicable si: role = role . releve
+  variations:
+    - si: role . releve . chaudiere bois
+      alors: (1 - appoint) * 0.25 * 1 / (systemes . releve . n + 1)
+    - si: role . releve . pac
+      alors: (1 - appoint) * 0.2 * 1 / (systemes . releve . n + 1)
+  avec:
+    appoint:
+      somme:
+        - chaque: systeme
+          dans: systemes . appoint
+          valeur: systeme . rdim
+
+chauffage . systeme . configuration . rdim . appoint:
+  titre: Ratio de dimensionnement - Appoint
+  type: nombre
+  applicable si: role = role . appoint
+  valeur: 0.25 * 1 / (systemes . appoint . n + 1)
+
+chauffage . systeme . configuration . role:
+  titre: Rôle
+  variations:
+    - si:
+        toutes ces conditions:
+          - systeme . type = systeme . type . divise
+          - systemes . central . n > 0
+      alors: appoint
+    - si:
+        une de ces conditions:
+          - role . releve . chaudiere bois
+          - role . releve . pac
+      alors: releve
+      sinon: base
+  avec:
+    base: "'base'"
+    releve: "'releve'"
+    appoint: "'appoint'"
+
+chauffage . systeme . configuration . role . releve . chaudiere bois:
+  titre: Chaudière ou PAC en relève d'une chaudière bois
+  toutes ces conditions:
+    - systemes . chaudiere bois . n > 0
+    - une de ces conditions:
+        - systeme . generateur . categorie = systeme . generateur . categorie . chaudiere combustion
+        - systeme . generateur . categorie = systeme . generateur . categorie . chaudiere electrique
+        - systeme . generateur . categorie = systeme . generateur . categorie . pac
+        - systeme . generateur . categorie = systeme . generateur . categorie . pac hybride
+
+chauffage . systeme . configuration . role . releve . pac:
+  titre: Chaudière en relève de PAC
+  toutes ces conditions:
+    - systemes . pac . n > 0
+    - une de ces conditions:
+        - systeme . generateur . categorie = systeme . generateur . categorie . chaudiere combustion
+        - systeme . generateur . categorie = systeme . generateur . categorie . chaudiere electrique
+
+chauffage . systeme . configuration . pe:
+  titre: Puissance émise
+  type: nombre
+  unité: kW
+  valeur: generateur . pn * rd * re * rr
+
+chauffage . systeme . configuration . dht:
+  titre: Degré heure base T
+  unité: °C.h/mois
+  variations:
+    - si: t = 0
+      alors: 0
+    - si: t = tbase
+      alors: 0
+    - si: text = tbase
+      alors: 0
+      sinon:
+        valeur: nref * (text - tbase) * x ** 5 * (14 - 28 * x + 20 * x ** 2 - 5 * x ** 3)
+        avec:
+          x: (t - tbase) / (text - tbase)
+  avec:
+    mois:
+    tbase: climat . tbase
+    nref:
+      valeur: chauffage . nref
+      contexte: { chauffage . nref . mois: mois }
+    text:
+      valeur: chauffage . text
+      contexte: { chauffage . text . mois: mois }
+    t:
+      valeur: t
+      contexte: { t . mois: mois }
+
+chauffage . systeme . configuration . t:
+  titre: Température de dimensionnement du système de chauffage collectif
+  type: nombre
+  unité: °C/mois
+  variations:
+    - si: bch = 0
+      alors: 0
+      sinon: 14 - (pe * dh14) / bch
+  avec:
+    mois:
+    bch:
+      valeur: installation . bch . j
+      contexte: { installation . bch . j . mois: mois }
+    dh14:
+      valeur: chauffage . dh14
+      contexte: { chauffage . dh14 . mois: mois }
+
+chauffage . systeme . configuration . systemes:
+  titre: Autres systèmes de chauffage
+  chaque: systeme associé
+  dans: installation . systemes
+  satisfait:
+    toutes ces conditions:
+      - { est différent de: systeme }
+      - systeme associé . collectif = systeme . generateur . collectif
+
+chauffage . systeme . configuration . systemes . base:
+  titre: Autres systèmes de chauffage de base
+  chaque: systeme
+  dans: systemes
+  satisfait: systeme . role = systeme . role . base
+
+chauffage . systeme . configuration . systemes . releve:
+  titre: Autres systèmes de chauffage en relève
+  chaque: systeme
+  dans: systemes
+  satisfait: systeme . role = systeme . role . releve
+
+chauffage . systeme . configuration . systemes . appoint:
+  titre: Autres systèmes de chauffage en appoint
+  chaque: systeme
+  dans: systemes
+  satisfait: systeme . role = systeme . role . appoint
+
+chauffage . systeme . configuration . systemes . central:
+  titre: Autres systèmes de chauffage central
+  chaque: systeme
+  dans: systemes
+  satisfait: systeme . type = systeme . type . central
+
+chauffage . systeme . configuration . systemes . divise:
+  titre: Autres systèmes de chauffage divisé
+  chaque: systeme
+  dans: systemes
+  satisfait: systeme . type = systeme . type . divise
+
+chauffage . systeme . configuration . systemes . pac:
+  titre: Autres systèmes - Pompe à chaleur
+  chaque: systeme
+  dans: systemes . central
+  satisfait:
+    une de ces conditions:
+      - systeme . generateur . categorie = systeme . generateur . categorie . pac
+      - systeme . generateur . categorie = systeme . generateur . categorie . pac hybride
+
+chauffage . systeme . configuration . systemes . chaudiere:
+  titre: Autres systèmes - Chaudière
+  chaque: systeme
+  dans: systemes . central
+  satisfait:
+    toutes ces conditions:
+      - une de ces conditions:
+          - systeme . generateur . categorie = systeme . generateur . categorie . chaudiere combustion
+          - systeme . generateur . categorie = systeme . generateur . categorie . chaudiere electrique
+      - une de ces conditions:
+          - systeme . generateur . energie = systeme . generateur . energie . electricite
+          - systeme . generateur . energie = systeme . generateur . energie . gaz naturel
+          - systeme . generateur . energie = systeme . generateur . energie . gpl
+          - systeme . generateur . energie = systeme . generateur . energie . fioul
+          - systeme . generateur . energie = systeme . generateur . energie . charbon
+
+chauffage . systeme . configuration . systemes . chaudiere bois:
+  titre: Autres systèmes - Chaudière bois
+  chaque: systeme
+  dans: systemes . central
+  satisfait:
+    toutes ces conditions:
+      - une de ces conditions:
+          - systeme . generateur . categorie = systeme . generateur . categorie . chaudiere combustion
+          - systeme . generateur . categorie = systeme . generateur . categorie . poele bouilleur
+      - une de ces conditions:
+          - systeme . generateur . energie = systeme . generateur . energie . bois buche
+          - systeme . generateur . energie = systeme . generateur . energie . bois granule
+          - systeme . generateur . energie = systeme . generateur . energie . bois plaquette
+
+chauffage . systeme . configuration . systeme:
+  importe: chauffage . systeme

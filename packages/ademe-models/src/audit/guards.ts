@@ -1,5 +1,17 @@
 import * as types from "./types.js";
 
+export function isAuditLogement(
+	value: types.Audit,
+): value is types.AuditLogement {
+	return !isAuditImmeuble(value);
+}
+
+export function isAuditImmeuble(
+	value: types.Audit,
+): value is types.AuditImmeuble {
+	return "dpe_immeuble" in value;
+}
+
 export function isAuditv20(value: types.Audit): value is types.v20.Audit {
 	return value.administratif.enum_version_audit_id === "2.0";
 }

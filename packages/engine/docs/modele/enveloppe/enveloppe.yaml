@@ -1,0 +1,437 @@
+enveloppe . parois anciennes:
+  titre: Présence majoritaire de parois anciennes
+  type: booléen
+
+enveloppe . sse:
+  titre: Surface sud équivalente de l'enveloppe
+  type: nombre
+  unité: m²/mois
+  somme:
+    - chaque: mois
+      dans: mois . liste
+      valeur: enveloppe . sse . j
+      contexte: { enveloppe . sse . j . mois: mois }
+
+enveloppe . sse . j:
+  titre: Surface sud équivalente journalière de l'enveloppe
+  type: nombre
+  unité: m²/mois
+  somme:
+    - chaque: baie
+      dans: enveloppe . baies
+      valeur: baie . sse . j
+      contexte:
+        baie . sse . j . mois: mois
+    - chaque: espace tampon solarise
+      dans: enveloppe . espaces tampons solarises
+      valeur: espace tampon solarise . sse . j
+      contexte:
+        espace tampon solarise . sse . j . mois: mois
+  avec:
+    mois: mois
+
+enveloppe . gv:
+  titre: Déperditions thermiques totales de l'enveloppe
+  type: nombre
+  unité: W/K
+  somme: [dp, pt, dr]
+
+enveloppe . ubat:
+  titre: Coefficient de transmission thermique global de l'enveloppe
+  type: nombre
+  unité: W/(m².K)
+  valeur: gv / sdep
+
+enveloppe . sdep:
+  titre: Surface déperditive totale de l'enveloppe
+  type: nombre
+  unité: m²
+  somme:
+    - enveloppe . sdep . baies
+    - enveloppe . sdep . portes
+    - enveloppe . sdep . murs
+    - enveloppe . sdep . planchers hauts
+    - enveloppe . sdep . planchers bas
+
+enveloppe . sdep . baies:
+  titre: Surface déperditive des baies
+  type: nombre
+  unité: m²
+  somme:
+    - chaque: baie
+      dans: enveloppe . baies
+      valeur: baie . sdep
+    - chaque: porte
+      dans: enveloppe . portes
+      valeur: porte . sdep
+    - chaque: mur
+      dans: enveloppe . murs
+      valeur: mur . sdep
+    - chaque: plancher bas
+      dans: enveloppe . planchers bas
+      valeur: plancher bas . sdep
+    - chaque: plancher haut
+      dans: enveloppe . planchers hauts
+      valeur: plancher haut . sdep
+
+enveloppe . dp:
+  titre: Déperditions thermiques totales par les parois de l'enveloppe
+  type: nombre
+  unité: W/K
+  somme:
+    - enveloppe . dp . baies
+    - enveloppe . dp . portes
+    - enveloppe . dp . murs
+    - enveloppe . dp . planchers_hauts
+    - enveloppe . dp . planchers_bas
+
+enveloppe . dp . baies:
+  titre: Déperditions thermiques des baies
+  type: nombre
+  unité: W/K
+  somme:
+    - chaque: baie
+      dans: enveloppe . baies
+      valeur: baie . dp
+
+enveloppe . dp . portes:
+  titre: Déperditions thermiques des portes
+  type: nombre
+  unité: W/K
+  somme:
+    - chaque: porte
+      dans: enveloppe . portes
+      valeur: porte . dp
+
+enveloppe . dp . murs:
+  titre: Déperditions thermiques des murs
+  type: nombre
+  unité: W/K
+  somme:
+    - chaque: mur
+      dans: enveloppe . murs
+      valeur: mur . dp
+
+enveloppe . dp . planchers_hauts:
+  titre: Déperditions thermiques des planchers hauts
+  type: nombre
+  unité: W/K
+  somme:
+    - chaque: plancher haut
+      dans: enveloppe . planchers hauts
+      valeur: plancher haut . dp
+
+enveloppe . dp . planchers_bas:
+  titre: Déperditions thermiques des planchers bas
+  type: nombre
+  unité: W/K
+  somme:
+    - chaque: plancher bas
+      dans: enveloppe . planchers bas
+      valeur: plancher bas . dp
+
+enveloppe . pt:
+  titre: Déperditions thermiques totales du pont thermique
+  type: nombre
+  unité: W/K
+  somme:
+    - chaque: pont thermique
+      dans: enveloppe . ponts thermiques
+      valeur: pont thermique . pt
+
+enveloppe . dr:
+  titre: Déperditions thermiques totales dûes au renouvellement d'air
+  type: nombre
+  unité: W/K
+  valeur: ventilation . hvent + hperm
+
+enveloppe . hperm:
+  titre: Déperditions thermiques par renouvellement d'air due au vent
+  type: nombre
+  unité: W/K
+  valeur: 0.34 * qvarep conv * batiment . surface reference
+
+enveloppe . q4pa conv:
+  titre: Débit d'air conventionnel à 4 Pa
+  type: nombre
+  unité: m3/h
+  valeur forfaitaire:
+    table: enveloppe . q4pa conv
+    valeur: q4pa_conv
+    critères:
+      annee_construction: batiment . annee construction
+      isolation_murs_plafonds:
+        une de ces conditions:
+          - surface murs isoles / sdep . murs > 0.5
+          - surface planchers hauts isoles / sdep . planchers hauts > 0.5
+          - (surface murs isoles + surface planchers hauts isoles) / (sdep . murs + sdep . planchers hauts) > 0.5
+        avec:
+          surface murs isoles:
+            somme:
+              - chaque: mur
+                dans: enveloppe . murs
+                variations:
+                  - si: mur . isolation . etat
+                    alors: mur . sdep
+                    sinon: 0
+          surface planchers hauts isoles:
+            somme:
+              - chaque: plancher haut
+                dans: enveloppe . planchers hauts
+                variations:
+                  - si: plancher haut . isolation . etat
+                    alors: plancher haut . sdep
+                    sinon: 0
+
+enveloppe . q4pa env:
+  titre: Perméabilité de l'enveloppe
+  type: nombre
+  unité: m3/h
+  valeur: q4pa conv * (sdep - sdep . plancher bas)
+
+enveloppe . q4pa:
+  titre: Perméabilité de la zone sous 4Pa
+  type: nombre
+  unité: m3/(h.m²)
+  valeur: q4pa env + 0.45 * smea conv * sh
+  avec:
+    sh: batiment . surface reference
+    smea conv: ventilation . smea conv
+
+enveloppe . n50:
+  titre: Renouvellement d'air sous 50 Pascals
+  type: nombre
+  unité: h-1
+  valeur: q4pa / ((4 / 50) ^ (2 / 3) * hsp * sh)
+  avec:
+    hsp: batiment . hauteur sous plafond reference
+    sh: batiment . surface reference
+
+enveloppe . qvinf:
+  titre: Débit d'air dû aux infiltrations liées au vent
+  type: nombre
+  unité: m3/h
+  valeur: (hsp * sh * n50 * e) / (1 + f / e * ((qvasouf conv - qvarep conv) / (hsp * n50)) ^ 2)
+  avec:
+    hsp: batiment . hauteur sous plafond reference
+    sh: batiment . surface reference
+    n50: enveloppe . n50
+    qvasouf conv: ventilation . qvasouf conv
+    qvarep conv: ventilation . qvarep conv
+    e:
+      variations:
+        - si: exposition_multiple
+          alors: 0.07
+          sinon: 0.02
+    f:
+      variations:
+        - si: exposition_multiple
+          alors: 15
+          sinon: 20
+
+enveloppe . inertie:
+  titre: Inertie
+  une possibilité:
+    - tres lourde
+    - lourde
+    - moyenne
+    - legere
+  avec:
+    tres lourde: "'tres lourde'"
+    lourde: "'lourde'"
+    moyenne: "'moyenne'"
+    legere: "'legere'"
+  variations:
+    - si: surfaces par inertie . taille = 1
+      alors:
+        premier élément: surfaces par inertie
+    - si: surfaces par inertie . taille = 2
+      alors:
+        variations:
+          - si:
+              liste: surfaces par inertie
+              contient: legere
+            alors: moyenne
+            sinon: lourde
+    - si: surfaces par inertie . taille = 3
+      alors: moyenne
+
+enveloppe . inertie . surfaces par inertie:
+  titre: Surface des niveaux par inertie
+  type: liste
+  valeur:
+    - valeur: "'lourde'"
+      applicable si: lourde >= surface majoritaire
+    - valeur: "'moyenne'"
+      applicable si: moyenne >= surface majoritaire
+    - valeur: "'legere'"
+      applicable si: legere >= surface majoritaire
+
+enveloppe . inertie . surfaces par inertie . taille:
+  titre: Taille des inerties des niveaux
+  valeur:
+    taille: surfaces par inertie
+
+enveloppe . inertie . surface majoritaire:
+  titre: Surface majoritaire des inerties
+  type: nombre
+  unité: m²
+  maximum:
+    - lourde
+    - moyenne
+    - legere
+  avec:
+    lourde:
+      somme:
+        chaque: niveau
+        dans: enveloppe . niveaux
+        variations:
+          - si:
+              une de ces conditions:
+                - niveau . inertie = niveau . inertie . tres lourde
+                - niveau . inertie = niveau . inertie . lourde
+            alors: niveau . surface
+            sinon: 0
+    moyenne:
+      somme:
+        chaque: niveau
+        dans: enveloppe . niveaux
+        variations:
+          - si: niveau . inertie = niveau . inertie . moyenne
+            alors: niveau . surface
+            sinon: 0
+    legere:
+      somme:
+        chaque: niveau
+        dans: enveloppe . niveaux
+        variations:
+          - si: niveau . inertie = niveau . inertie . legere
+            alors: niveau . surface
+            sinon: 0
+
+enveloppe . confort ete:
+
+enveloppe . confort ete . presence joints:
+  titre: Présence majoritaire de joints d'étanchéité au niveau des menuiseries extérieures
+  type: booléen
+  valeur: surface avec joints / surface totale >= 0.5
+  avec:
+    surface totale:
+      valeur:
+        somme:
+          - chaque: baie
+            dans: enveloppe . baies
+            alors: baie . surface
+          - chaque: porte
+            dans: enveloppe . portes
+            alors: porte . surface
+    surface avec joints:
+      valeur:
+        somme:
+          - chaque: baie
+            dans: enveloppe . baies
+            variations:
+              - si: baie . presence joint
+                alors: baie . surface
+                sinon: 0
+          - chaque: porte
+            dans: enveloppe . portes
+            variations:
+              - si: porte . presence joint
+                alors: porte . surface
+                sinon: 0
+
+enveloppe . confort ete . isolation planchers hauts:
+  titre: Isolation majoritaire des planchers hauts
+  type: booléen
+  valeur: surface isolee / surface totale >= 0.5
+  avec:
+    surface totale:
+      valeur:
+        somme:
+          chaque: plancher haut
+          dans: enveloppe . planchers hauts
+          alors: plancher haut . surface
+    surface isolee:
+      valeur:
+        somme:
+          chaque: plancher haut
+          dans: enveloppe . planchers hauts
+          variations:
+            - si: plancher haut . isolation . etat
+              alors: plancher haut . surface
+              sinon: 0
+
+enveloppe . confort ete . presence protection solaire:
+  titre: Présence de protections solaires
+  type: booléen
+  valeur: surface protegee / surface totale >= 0.5
+  avec:
+    surface totale:
+      valeur:
+        somme:
+          chaque: baie
+          dans: enveloppe . baies
+          alors: baie . surface
+    surface protegee:
+      valeur:
+        somme:
+          chaque: baie
+          dans: enveloppe . baies
+          variations:
+            - si: baie . presence protection solaire
+              alors: baie . surface
+              sinon: 0
+
+enveloppe . niveaux:
+  titre: Liste des niveaux
+  type: liste
+  contient: enveloppe . niveau
+
+enveloppe . locaux non chauffes:
+  titre: Liste des locaux non chauffés
+  type: liste
+  contient: enveloppe . local non chauffe
+
+enveloppe . espaces tampons solarises:
+  titre: Liste des espaces tampons solarisés
+  type: liste
+  contient: enveloppe . espace tampon solarise
+
+enveloppe . baies:
+  titre: Liste des baies
+  type: liste
+  contient: enveloppe . baie
+
+enveloppe . portes:
+  titre: Liste des portes
+  type: liste
+  contient: enveloppe . porte
+
+enveloppe . murs:
+  titre: Liste des murs
+  type: liste
+  contient: enveloppe . mur
+
+enveloppe . planchers bas:
+  titre: Liste des planchers bas
+  type: liste
+  contient: enveloppe . plancher bas
+
+enveloppe . planchers hauts:
+  titre: Liste des planchers hauts
+  type: liste
+  contient: enveloppe . plancher haut
+
+enveloppe . ponts thermiques:
+  titre: Liste des ponts thermiques
+  type: liste
+  contient: enveloppe . pont thermique
+
+enveloppe . logement traversant:
+  titre: Logement traversant
+  type: booléen
+
+enveloppe . exposition multiple:
+  titre: Plusieurs façades exposées au vent
+  type: booléen

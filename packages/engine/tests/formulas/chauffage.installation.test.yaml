@@ -146,16 +146,33 @@ chauffage.installation.fch:
         type_batiment: maison
       expect: 0.52
 
-    # ⚠ L'abaque `chauffage/fch.csv` ne comporte que des lignes `maison` :
-    # un immeuble collectif équipé de solaire thermique lève une erreur.
-    # Voir le recensement des écarts.
-    - title: Immeuble collectif → aucune ligne d'abaque, erreur ValeurForfaitaire
+    # La méthode 3CL-DPE 2021 ne définit le facteur de couverture solaire de
+    # chauffage que pour les maisons individuelles. L'abaque porte une ligne
+    # `immeuble` à 0, joker sur la zone climatique : un immeuble équipé de
+    # solaire thermique de chauffage est calculé sans couverture solaire.
+    - title: Immeuble collectif en zone H1a → 0 (hors périmètre de la méthode)
       with:
         fch_saisi: null
         usage: chauffage
         zone_climatique: H1a
         type_batiment: immeuble
-      expectError: true
+      expect: 0
+
+    - title: Immeuble collectif en zone H3 → 0 (joker sur la zone climatique)
+      with:
+        fch_saisi: null
+        usage: chauffage
+        zone_climatique: H3
+        type_batiment: immeuble
+      expect: 0
+
+    - title: Immeuble collectif avec facteur de couverture saisi → valeur saisie retenue
+      with:
+        fch_saisi: 0.3
+        usage: chauffage
+        zone_climatique: H1a
+        type_batiment: immeuble
+      expect: 0.3
 
     - title: Zone climatique inconnue → erreur ValeurForfaitaire
       with:

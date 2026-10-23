@@ -296,8 +296,8 @@ $$Umur = \frac{1}{\frac{1}{Umur\_nu} + \frac{e}{0.04}}$$
 |       H1        | Effet joule |                 ≥ 13                 |  0.23  |
 |       H1        |   Autres    |           ≤ 74 ou inconnu            |  2.5   |
 |       H1        |   Autres    |                75–77                 |   1    |
-|       H1        |   Autres    |                78–82                 |  0.8   |
-|       H1        |   Autres    |                83–88                 |  0.5   |
+|       H1        |   Autres    |                78–82                 |   1    |
+|       H1        |   Autres    |                83–88                 |  0.8   |
 |       H1        |   Autres    |                89–00                 |  0.5   |
 |       H1        |   Autres    |                01–05                 |  0.4   |
 |       H1        |   Autres    |                06–12                 |  0.36  |
@@ -312,15 +312,15 @@ $$Umur = \frac{1}{\frac{1}{Umur\_nu} + \frac{e}{0.04}}$$
 |       H2        | Effet joule |                 ≥ 13                 |  0.23  |
 |       H2        |   Autres    |           ≤ 74 ou inconnu            |  2.5   |
 |       H2        |   Autres    |                75–77                 |  1.05  |
-|       H2        |   Autres    |                78–82                 |  0.84  |
-|       H2        |   Autres    |                83–88                 |  0.5   |
-|       H2        |   Autres    |                89–00                 |  0.5   |
+|       H2        |   Autres    |                78–82                 |  1.05  |
+|       H2        |   Autres    |                83–88                 |  0.84  |
+|       H2        |   Autres    |                89–00                 |  0.53  |
 |       H2        |   Autres    |                01–05                 |  0.4   |
 |       H2        |   Autres    |                06–12                 |  0.36  |
 |       H2        |   Autres    |                 ≥ 13                 |  0.23  |
 |       H3        | Effet joule |           ≤ 74 ou inconnu            |  2.5   |
 |       H3        | Effet joule |                75–77                 |  1.11  |
-|       H3        | Effet joule |                78–82                 |  0.88  |
+|       H3        | Effet joule |                78–82                 |  0.89  |
 |       H3        | Effet joule |                83–88                 |  0.78  |
 |       H3        | Effet joule |                89–00                 |  0.5   |
 |       H3        | Effet joule |                01–05                 |  0.47  |
@@ -328,9 +328,9 @@ $$Umur = \frac{1}{\frac{1}{Umur\_nu} + \frac{e}{0.04}}$$
 |       H3        | Effet joule |                 ≥ 13                 |  0.25  |
 |       H3        |   Autres    |           ≤ 74 ou inconnu            |  2.5   |
 |       H3        |   Autres    |                75–77                 |  1.11  |
-|       H3        |   Autres    |                78–82                 |  0.88  |
-|       H3        |   Autres    |                83–88                 |  0.56  |
-|       H3        |   Autres    |                89–00                 |  0.5   |
+|       H3        |   Autres    |                78–82                 |  1.11  |
+|       H3        |   Autres    |                83–88                 |  0.89  |
+|       H3        |   Autres    |                89–00                 |  0.56  |
 |       H3        |   Autres    |                01–05                 |  0.47  |
 |       H3        |   Autres    |                06–12                 |  0.4   |
 |       H3        |   Autres    |                 ≥ 13                 |  0.25  |
@@ -686,7 +686,9 @@ Uph0 est le coefficient de transmission thermique du plancher haut non isolé (W
 | Plafond avec ou sans remplissage                            | 1.45          |
 | Bardeaux et remplissage                                     | 1.2           |
 | Plafond bois sous solives bois                              | 2.3           |
+| Plafond bois sur solives bois                               | 2             |
 | Plafond bois sous solives métalliques                       | 2.5           |
+| Plafond bois sur solives métalliques                        | 2.5           |
 | Plafond entre solives bois avec ou sans remplissage         | 1.2           |
 | Plafond entre solives métalliques avec ou sans remplissage  | 1.45          |
 | Dalle béton                                                 | 2.5           |
@@ -1352,7 +1354,7 @@ $k_{men\_i/m\_j}$ : Valeur du pont thermique de la liaison Menuiserie i / Mur j 
 |   **ITI sans retour d'isolant**   |         0.43          |          0.29          |      0.31       |       0.19       |           0           |           0            |
 |   **ITE avec retour d'isolant**   |           0           |           0            |      0.19       |       0.15       |         0.25          |          0.2           |
 |   **ITE sans retour d'isolant**   |           0           |           0            |      0.45       |       0.4        |          0.9          |          0.8           |
-|              **ITR**              |          0.2          |           —            |        —        |        —         |           —           |           —            |
+|              **ITR**              |          0.2          |          0.2           |       0.2       |       0.2        |          0.2          |          0.2           |
 | **ITI+ITE avec retour d'isolant** |           0           |           0            |      0.16       |       0.13       |           0           |           0            |
 | **ITI+ITE sans retour d'isolant** |           0           |           0            |      0.31       |       0.19       |           0           |           0            |
 | **ITI+ITR avec retour d'isolant** |          0.2          |          0.18          |      0.16       |       0.13       |           0           |           0            |

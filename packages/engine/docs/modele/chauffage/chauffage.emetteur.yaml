@@ -1,0 +1,74 @@
+chauffage . emetteur:
+  titre: Emetteur
+
+chauffage . emetteur . delta pem:
+  titre: Perte de charge
+  type: nombre
+  unité: kPa
+  variations:
+    - si: type = type . radiateur bitube
+      alors: 10
+    - si: type = type . radiateur
+      alors: 10
+    - si: type = type . plancher chauffant
+      alors: 15
+    - si: type = type . plafond chauffant
+      alors: 15
+    - si: type = type . radiateur monotube
+      alors: 30
+    - si: type = type . autres
+      alors: 35
+
+chauffage . emetteur . fcot:
+  titre: Facteur de correction
+  type: nombre
+  variations:
+    - si: type = type . plancher chauffant
+      alors: 0.156
+      sinon: 0.802
+
+chauffage . emetteur . dtheta dim:
+  titre: Chute nominale de température de dimensionnement
+  type: nombre
+  unité: °C
+  variations:
+    - si: temperature distribution = temperature distribution . haute
+      alors: 15
+      sinon: 7.5
+
+chauffage . emetteur . type:
+  titre: Type
+  une possibilité:
+    - plancher chauffant
+    - plafond chauffant
+    - radiateur monotube
+    - radiateur bitube
+    - radiateur
+    - autres
+  avec:
+    plancher chauffant: "'plancher_chauffant'"
+    plafond chauffant: "'plafond_chauffant'"
+    radiateur monotube: "'radiateur_monotube'"
+    radiateur bitube: "'radiateur_bitube'"
+    radiateur: "'radiateur'"
+    autres: "'autres'"
+
+chauffage . emetteur . robinet thermostatique:
+  titre: Présence de robinet thermostatique
+  type: booléen
+
+chauffage . emetteur . temperature distribution:
+  titre: Température de distribution
+  une possibilité:
+    - basse
+    - moyenne
+    - haute
+  avec:
+    basse: "'basse'"
+    moyenne: "'moyenne'"
+    haute: "'haute'"
+
+chauffage . emetteur . annee installation:
+  titre: Année d'installation
+  type: nombre
+  par défaut: batiment . annee construction

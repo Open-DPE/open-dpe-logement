@@ -1,0 +1,434 @@
+ecs . systeme:
+  titre: Système d'eau chaude sanitaire
+
+ecs . systeme . consommations:
+  titre: Consommations
+  type: liste
+  valeur:
+    - valeur: consommation
+      contexte:
+        consommation . cef: cecs
+        consommation . energie: energie
+        consommation . usage: usage . ecs
+        consommation . usage enr: production . usage . ecs
+        consommation . reseau: generateur . reseau chaleur
+    - valeur: consommation
+      contexte:
+        consommation . cef: caux . gen
+        consommation . energie: energie . electricite
+        consommation . usage: usage . auxiliaires
+        consommation . usage enr: production . usage . ecs
+    - valeur: consommation
+      contexte:
+        consommation . cef: caux . dist
+        consommation . energie: energie . electricite
+        consommation . usage: usage . auxiliaires
+        consommation . usage enr: production . usage . auxiliaires distribution
+
+ecs . systeme . cecs:
+  titre: Consommation d'eau chaude sanitaire
+  type: nombre
+  unité: kWh/an
+  valeur: becs * (1 - fecs) * iecs * rdim
+  avec:
+    becs: installation . becs
+    fecs: installation . fecs
+
+ecs . systeme . caux:
+  titre: Consommation auxiliaire
+  type: nombre
+  unité: kWh/an
+  valeur: caux . gen + caux . dist
+
+ecs . systeme . caux . gen:
+  titre: Consommation auxiliaire de génération
+  type: nombre
+  unité: kWh/an
+  valeur: (paux * becs * rdim) / pn
+  avec:
+    pn: generateur . pn
+    paux: generateur . paux / 1000
+    rdim: systeme . rdim
+    becs: installation . becs
+
+ecs . systeme . caux . dist:
+  titre: Consommation auxiliaire de distribution
+  type: nombre
+  unité: kWh/an
+  variations:
+    - si: generateur . collectif
+      alors:
+        valeur: (qcirb + qtrac) / 1000
+        avec:
+          qcirb: systeme . qcirb
+          qtrac: systeme . qtrac
+      sinon: 0
+
+ecs . systeme . rdim:
+  titre: Ratio de dimensionnement
+  type: nombre
+  valeur: 1 / n
+  avec:
+    n:
+      taille: installation . systemes
+
+ecs . systeme . iecs:
+  titre: Inverse du rendement
+  type: nombre
+  valeur: 1 / r
+  avec:
+    r:
+      produit:
+        - rd
+        - rg
+        - rs
+        - rgs
+
+ecs . systeme . rd:
+  titre: Rendement de distribution
+  type: nombre
+  variations:
+    - si: { est applicable: rd . installation collective }
+      alors: rd . installation collective
+    - si: { est applicable: rd . installation individuelle }
+      alors: rd . installation individuelle
+
+ecs . systeme . rd . installation collective:
+  applicable si: generateur . collectif
+  variations:
+    - si: generateur . volume chauffe
+      alors:
+        variations:
+          - si: alimentation contigue
+            alors: 0.93
+            sinon: 0.87
+      sinon: 0.83
+
+ecs . systeme . rd . installation individuelle:
+  applicable si: generateur . collectif = non
+  variations:
+    - si: isolation reseau
+      alors:
+        variations:
+          - si: bouclage reseau = bouclage reseau . trace
+            alors: 0.83
+            sinon:
+              variations:
+                - si: alimentation contigue
+                  alors: 0.55
+                  sinon: 0.52
+      sinon:
+        variations:
+          - si: alimentation contigue
+            alors: 0.28
+            sinon: 0.26
+
+ecs . systeme . rg:
+  titre: Rendement de génération
+  type: nombre
+  variations:
+    - si: generateur . est chaudiere electrique
+      alors: 0.97
+    - si: generateur . est chauffe eau electrique
+      alors: 1
+    - si:
+        toutes ces conditions:
+          - generateur . est chauffe eau combustion
+          - generateur . vs = 0
+      alors:
+        valeur: 1 / (1 / rpn + 1790 * (qp0 / becs) + 6970 * (pveil / becs))
+        avec:
+          rpn: generateur . rpn
+          qp0: generateur . qp0 * 1000
+          pveil: generateur . pveilleuse
+          becs: installation . becs * 1000
+      sinon: 1
+
+ecs . systeme . rs:
+  titre: Rendement de stockage
+  type: nombre
+  variations:
+    - si:
+        une de ces conditions:
+          - generateur . est chaudiere electrique
+          - generateur . est chauffe eau electrique
+      alors:
+        variations:
+          - si:
+              toutes ces conditions:
+                - generateur . label = generateur . label . ne performance c
+                - generateur . ballon vertical
+            alors: 1.08 / (1 + (qgw * rd) / (becs * 1000))
+            sinon: 1 / (1 + (qgw * rd) / (becs * 1000))
+      sinon: 1
+  avec:
+    qgw: generateur . qgw
+    rd: ecs . systeme . rd
+    becs: installation . becs
+
+ecs . systeme . rgs:
+  titre: Rendement de génération et de stockage
+  type: nombre
+  variations:
+    - si:
+        une de ces conditions:
+          - generateur . multi batiment
+          - generateur . est reseau chaleur
+      alors:
+        variations:
+          - si: isolation reseau
+            alors: 0.9
+            sinon: 0.75
+
+    - si:
+        une de ces conditions:
+          - generateur . est chaudiere combustion
+          - generateur . est poele bouilleur
+          - generateur . est pac hybride
+      alors:
+        valeur: 1 / (1 / rpn + (1790 * qp0 + qgw) / becs + 6970 * ((0.5 * pveil) / becs))
+        avec:
+          rpn: generateur . rpn
+          qp0: generateur . qp0 * 1000
+          qgw: generateur . qgw
+          pveil: generateur . pveilleuse
+          becs: installation . becs * 1000
+
+    - si:
+        toutes ces conditions:
+          - generateur . est chauffe eau combustion
+          - generateur . vs > 0
+      alors:
+        valeur: 1 / (1 / rpn + (8592 * qp0 + qgw) / becs + 6970 * (pveil / becs))
+        avec:
+          rpn: generateur . rpn
+          qp0: generateur . qp0 * 1000
+          qgw: generateur . qgw
+          pveil: generateur . pveilleuse
+          becs: installation . becs * 1000
+
+    - si:
+        une de ces conditions:
+          - generateur . est chauffe eau thermodynamique
+          - generateur . est pac classique
+      alors: generateur . cop
+      sinon: 1
+
+ecs . systeme . qgw:
+  titre: Pertes de stockage
+  type: nombre
+  unité: Wh/an
+  variations:
+    - si: vs = 0
+      alors: 0
+    - si: generateur . energie = generateur . energie . electricite
+      alors: 8592 * (45 / 24) * vs * cr
+      sinon: 67662 * vs ** 0.55
+  avec:
+    cr: generateur . cr
+
+ecs . systeme . qgw rec:
+  titre: Pertes de stockage récupérées pour le chauffage
+  type: nombre
+  unité: Wh/an
+  somme:
+    - chaque: mois
+      dans: mois . liste
+      valeur: qgw rec . j
+      contexte: { qgw rec . j . mois: mois }
+
+ecs . systeme . qgw rec . j:
+  titre: Pertes de stockage récupérées pour le chauffage
+  type: nombre
+  unité: Wh/mois
+  variations:
+    - si: stockage volume chauffe
+      alors: 0.48 * nref * (qgw / 8760)
+      sinon: 0
+  avec:
+    mois: mois
+    nref:
+      valeur: chauffage . nref
+      contexte: { chauffage . nref . mois: mois }
+
+ecs . systeme . qdw:
+  titre: Pertes de distribution
+  type: nombre
+  unité: Wh/an
+  somme:
+    - qdw ind vc
+    - qdw col vc
+    - qdw col hvc
+
+ecs . systeme . qdw ind vc:
+  titre: Pertes de distribution individuelle en volume chauffé
+  type: nombre
+  unité: Wh/an
+  somme:
+    - chaque: mois
+      dans: mois . liste
+      valeur: qdw ind vc . j
+      contexte: { qdw ind vc . j . mois: mois }
+
+ecs . systeme . qdw ind vc . j:
+  titre: Pertes de distribution individuelle en volume chauffé
+  type: nombre
+  unité: Wh/mois
+  valeur: becs * 1000 * (0.5 * lvc / surface)
+  avec:
+    mois: mois
+    becs:
+      valeur: installation . becs . j
+      contexte: { installation . becs . j . mois: mois }
+    lvc:
+      titre: Longueur du réseau d'eau chaude sanitaire en volume chauffé
+      type: nombre
+      unité: m
+      valeur: 0.2 * installation . surface * rdim
+
+ecs . systeme . qdw col vc:
+  titre: Pertes de distribution collective en volume chauffé
+  type: nombre
+  unité: Wh/an
+  somme:
+    - chaque: mois
+      dans: mois . liste
+      valeur: qdw col vc . j
+      contexte: { qdw col vc . j . mois: mois }
+
+ecs . systeme . qdw col vc . j:
+  titre: Pertes de distribution collective en volume chauffé
+  type: nombre
+  unité: Wh/mois
+  variations:
+    - si: generateur . collectif
+      alors: becs * 1000 * 0.112 * rdim
+      sinon: 0
+  avec:
+    mois: mois
+    becs:
+      valeur: installation . becs . j
+      contexte: { installation . becs . j . mois: mois }
+
+ecs . systeme . qdw col hvc:
+  titre: Pertes de distribution collective hors volume chauffé
+  type: nombre
+  unité: Wh/an
+  somme:
+    - chaque: mois
+      dans: mois . liste
+      valeur: qdw col hvc . j
+      contexte: { qdw col hvc . j . mois: mois }
+
+ecs . systeme . qdw col hvc . j:
+  titre: Pertes de distribution collective hors volume chauffé
+  type: nombre
+  unité: Wh/mois
+  variations:
+    - si: generateur . collectif
+      alors: becs * 1000 * 0.028 * rdim
+      sinon: 0
+  avec:
+    mois: mois
+    becs:
+      valeur: installation . becs . j
+      contexte: { installation . becs . j . mois: mois }
+
+ecs . systeme . qcirb:
+  titre: Consommation du circulateur de bouclage
+  type: nombre
+  unité: Wh/an
+  somme:
+    - chaque: mois
+      dans: mois . liste
+      valeur: qcirb . j
+      contexte: { qcirb . j . mois: mois }
+
+ecs . systeme . qcirb . j:
+  titre: Consommation du circulateur de bouclage
+  type: nombre
+  unité: Wh/mois
+  variations:
+    - si: bouclage reseau = bouclage reseau . boucle
+      alors: nh puisage * pcircb + (nh - nh puisage) * 20 * ratio proratisation
+      sinon: 0
+  avec:
+    mois: mois
+    ratio proratisation: batiment . ratio proratisation
+    pcircb:
+      le maximum de:
+        - 20
+        - phyd / eff cirb
+    eff cirb: phyd ** 0.324 / 15.3
+    phyd: (qdw * (5.815 * nh puisage)) * delta p / 3.6
+    qdw:
+      valeur: ecs . systeme . qdw . j
+      contexte: { ecs . systeme . qdw . j . mois: mois }
+    lb: 4 * (sh / niveaux) ** 0.5 + 6 * (niveaux - 0.5)
+    delta p: 0.2 * lb + 10
+    nh puisage: nj * 5
+    nh: nj * 24
+    nj:
+      valeur: climat . nj . j
+      contexte: { climat . nj . j . mois: mois }
+
+ecs . systeme . qtrac:
+  titre: Consommation du traçeur
+  type: nombre
+  unité: Wh/an
+  somme:
+    - chaque: mois
+      dans: mois . liste
+      valeur: qtrac . j
+      contexte: { qtrac . j . mois: mois }
+
+ecs . systeme . qtrac . j:
+  titre: Consommation du traçeur
+  type: nombre
+  unité: Wh/mois
+  variations:
+    - si: bouclage reseau = bouclage reseau . trace
+      alors: 0.14 * becs * rdim
+      sinon: 0
+  avec:
+    mois: mois
+    becs:
+      valeur: installation . becs . j
+      contexte: { installation . becs . j . mois: mois }
+
+ecs . systeme . niveaux reseau:
+  titre: Niveaux désservis
+  type: nombre
+  plancher: 1
+
+ecs . systeme . bouclage reseau:
+  titre: Bouclage du réseau
+  une possibilité:
+    - non boucle
+    - boucle
+    - trace
+  avec:
+    non boucle: "'non_boucle'"
+    boucle: "'boucle'"
+    trace: "'trace'"
+
+ecs . systeme . isolation reseau:
+  titre: Isolation du réseau
+  type: booléen
+  par défaut: non
+
+ecs . systeme . vs:
+  titre: Volume de stockage
+  type: nombre
+  unité: L
+
+ecs . systeme . stockage volume chauffe:
+  titre: Volume de stockage chauffé
+  type: booléen
+  par défaut: non
+
+ecs . systeme . installation:
+  importe: ecs . installation
+
+ecs . systeme . generateur:
+  importe: ecs . generateur

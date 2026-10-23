@@ -304,6 +304,13 @@ enveloppe.masque.omb:
 
 # <-- Enveloppe - Local non chauffé -->
 
+enveloppe.local_non_chauffe.uvue:
+  id: enveloppe.local_non_chauffe.uvue
+  description: Coefficient de transmission thermique équivalent du local non chauffé
+  references: Méthode 3CL-DPE 2021 §3.1
+  type: number
+  unite: W/m².K
+
 enveloppe.local_non_chauffe.sse:
   id: enveloppe.local_non_chauffe.sse
   description: Surface sud équivalente du local non chauffé
@@ -640,6 +647,14 @@ enveloppe.baie.fe2:
   type: number
   dependances:
     - enveloppe.masque.fe2
+    - enveloppe.baie.omb
+
+enveloppe.baie.omb:
+  id: enveloppe.baie.omb
+  description: Coefficient d'ombrage dû aux masques lointains homogènes
+  references: Méthode 3CL-DPE 2021 §6.2
+  type: number
+  dependances:
     - enveloppe.masque.omb
 
 enveloppe.baie.c1:

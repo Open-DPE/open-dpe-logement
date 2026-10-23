@@ -1,0 +1,42 @@
+refroidissement . installation:
+  titre: Installation de refroidissement
+
+refroidissement . installation . consommations:
+  titre: Consommations
+  agrège:
+    - chaque: systeme
+      dans: systemes
+      valeur: systeme . consommation
+
+refroidissement . installation . bfr:
+  titre: Besoin de refroidissement
+  type: nombre
+  unité: kWh/an
+  somme:
+    - chaque: mois
+      dans: mois . liste
+      valeur: bfr . j
+      contexte: { bfr . j . mois: mois }
+
+refroidissement . installation . bfr . j:
+  titre: Besoin de refroidissement
+  type: nombre
+  unité: kWh/mois
+  valeur: refroidissement . bfr . j * rdim
+  contexte: { refroidissement . bfr . j . mois: mois }
+  avec: { mois: mois }
+
+refroidissement . installation . rdim:
+  titre: Ratio de dimensionnement
+  type: nombre
+  valeur: surface / refroidissement . surface thermique
+
+refroidissement . installation . surface:
+  titre: Surface couverte par l'installation
+  type: nombre
+  unité: m²
+
+refroidissement . installation . systemes:
+  titre: Systèmes
+  type: liste
+  element: refroidissement . systeme

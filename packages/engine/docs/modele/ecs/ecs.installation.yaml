@@ -1,0 +1,121 @@
+ecs . installation:
+  titre: Installation d'eau chaude sanitaire
+
+ecs . installation . becs:
+  titre: Besoin d'eau chaude sanitaire
+  type: nombre
+  unité: kWh/an
+  somme:
+    - chaque: mois
+      dans: mois . liste
+      valeur: becs . j
+      contexte: { ecs . becs . j . mois: mois }
+
+ecs . installation . becs . j:
+  titre: Besoin d'eau chaude sanitaire
+  type: nombre
+  unité: kWh/mois
+  valeur: ecs . becs . j * rdim
+  contexte:
+    ecs . becs . j . mois: mois
+  avec:
+    mois: mois
+
+ecs . installation . fecs:
+  titre: Facteur de couverture solaire
+  type: nombre
+  variations:
+    - si: solaire . fecs saisi
+      alors: solaire . fecs saisi
+    - si: solaire
+      alors:
+        valeur forfaitaire:
+          table: ecs . fecs
+          valeur: fecs
+          critères:
+            type_batiment: batiment . type
+            zone_climatique: climat . zone climatique
+            anciennete_installation: ecs . installation . solaire . anciennete installation
+            usage_solaire: ecs . installation . solaire . usage
+      sinon: 0
+
+ecs . installation . solaire:
+  titre: Solaire thermique
+  type: booléen
+
+ecs . installation . solaire. usage:
+  titre: Usage solaire
+  une possibilité:
+    - ecs
+    - chauffage et ecs
+  avec:
+    ecs: "'ecs'"
+    chauffage et ecs: "'chauffage_ecs'"
+
+ecs . installation . solaire . annee installation:
+  titre: Année d'installation
+  type: nombre
+  par défaut: batiment . annee construction
+  applicable si: solaire
+
+ecs . installation . solaire . anciennete installation:
+  titre: Ancienneté de l'installation
+  type: nombre
+  valeur: annee en cours - annee installation
+  applicable si: solaire
+
+ecs . installation . solaire . fecs saisi:
+  titre: Facteur de couverture solaire connue et justifié
+  type: nombre
+  applicable si: solaire
+
+ecs . installation . surface:
+  titre: Surface
+  type: nombre
+  unité: m²
+
+ecs . installation . rdim:
+  titre: Ratio de dimensionnement
+  type: nombre
+  valeur: surface / ecs . surface
+
+ecs . installation . qdw:
+  titre: Pertes de distribution
+  type: nombre
+  unité: Wh/an
+  somme:
+    - qdw ind vc
+    - qdw col vc
+    - qdw col hvc
+
+ecs . installation . qdw ind vc:
+  titre: Pertes de distribution individuelle en volume chauffé
+  type: nombre
+  unité: Wh/an
+  somme:
+    - chaque: systeme
+      dans: systemes
+      valeur: systeme . qdw ind vc
+
+ecs . installation . qdw col vc:
+  titre: Pertes de distribution collective en volume chauffé
+  type: nombre
+  unité: Wh/an
+  somme:
+    - chaque: systeme
+      dans: systemes
+      valeur: systeme . qdw col vc
+
+ecs . installation . qdw col hvc:
+  titre: Pertes de distribution collective hors volume chauffé
+  type: nombre
+  unité: Wh/an
+  somme:
+    - chaque: systeme
+      dans: systemes
+      valeur: systeme . qdw col hvc
+
+ecs . installation . systemes:
+  titre: Systèmes d'eau chaude sanitaire
+  type: liste
+  contient: ecs . systeme

@@ -70,3 +70,25 @@ Ce monorepo est également un **espace d'échange collaboratif** pour les exploi
 ## Licence
 
 Voir [`LICENSE`](./LICENSE)
+
+## Todo
+
+### packages/ademe-client
+
+- [ ] Tests - Samples audit
+
+### packages/ademe-fixtures
+
+- [ ] Fixtures Audits
+
+### packages/ademe-models
+
+- [ ] Tests des modèles Audit
+
+### packages/engine
+
+- [ ] Validation du modèle
+- [ ] Validation des abaques
+- [ ] Validation de l'implémentation
+- [ ] Tests
+- [ ] Suppression de engine-abaques

@@ -32,13 +32,81 @@ const ANONYMIZED_ADMINISTRATIF_KEYS = [
 	"enum_commanditaire_id",
 ];
 
-/** Message d'échec lisible : code et détail de l'erreur (Zod le cas échéant). */
-function describeError(error: Error & { code?: string }): string {
-	const detail =
-		error.cause instanceof z.ZodError
-			? z.prettifyError(error.cause)
-			: error.message;
-	return `${error.code ?? error.name} : ${detail}`;
+/** Nombre maximal d'erreurs Zod détaillées par fixture. */
+const MAX_ISSUES = 20;
+
+type Issue = z.core.$ZodIssue;
+
+/** Nombre d'erreurs « feuilles » d'une liste d'issues (unions dépliées). */
+function leafCount(issues: Issue[]): number {
+	return issues.reduce(
+		(n, issue) =>
+			n +
+			(issue.code === "invalid_union" && issue.errors.length
+				? Math.min(...issue.errors.map(leafCount))
+				: 1),
+		0,
+	);
+}
+
+/**
+ * Aplati les erreurs Zod. Une union (versions DPE, DPE logement / immeuble)
+ * ne rapporte par défaut qu'un « Invalid input » à sa racine : on descend dans
+ * la branche la plus proche de la donnée, c'est-à-dire celle qui produit le
+ * moins d'erreurs.
+ */
+function flatten(issues: Issue[], prefix: PropertyKey[] = []): Issue[] {
+	return issues.flatMap((issue) => {
+		const path = [...prefix, ...issue.path];
+		if (issue.code !== "invalid_union" || !issue.errors.length) {
+			return [{ ...issue, path }];
+		}
+		const closest = issue.errors.reduce((best, branch) =>
+			leafCount(branch) < leafCount(best) ? branch : best,
+		);
+		return flatten(closest, path);
+	});
+}
+
+/** Valeur de la donnée source au chemin d'une erreur. */
+function valueAt(input: unknown, path: PropertyKey[]): unknown {
+	return path.reduce<unknown>(
+		(node, key) =>
+			node !== null && typeof node === "object"
+				? (node as Record<PropertyKey, unknown>)[key]
+				: undefined,
+		input,
+	);
+}
+
+/** Une ligne par erreur : chemin, motif et valeur reçue. */
+function describeIssue(issue: Issue, input: unknown): string {
+	const path = issue.path.map(String).join(".") || "(racine)";
+	const received = JSON.stringify(valueAt(input, issue.path)) ?? "undefined";
+	// Énumérations : la liste des valeurs admises (jusqu'à 130+) noie l'erreur
+	const reason =
+		issue.code === "invalid_value"
+			? `valeur hors énumération (${issue.values.length} valeurs admises)`
+			: issue.message;
+	return `- ${path} : ${reason} — reçu ${received}`;
+}
+
+/**
+ * Message d'échec lisible : code de l'erreur, puis détail Zod (chemin, motif
+ * et valeur reçue) lorsque l'erreur porte une `ZodError` en cause.
+ */
+function describeError(error: Error & { code?: string }, input?: unknown): string {
+	const header = `${error.code ?? error.name} : ${error.message}`;
+	if (!(error.cause instanceof z.ZodError)) return header;
+
+	const issues = flatten(error.cause.issues);
+	const lines = issues
+		.slice(0, MAX_ISSUES)
+		.map((issue) => describeIssue(issue, input));
+	if (issues.length > MAX_ISSUES) {
+		lines.push(`… ${issues.length - MAX_ISSUES} autre(s) erreur(s)`);
+	}
+	return [header, ...lines].join("\n");
 }
 
 /** Chemins des champs personnels encore présents dans le résultat validé. */
@@ -50,8 +118,7 @@ function personalFields(data: { administratif: object }): string[] {
 
 	const adresses = (
 		administratif["geolocalisation"] as
-			| { adresses?: Record<string, unknown> }
-			| undefined
+			{ adresses?: Record<string, unknown> } | undefined
 	)?.adresses;
 	if (adresses && "adresse_proprietaire" in adresses) {
 		found.push("administratif.geolocalisation.adresses.adresse_proprietaire");
@@ -80,7 +147,8 @@ describe("parse('dpe') — corpus DPE (ademe-fixtures)", async () => {
 			if (!parsed.success) expect.fail(describeError(parsed.error));
 
 			const result = parse("dpe", parsed.data);
-			if (!result.success) expect.fail(describeError(result.error));
+			if (!result.success)
+				expect.fail(describeError(result.error, parsed.data));
 
 			expect(result.data.numero_dpe).toBe(id);
 			expect(personalFields(result.data)).toEqual([]);
@@ -102,7 +170,8 @@ describe.skipIf(audits.length === 0)(
 				if (!parsed.success) expect.fail(describeError(parsed.error));
 
 				const result = parse("audit", parsed.data);
-				if (!result.success) expect.fail(describeError(result.error));
+				if (!result.success)
+					expect.fail(describeError(result.error, parsed.data));
 
 				expect(personalFields(result.data)).toEqual([]);
 			},

@@ -1,0 +1,87 @@
+refroidissement . generateur:
+  titre: Générateur de refroidissement
+
+refroidissement . generateur . consommations:
+  titre: Consommations
+  agrège:
+    - chaque: systeme
+      dans: systemes
+      valeur: systeme . consommation
+
+refroidissement . generateur . eer:
+  titre: Efficacité énergétique du générateur de refroidissement
+  type: nombre
+  variations:
+    - si: seer saisi > 0
+      alors: seer saisi * 0.95
+    - si:
+        une de ces conditions:
+          - climat . zone climatique . est H1
+          - climat . zone climatique . est H2
+      alors:
+        variations:
+          - si: annee installation < 2008
+            alors: 3.6
+          - si: annee installation <= 2014
+            alors: 6.5 * 0.95
+          - si: annee installation > 2005
+            alors: 6.7 * 0.95
+    - si: climat . zone climatique . est H1
+      alors:
+        variations:
+          - si: annee installation < 2008
+            alors: 3.25
+          - si: annee installation <= 2014
+            alors: 5.7 * 0.95
+          - si: annee installation > 2005
+            alors: 7.5 * 0.95
+  avec:
+    seer saisi: refroidissement . generateur . seer saisi
+    annee installation: refroidissement . generateur . annee installation
+
+refroidissement . generateur . seer saisi:
+  titre: Efficacité énergétique saisonnière saisie du générateur de refroidissement
+  type: nombre
+
+refroidissement . generateur . type:
+  titre: Type
+  une possibilité:
+    - pac air air
+    - pac air eau
+    - pac eau eau
+    - pac eau glycolee eau
+    - pac geothermique
+    - autre systeme thermodynamique
+    - autre
+    - reseau froid
+  avec:
+    pac air air: "'pac_air_air'"
+    pac air eau: "'pac_air_eau'"
+    pac eau eau: "'pac_eau_eau'"
+    pac eau glycolee eau: "'pac_eau_glycolee_eau'"
+    pac geothermique: "'pac_geothermique'"
+    autre systeme thermodynamique: "'autre_systeme_thermodynamique'"
+    autre: "'autre'"
+    reseau froid: "'reseau_froid'"
+
+refroidissement . generateur . energie:
+  titre: Énergie
+  une possibilité:
+    - energie . electricite
+    - energie . gaz naturel
+    - energie . gpl
+    - energie . reseau froid
+
+refroidissement . generateur . annee installation:
+  titre: Année d'installation du générateur de refroidissement
+  type: nombre
+  par défaut: batiment . annee construction
+
+refroidissement . generateur . reseau froid:
+  titre: Réseau de froid
+  type: texte
+
+refroidissement . generateur . systemes:
+  titre: Systèmes
+  type: liste
+  element: refroidissement . systeme

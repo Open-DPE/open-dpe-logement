@@ -61,7 +61,7 @@ $$Q_{gen\_rec\_j} = 0{,}48 * Cper * Qp0 * Dper_j$$
 
 Avec :
 
-- $Cper$ : part des pertes par les parois, égale à 0,75 pour les équipements à ventouse ou assistés par ventilateur et 0,5 pour les autres
+- $Cper$ : part des pertes par les parois, égale à 0.75 pour les équipements à ventouse ou assistés par ventilateur et 0.5 pour les autres
 - $Qp0$ : pertes à l'arrêt du générateur (W)
 - $Dper_j$ : durée pendant laquelle les pertes sont récupérées sur le mois j (h) :
   - Pour les générateurs assurant le chauffage uniquement :

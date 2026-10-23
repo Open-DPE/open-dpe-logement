@@ -10,14 +10,27 @@ export * as enums from "./enums.js";
 
 export { v2, v22, v23, v24, v25, v26 };
 
-export const DPELogementExistant = z.union([
-	v2.DPELogementExistant,
-	v22.DPELogementExistant,
-	v23.DPELogementExistant,
-	v24.DPELogementExistant,
-	v25.DPELogementExistant,
-	v26.DPELogementExistant,
+export const DPE = z.union([
+	v2.DPE,
+	v22.DPE,
+	v23.DPE,
+	v24.DPE,
+	v25.DPE,
+	v26.DPE,
 ]);
+
+export type DPE = z.infer<typeof DPE>;
+
+export const DPELogement = z.union([
+	v2.DPELogement,
+	v22.DPELogement,
+	v23.DPELogement,
+	v24.DPELogement,
+	v25.DPELogement,
+	v26.DPELogement,
+]);
+
+export type DPELogement = z.infer<typeof DPELogement>;
 
 export const DPEImmeuble = z.union([
 	v2.DPEImmeuble,
@@ -28,7 +41,6 @@ export const DPEImmeuble = z.union([
 	v26.DPEImmeuble,
 ]);
 
-export type DPELogementExistant = z.infer<typeof DPELogementExistant>;
 export type DPEImmeuble = z.infer<typeof DPEImmeuble>;
 
 export type Logement =

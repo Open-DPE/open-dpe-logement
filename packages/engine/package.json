@@ -16,13 +16,19 @@
     }
   },
   "files": [
+    "data",
     "dist",
     "src"
   ],
   "sideEffects": false,
   "scripts": {
+    "generate": "node scripts/generate.mjs",
+    "prepare": "npm run generate",
+    "prebuild": "npm run generate",
     "build": "tsc -p tsconfig.json",
+    "precheck-types": "npm run generate",
     "check-types": "tsc --noEmit",
+    "pretest": "npm run generate",
     "test": "vitest run --passWithNoTests"
   },
   "keywords": [
@@ -42,8 +48,9 @@
   },
   "dependencies": {
     "@open-dpe-logement/engine-abaques": "*",
-    "@open-dpe-logement/models": "*",
-    "mathjs": "^15.2.0"
+    "@open-dpe-logement/schemas": "*",
+    "mathjs": "^15.2.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",

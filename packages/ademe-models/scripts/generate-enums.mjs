@@ -46,20 +46,8 @@ import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 
 const ROOT = join(fileURLToPath(import.meta.url), "..", "..");
-
-/** @type {Array<{ name: string, input: string, output: string }>} */
-const DOMAINS = [
-	{
-		name: "dpe",
-		input: join(ROOT, "data", "enums.dpe.json"),
-		output: join(ROOT, "src", "dpe", "enums.ts"),
-	},
-	{
-		name: "audit",
-		input: join(ROOT, "data", "enums.audit.json"),
-		output: join(ROOT, "src", "audit", "enums.ts"),
-	},
-];
+const SOURCE = join(ROOT, "data", "enums.json");
+const TARGET = join(ROOT, "src", "common", "enums.ts");
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -190,6 +178,8 @@ function generateDomain(domain) {
 
 // ─── Main ────────────────────────────────────────────────────────────────────
 
-for (const domain of DOMAINS) {
-	generateDomain(domain);
-}
+generateDomain({
+	name: "common",
+	input: SOURCE,
+	output: TARGET,
+});

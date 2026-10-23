@@ -1,0 +1,32 @@
+id: chauffage . rg
+fields:
+  - name: type
+    title: Type de générateur
+    type: string
+    format: enums
+    x-enum: chauffage:type-generateur
+    required: true
+  - name: energie
+    title: Énergie du générateur
+    type: string
+    format: enums
+    x-enum: energie
+    required: false
+  - name: label
+    title: Label du générateur
+    type: string
+    format: enums
+    x-enum: chauffage:label-generateur
+    required: false
+  - name: annee_installation/gte
+    title: Année d'installation du générateur (supérieure ou égale à)
+    type: integer
+    required: false
+  - name: annee_installation/lte
+    title: Année d'installation du générateur (inférieure ou égale à)
+    type: integer
+    required: false
+  - name: rg
+    title: Rendement du générateur
+    type: number
+    required: true

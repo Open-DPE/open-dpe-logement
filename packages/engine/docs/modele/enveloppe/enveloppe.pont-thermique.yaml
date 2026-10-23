@@ -1,0 +1,192 @@
+enveloppe . pont thermique:
+  titre: Pont thermique
+
+enveloppe . pont thermique . pt:
+  titre: Déperditions thermiques du pont thermique
+  type: nombre
+  unité: W/K
+  valeur: kpt * l * c
+
+enveloppe . pont thermique . c:
+  titre: Coefficient de prise en compte des ponts thermique partiels
+  type: nombre
+  variations:
+    - si: pont thermique partiel
+      alors: 0.5
+      sinon: 1
+
+enveloppe . pont thermique . kpt:
+  titre: Valeur du pont thermique
+  type: nombre
+  unité: W/(m.K)
+  variations:
+    - si:
+        toutes ces conditions:
+          - est applicable: baie
+          - une de ces conditions:
+              - baie . type = baie . type . brique verre pleine
+              - baie . type = baie . type . brique verre creuse
+              - baie . type = baie . type .polycarbonate
+        alors: 0
+    - si: { est défini: kpt saisi }
+      alors: kpt saisi
+      sinon:
+        valeur forfaitaire:
+          table: enveloppe . pont thermique . kpt
+          valeur: kpt
+          critères:
+            type: type
+            isolation_mur: isolation mur
+            type_isolation_mur: type isolation mur
+            isolation_plancher: isolation plancher
+            type_isolation_plancher: type isolation plancher
+            type_pose_menuiserie: type pose menuiserie
+            retour_isolation: retour isolation
+            largeur_dormant: largeur dormant
+
+enveloppe . pont thermique . l:
+  titre: Longueur du pont thermique
+  type: nombre
+  unité: m
+
+enveloppe . pont thermique . pont thermique partiel:
+  titre: Pont thermique partiel
+  type: booléen
+  applicable si:
+    une de ces conditions:
+      - type = type . plancher intermediaire / mur
+      - type = type . refend / mur
+
+enveloppe . pont thermique . kpt saisi:
+  titre: Valeur du pont thermique connue et justifiée
+  type: nombre
+  unité: W/(m.K)
+
+enveloppe . pont thermique . type:
+  titre: Type de pont thermique
+  une possibilité:
+    - plancher bas / mur
+    - plancher haut / mur
+    - refend / mur
+    - plancher intermediaire / mur
+    - porte / mur
+    - baie / mur
+  avec:
+    plancher bas / mur: "'plancher_bas_mur'"
+    plancher haut / mur: "'plancher_haut_mur'"
+    refend / mur: "'refend_mur'"
+    plancher intermediaire / mur: "'plancher_intermediaire_mur'"
+    porte / mur: "'porte_mur'"
+    baie / mur: "'baie_mur'"
+
+enveloppe . pont thermique . isolation mur:
+  titre: Isolation du mur
+  type: booléen
+  variations:
+    - si: { est défini: mur . isolation }
+      alors: mur . isolation
+      sinon: mur . annee construction >= 1975
+
+enveloppe . pont thermique . type isolation mur:
+  titre: Type d'isolation du mur
+  applicable si: isolation mur
+  variations:
+    - si:
+        toutes ces conditions:
+          - est applicable: mur . isolation . type
+          - est défini: mur . isolation . type
+      alors: mur . isolation . type
+      sinon: enveloppe . paroi . type isolation . iti
+
+enveloppe . pont thermique . isolation plancher:
+  titre: Isolation du plancher
+  type: booléen
+  variations:
+    - si: { est applicable: plancher bas }
+      alors:
+        variations:
+          - si: { est défini: plancher bas . isolation }
+            alors: plancher bas . isolation
+          - si: plancher bas . mitoyennete = enveloppe . paroi . mitoyennete . terre plein
+            alors: plancher bas . annee construction >= 2001
+            sinon: non
+    - si: { est applicable: plancher haut }
+      alors:
+        variations:
+          - si: { est défini: plancher haut . isolation }
+            alors: plancher haut . isolation
+            sinon: plancher haut . annee construction >= 1975
+
+enveloppe . pont thermique . type isolation plancher:
+  titre: Type d'isolation du plancher
+  type: booléen
+  applicable si: isolation plancher
+  variations:
+    - si: { est applicable: plancher bas }
+      alors:
+        variations:
+          - si: { est défini: plancher bas . isolation . type }
+            alors: plancher bas . isolation . type
+    - si: { est applicable: plancher haut }
+      alors:
+        variations:
+          - si: { est défini: plancher haut . isolation . type }
+            alors: plancher haut . isolation . type
+      sinon: enveloppe . paroi . type isolation . ite
+
+enveloppe . pont thermique . largeur dormant:
+  titre: Largeur du dormant
+  type: nombre
+  unité: mm
+  variations:
+    - si: { est applicable: baie }
+      alors:
+        variations:
+          - si: { est défini: baie . double fenetre }
+            alors:
+              le maximum de:
+                - baie . largeur dormant
+                - baie . double fenetre . largeur dormant
+    - si: { est applicable: porte }
+      alors: porte . largeur dormant
+
+enveloppe . pont thermique . type pose menuiserie:
+  titre: Type de pose
+  variations:
+    - si: { est applicable: baie }
+      alors: baie . type pose
+    - si: { est applicable: porte }
+      alors: porte . type pose
+
+enveloppe . pont thermique . retour isolation:
+  titre: Présence d'un retour d'isolation
+  type: booléen
+  variations:
+    - si: { est applicable: baie }
+      alors: baie . retour isolation
+    - si: { est applicable: porte }
+      alors: porte . retour isolation
+
+enveloppe . pont thermique . mur:
+  titre: Mur
+  importe: enveloppe . mur
+
+enveloppe . pont thermique . plancher bas:
+  titre: Plancher bas
+  importe: enveloppe . plancher bas
+  applicable si: type = type . plancher bas / mur
+
+enveloppe . pont thermique . plancher haut:
+  titre: Plancher haut
+  importe: enveloppe . plancher haut
+  applicable si: type = type . plancher haut / mur
+
+enveloppe . pont thermique . porte:
+  titre: Porte
+  importe: enveloppe . porte
+  applicable si: type = type . porte / mur
+
+enveloppe . pont thermique . baie:
+  titre: Baie
+  importe: enveloppe . baie
+  applicable si: type = type . baie / mur

@@ -360,7 +360,10 @@ enveloppe.baie.ug:
         inclinaison_vitrage: 90
       expect: 3
 
-    - title: Épaisseur de lame d'air absente de l'abaque (13 mm) → erreur ValeurForfaitaire
+    # Les bornes d'épaisseur de lame d'air sont des intervalles `[gte, lt[`
+    # depuis le retrait de la contrainte `/eq` redondante : toute épaisseur
+    # trouve une ligne, y compris celles absentes de la liste doctrinale.
+    - title: Double vitrage air 13 mm, vitrage vertical → 2.8 W/m².K (intervalle [12, 14[)
       with:
         ug_saisi: null
         type_baie: fenetre_battante
@@ -369,7 +372,90 @@ enveloppe.baie.ug:
         nature_lame_air: air
         epaisseur_lame_air: 13
         inclinaison_vitrage: 90
-      expectError: true
+      expect: 2.8
+
+    - title: Double vitrage air 7 mm, vitrage vertical → 3.3 W/m².K (intervalle ouvert vers le bas)
+      with:
+        ug_saisi: null
+        type_baie: fenetre_battante
+        type_vitrage: double_vitrage
+        type_survitrage: null
+        nature_lame_air: air
+        epaisseur_lame_air: 7
+        inclinaison_vitrage: 90
+      expect: 3.3
+
+    - title: Double vitrage air 25 mm, vitrage vertical → 2.7 W/m².K (intervalle ouvert vers le haut)
+      with:
+        ug_saisi: null
+        type_baie: fenetre_battante
+        type_vitrage: double_vitrage
+        type_survitrage: null
+        nature_lame_air: air
+        epaisseur_lame_air: 25
+        inclinaison_vitrage: 90
+      expect: 2.7
+
+    # Les lignes « survitrage » de `ug.csv` précèdent désormais la ligne
+    # générique `simple_vitrage` (joker sur le survitrage), et
+    # `set_type_survitrage` retourne `null` en l'absence de survitrage : les
+    # deux situations sont enfin distinguables.
+    - title: Simple vitrage + survitrage simple, lame 12 mm, vitrage vertical → 2.9 W/m².K
+      with:
+        ug_saisi: null
+        type_baie: fenetre_battante
+        type_vitrage: simple_vitrage
+        type_survitrage: survitrage_simple
+        nature_lame_air: null
+        epaisseur_lame_air: 12
+        inclinaison_vitrage: 90
+      expect: 2.9
+
+    - title: Simple vitrage + survitrage à faible émissivité, lame 12 mm, vitrage vertical → 1.7 W/m².K
+      with:
+        ug_saisi: null
+        type_baie: fenetre_battante
+        type_vitrage: simple_vitrage
+        type_survitrage: survitrage_fe
+        nature_lame_air: null
+        epaisseur_lame_air: 12
+        inclinaison_vitrage: 90
+      expect: 1.7
+
+    - title: Simple vitrage + survitrage simple, lame 12 mm, vitrage incliné (< 75°) → 3.2 W/m².K
+      with:
+        ug_saisi: null
+        type_baie: fenetre_battante
+        type_vitrage: simple_vitrage
+        type_survitrage: survitrage_simple
+        nature_lame_air: null
+        epaisseur_lame_air: 12
+        inclinaison_vitrage: 30
+      expect: 3.2
+
+    # Cas produit par le graphe de règles quand l'épaisseur n'est pas saisie :
+    # `set_epaisseur_lame_air` retient 6 mm dès qu'un survitrage est présent.
+    - title: Simple vitrage + survitrage simple, épaisseur non saisie (6 mm) → 3.4 W/m².K
+      with:
+        ug_saisi: null
+        type_baie: fenetre_battante
+        type_vitrage: simple_vitrage
+        type_survitrage: survitrage_simple
+        nature_lame_air: null
+        epaisseur_lame_air: 6
+        inclinaison_vitrage: 90
+      expect: 3.4
+
+    - title: Simple vitrage + survitrage simple, lame 13 mm → 2.9 W/m².K (intervalle [12, 14[)
+      with:
+        ug_saisi: null
+        type_baie: fenetre_battante
+        type_vitrage: simple_vitrage
+        type_survitrage: survitrage_simple
+        nature_lame_air: null
+        epaisseur_lame_air: 13
+        inclinaison_vitrage: 90
+      expect: 2.9
 
     - title: Type de vitrage inconnu → erreur ValeurForfaitaire
       with:
@@ -396,6 +482,12 @@ enveloppe.baie.sw0:
         type_survitrage: null
       expect: 0.6
 
+    # ⚠ Écart abaque (§2.5) : `sw.csv` intervertit les valeurs `pvc` et
+    # `bois_metal` par rapport au corpus (§6.2.1). Le corpus regroupe
+    # « Bois / Bois-métal » et donne au PVC des valeurs distinctes : une fenêtre
+    # battante PVC en simple vitrage au nu extérieur vaut 0.54, pas 0.58.
+    # Les cas ci-dessous documentent le comportement actuel — voir le
+    # recensement des écarts.
     - title: Fenêtre battante PVC simple vitrage posée au nu extérieur → 0.58
       with:
         sw_saisi: null
@@ -754,15 +846,31 @@ enveloppe.baie.type_vitrage:
 enveloppe.baie.type_survitrage:
   rule: type_survitrage
   cases:
-    - title: Type de survitrage saisi → retenu
+    - title: Survitrage présent, type saisi → retenu
       with:
+        presence_survitrage: true
         type_survitrage: survitrage_fe
       expect: survitrage_fe
 
-    - title: Type de survitrage non saisi → survitrage simple par défaut
+    - title: Survitrage présent, type non saisi → survitrage simple par défaut
       with:
+        presence_survitrage: true
         type_survitrage: null
       expect: survitrage_simple
+
+    # Distinguer l'absence de survitrage du survitrage simple est ce qui rend
+    # les lignes « survitrage » des abaques `ug` et `sw` exploitables (§2.4).
+    - title: Aucun survitrage → null (et non `survitrage_simple`)
+      with:
+        presence_survitrage: false
+        type_survitrage: null
+      expect: null
+
+    - title: Aucun survitrage mais type saisi → null (le type saisi est ignoré)
+      with:
+        presence_survitrage: false
+        type_survitrage: survitrage_fe
+      expect: null
 
 enveloppe.baie.materiau:
   rule: materiau
@@ -782,26 +890,65 @@ enveloppe.baie.nature_lame_air:
   cases:
     - title: Nature de lame saisie → retenue
       with:
+        type_vitrage: double_vitrage
         nature_lame_air: argon
       expect: argon
 
     - title: Nature de lame non saisie → air par défaut
       with:
+        type_vitrage: double_vitrage
         nature_lame_air: null
       expect: air
+
+    # Un simple vitrage n'a pas de lame d'air caractérisée, y compris doublé
+    # d'un survitrage : les lignes « survitrage » de `ug.csv` laissent la
+    # colonne `nature_lame_air` vide (joker).
+    - title: Simple vitrage → aucune nature de lame
+      with:
+        type_vitrage: simple_vitrage
+        nature_lame_air: argon
+      expect: null
 
 enveloppe.baie.epaisseur_lame_air:
   rule: epaisseur_lame_air
   cases:
     - title: Épaisseur saisie → retenue
       with:
+        type_vitrage: double_vitrage
+        presence_survitrage: false
         epaisseur_lame_air: 16
       expect: 16
 
     - title: Épaisseur non saisie → 6 mm par défaut
       with:
+        type_vitrage: double_vitrage
+        presence_survitrage: false
         epaisseur_lame_air: null
       expect: 6
+
+    # La lame d'air d'un simple vitrage est celle qui le sépare du survitrage :
+    # elle n'existe qu'en présence de ce dernier. C'est ce qui rend les lignes
+    # « survitrage » de `ug.csv` atteignables (§2.4).
+    - title: Simple vitrage avec survitrage, épaisseur saisie → retenue
+      with:
+        type_vitrage: simple_vitrage
+        presence_survitrage: true
+        epaisseur_lame_air: 12
+      expect: 12
+
+    - title: Simple vitrage avec survitrage, épaisseur non saisie → 6 mm par défaut
+      with:
+        type_vitrage: simple_vitrage
+        presence_survitrage: true
+        epaisseur_lame_air: null
+      expect: 6
+
+    - title: Simple vitrage sans survitrage → aucune épaisseur
+      with:
+        type_vitrage: simple_vitrage
+        presence_survitrage: false
+        epaisseur_lame_air: 12
+      expect: null
 
 enveloppe.baie.presence_rupteur_pont_thermique:
   rule: presence_rupteur_pont_thermique

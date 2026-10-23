@@ -1,0 +1,364 @@
+fcep:
+  titre: Facteur de conversion en énergie primaire
+  type: nombre
+  privé: oui
+  variations:
+    - si: energie = energie . electricite renouvelable
+      alors: 0
+    - si: energie = energie . electricite
+      alors: 1.9
+      sinon: 1
+  avec:
+    energie:
+      une possibilité:
+        - electricite renouvelable
+        - electricite
+        - gaz naturel
+        - gpl
+        - fioul
+        - charbon
+        - bois buche
+        - bois plaquette
+        - bois granule
+        - reseau chaleur
+        - reseau froid
+
+feges:
+  titre: Facteur d'émissions de gaz à effet de serre
+  type: nombre
+  privé: oui
+  variations:
+    - si: energie = energie . electricite renouvelable
+      alors: 0
+    - si: energie = energie . electricite
+      alors:
+        variations:
+          - si: usage = usage . chauffage
+            alors: 0.079
+          - si: usage = usage . ecs
+            alors: 0.065
+          - si: usage = usage . refroidissement
+            alors: 0.064
+          - si: usage = usage . eclairage
+            alors: 0.069
+          - si: usage = usage . auxiliaires
+            alors: 0.064
+    - si: energie = energie . gaz naturel
+      alors: 0.227
+    - si: energie = energie . gpl
+      alors: 0.272
+    - si: energie = energie . fioul
+      alors: 0.324
+    - si: energie = energie . charbon
+      alors: 0.385
+    - si: energie = energie . bois buche
+      alors: 0.03
+    - si: energie = energie . bois plaquette
+      alors: 0.024
+    - si: energie = energie . bois granule
+      alors: 0.03
+    - si: energie = energie . reseau chaleur
+      variations:
+        - si: { est défini: identifiant reseau }
+          alors:
+            valeur forfaitaire:
+              table: reseau
+              valeur: feges
+              critères:
+                identifiant: identifiant reseau
+          sinon: 0.385
+    - si: energie = energie . reseau froid
+      variations:
+        - si: { est défini: identifiant reseau }
+          alors:
+            valeur forfaitaire:
+              table: reseau
+              valeur: feges
+              critères:
+                identifiant: identifiant reseau
+          sinon: 0.12
+
+  avec:
+    identifiant reseau: { type: texte }
+    usage:
+      une possibilité:
+        - chauffage
+        - ecs
+        - refroidissement
+        - eclairage
+        - auxiliaires
+    energie:
+      une possibilité:
+        - electricite renouvelable
+        - electricite
+        - gaz naturel
+        - gpl
+        - fioul
+        - charbon
+        - bois buche
+        - bois plaquette
+        - bois granule
+        - reseau chaleur
+        - reseau froid
+
+kpcs:
+  titre: Facteur de conversion PCI/PCS
+  type: nombre
+  privé: oui
+  variations:
+    - si: energie = energie . electricite
+      alors: 1
+    - si: energie = energie . reseau chaleur
+      alors: 1
+    - si: energie = energie . gaz naturel
+      alors: 1.11
+    - si: energie = energie . gpl
+      alors: 1.09
+    - si: energie = energie . fioul
+      alors: 1.07
+    - si: energie = energie . charbon
+      alors: 1.04
+    - si: energie = energie . bois buche
+      alors: 1.08
+    - si: energie = energie . bois plaquette
+      alors: 1.08
+    - si: energie = energie . bois granule
+      alors: 1.08
+  avec:
+    energie:
+      une possibilité:
+        - energie . electricite
+        - energie . reseau chaleur
+        - energie . gaz naturel
+        - energie . gpl
+        - energie . fioul
+        - energie . charbon
+        - energie . bois buche
+        - energie . bois plaquette
+        - energie . bois granule
+        - energie . reseau froid
+
+usage:
+  titre: Usage
+  une possibilité:
+    - chauffage
+    - ecs
+    - refroidissement
+    - eclairage
+    - auxiliaires
+  avec:
+    chauffage: "'chauffage'"
+    ecs: "'ecs'"
+    refroidissement: "'refroidissement'"
+    eclairage: "'eclairage'"
+    auxiliaires: "'auxiliaires'"
+
+usage . liste:
+  titre: Liste des usages
+  type: liste
+  valeur:
+    - usage . chauffage
+    - usage . ecs
+    - usage . refroidissement
+    - usage . eclairage
+    - usage . auxiliaires
+
+energie:
+  titre: Énergie
+  une possibilité:
+    - electricite
+    - electricite renouvelable
+    - gaz naturel
+    - gpl
+    - fioul
+    - charbon
+    - bois buche
+    - bois plaquette
+    - bois granule
+    - reseau chaleur
+    - reseau froid
+  avec:
+    electricite: "'electricite'"
+    electricite renouvelable: "'electricite_renouvelable'"
+    gaz naturel: "'gaz_naturel'"
+    gpl: "'gpl'"
+    fioul: "'fioul'"
+    charbon: "'charbon'"
+    bois buche: "'bois_buche'"
+    bois plaquette: "'bois_plaquette'"
+    bois granule: "'bois_granule'"
+    reseau chaleur: "'reseau_chaleur'"
+    reseau froid: "'reseau_froid'"
+
+energie . liste:
+  titre: Liste des énergies
+  type: liste
+  valeur:
+    - energie . electricite
+    - energie . electricite renouvelable
+    - energie . gaz naturel
+    - energie . gpl
+    - energie . fioul
+    - energie . charbon
+    - energie . bois buche
+    - energie . bois plaquette
+    - energie . bois granule
+    - energie . reseau chaleur
+    - energie . reseau froid
+
+scenario:
+  titre: Scénario
+  une possibilité:
+    - conventionnel
+    - depensier
+  avec:
+    conventionnel: "'conventionnel'"
+    depensier: "'depensier'"
+
+annee en cours:
+  titre: Année en cours
+  type: nombre
+
+mois:
+  titre: Mois
+  une possibilité: [01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12]
+  avec:
+    01: "'01'"
+    02: "'02'"
+    03: "'03'"
+    04: "'04'"
+    05: "'05'"
+    06: "'06'"
+    07: "'07'"
+    08: "'08'"
+    09: "'09'"
+    10: "'10'"
+    11: "'11'"
+    12: "'12'"
+
+mois . liste:
+  titre: Liste des mois
+  type: liste
+  valeur:
+    - mois . 01
+    - mois . 02
+    - mois . 03
+    - mois . 04
+    - mois . 05
+    - mois . 06
+    - mois . 07
+    - mois . 08
+    - mois . 09
+    - mois . 10
+    - mois . 11
+    - mois . 12
+
+consommation:
+  titre: Consommation conventionnelle
+  privé: oui
+
+consommation . cef:
+  titre: Consommation d'énergie finale
+  type: nombre
+  unité: kWh/an
+
+consommation . cef . enr:
+  titre: Consommation d'énergie finale renouvelable
+  type: nombre
+  unité: kWh/an
+  variations:
+    - si: energie = energie . electricite
+      alors: celec ac * (cef / celec)
+      sinon: 0
+
+consommation . cep:
+  titre: Consommation d'énergie primaire
+  type: nombre
+  unité: kWh/an
+  valeur: (cef - cef . enr) * fcep
+  contexte:
+    fcep . energie: energie
+
+consommation . eges:
+  titre: Émissions de gaz à effet de serre
+  type: nombre
+  unité: kgCO2e/an
+  valeur: (cef - cef . enr) * feges
+  contexte:
+    feges . energie: energie
+    feges . usage: usage
+    feges . identifiant reseau: identifiant reseau
+
+consommation . celec:
+  titre: Consommation d'électricité
+  type: nombre
+  unité: kWh/an
+  variations:
+    - si: usage enr = production . usage . chauffage
+      alors: production . celec . chauffage
+    - si: usage enr = production . usage . ecs
+      alors: production . celec . ecs
+    - si: usage enr = production . usage . refroidissement
+      alors: production . celec . refroidissement
+    - si: usage enr = production . usage . eclairage
+      alors: production . celec . eclairage
+    - si: usage enr = production . usage . auxiliaires ventilation
+      alors: production . celec . auxiliaires ventilation
+    - si: usage enr = production . usage . auxiliaires distribution
+      alors: production . celec . auxiliaires distribution
+    - si: usage enr = production . usage . autres
+      alors: production . celec . autres
+
+consommation . celec ac:
+  titre: Consommation d'électricité autoconsommée
+  type: nombre
+  unité: kWh/an
+  variations:
+    - si: usage enr = production . usage . chauffage
+      alors: production . celec . chauffage
+    - si: usage enr = production . usage . ecs
+      alors: production . celec . ecs
+    - si: usage enr = production . usage . refroidissement
+      alors: production . celec . refroidissement
+    - si: usage enr = production . usage . eclairage
+      alors: production . celec . eclairage
+    - si: usage enr = production . usage . auxiliaires ventilation
+      alors: production . celec . auxiliaires ventilation
+    - si: usage enr = production . usage . auxiliaires distribution
+      alors: production . celec . auxiliaires distribution
+    - si: usage enr = production . usage . autres
+      alors: production . celec . autres
+
+consommation . energie:
+  une possibilité:
+    - energie . electricite
+    - energie . gaz naturel
+    - energie . gpl
+    - energie . fioul
+    - energie . charbon
+    - energie . bois buche
+    - energie . bois plaquette
+    - energie . bois granule
+    - energie . reseau chaleur
+    - energie . reseau froid
+
+consommation . usage:
+  une possibilité:
+    - usage . chauffage
+    - usage . ecs
+    - usage . refroidissement
+    - usage . eclairage
+    - usage . auxiliaires
+
+consommation . usage enr:
+  une possibilité:
+    - production . usage . chauffage
+    - production . usage . ecs
+    - production . usage . refroidissement
+    - production . usage . eclairage
+    - production . usage . auxiliaires ventilation
+    - production . usage . auxiliaires distribution
+    - production . usage . autres
+
+consommation . identifiant reseau:
+  type: texte

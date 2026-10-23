@@ -1,0 +1,97 @@
+diagnostic . cef:
+  titre: Consommations d'énergie finale
+  type: nombre
+  unité: kWh/m²/an
+  valeur: cef / sh
+  avec:
+    sh: batiment . surface reference
+    cef:
+      somme:
+        - chaque: consommation
+          dans: consommations
+          valeur: consommation . cef
+
+diagnostic . cep:
+  titre: Consommations d'énergie primaire
+  type: nombre
+  unité: kWh/m²/an
+  valeur: cep / sh
+  avec:
+    sh: batiment . surface reference
+    cep:
+      somme:
+        - chaque: consommation
+          dans: consommations
+          valeur: consommation . cep
+
+diagnostic . eges:
+  titre: Emissions de gaz à effet de serre
+  type: nombre
+  unité: kgCO2/m²/an
+  valeur: eges / sh
+  avec:
+    sh: batiment . surface reference
+    eges:
+      somme:
+        - chaque: consommation
+          dans: consommations
+          valeur: consommation . eges
+
+diagnostic . etiquette energie:
+  titre: Étiquette énergie
+  valeur forfaitaire:
+    table: etiquette energie
+    valeur: etiquette_energie
+    critères:
+      zone_climatique: climat . zone climatique
+      altitude: batiment . altitude
+      cep: cep
+      eges: eges
+
+diagnostic . etiquette climat:
+  titre: Étiquette climat
+  valeur forfaitaire:
+    table: etiquette climat
+    valeur: etiquette_climat
+    critères:
+      zone_climatique: climat . zone climatique
+      altitude: batiment . altitude
+      eges: eges
+
+diagnostic . confort ete:
+  titre: Confort d'été
+  type: number
+
+diagnostic . consommations:
+  titre: Consommations
+  type: liste
+  agrège:
+    - chauffage . consommations
+    - ecs . consommations
+    - refroidissement . consommations
+    - eclairage . consommations
+    - ventilation . consommations
+
+diagnostic . type:
+  titre: Type de diagnostic
+  une possibilité:
+    - maison
+    - appartement
+    - immeuble
+  avec:
+    maison: "'maison'"
+    appartement: "'appartement'"
+    immeuble: "'immeuble'"
+  variations:
+    - si: batiment . type = batiment . type . maison
+      alors: maison
+    - si:
+        toutes ces conditions:
+          - batiment . type = batiment . type . immeuble
+          - batiment . logement
+      alors: appartement
+    - si:
+        toutes ces conditions:
+          - batiment . type = batiment . type . immeuble
+          - batiment . logement = non
+      alors: immeuble

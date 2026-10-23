@@ -475,6 +475,16 @@ chauffage.systeme.emission.rr:
         presence_regulation_terminale: null
       expect: 0.96
 
+    - title: Radiateur électrique à accumulation → 0.95
+      with:
+        type_emission: radiateur
+        type_generateur: radiateur_electrique_accumulation
+        label_generateur: null
+        reseau_collectif: null
+        presence_robinet_thermostatique: null
+        presence_regulation_terminale: null
+      expect: 0.95
+
     - title: Plancher rayonnant électrique avec régulation terminale → 0.98
       with:
         type_emission: plancher_chauffant

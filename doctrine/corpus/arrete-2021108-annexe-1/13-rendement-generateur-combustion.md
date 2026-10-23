@@ -20,16 +20,16 @@ Type de combustible bois
 
 | Type de générateur                                                                             | $Rg$  |
 | :--------------------------------------------------------------------------------------------- | :---: |
-| Cuisinière, Foyer fermé, Poêle bûche, insert installé avant 1990                               | 0,50  |
-| Cuisinière, Foyer fermé, Poêle bûche, insert installé entre 1990 et 2004                       | 0,60  |
-| Cuisinière, Foyer fermé, Poêle bûche, insert installé à partir de 2005 sans label flamme verte | 0,65  |
-| Cuisinière, Foyer fermé, Poêle bûche, insert installé de 2005 à 2006 avec label flamme verte   | 0,65  |
-| Cuisinière, Foyer fermé, Poêle bûche, insert installé de 2007 à 2017 avec label flamme verte   | 0,70  |
-| Cuisinière, Foyer fermé, Poêle bûche, insert installé à partir de 2018 avec label flamme verte | 0,75  |
-| Poêle à granulés installé avant 2012 ou sans label flamme verte                                | 0,80  |
-| Poêle à granulés flamme verte installé entre 2012 et 2019                                      | 0,85  |
-| Poêle à granulés flamme verte installé à partir de 2020                                        | 0,87  |
-| Poêle fioul, GPL ou charbon                                                                    | 0,72  |
+| Cuisinière, Foyer fermé, Poêle bûche, insert installé avant 1990                               | 0.50  |
+| Cuisinière, Foyer fermé, Poêle bûche, insert installé entre 1990 et 2004                       | 0.60  |
+| Cuisinière, Foyer fermé, Poêle bûche, insert installé à partir de 2005 sans label flamme verte | 0.65  |
+| Cuisinière, Foyer fermé, Poêle bûche, insert installé de 2005 à 2006 avec label flamme verte   | 0.65  |
+| Cuisinière, Foyer fermé, Poêle bûche, insert installé de 2007 à 2017 avec label flamme verte   | 0.70  |
+| Cuisinière, Foyer fermé, Poêle bûche, insert installé à partir de 2018 avec label flamme verte | 0.75  |
+| Poêle à granulés installé avant 2012 ou sans label flamme verte                                | 0.80  |
+| Poêle à granulés flamme verte installé entre 2012 et 2019                                      | 0.85  |
+| Poêle à granulés flamme verte installé à partir de 2020                                        | 0.87  |
+| Poêle fioul, GPL ou charbon                                                                    | 0.72  |
 
 Les poêles à bois bouilleur installés à partir de 2012 sont traités comme des chaudières bois installées entre 2004 et 2012.
 
@@ -81,7 +81,7 @@ Le tableau suivant donne le coefficient de pondération pour un profil de charge
 
 |        Taux de charge $Tch_x$         | 0–10% | 10–20% | 20–30% | 30–40% | 40–50% | 50–60% | 60–70% | 70–80% | 80–90% | 90–100% |
 | :-----------------------------------: | :---: | :----: | :----: | :----: | :----: | :----: | :----: | :----: | :----: | :-----: |
-| Coeff. de pondération $coeff\_pond_x$ |  0,1  |  0,25  |  0,2   |  0,15  |  0,1   |  0,1   |  0,05  | 0,025  | 0,025  |    0    |
+| Coeff. de pondération $coeff\_pond_x$ |  0.1  |  0.25  |  0.2   |  0.15  |  0.1   |  0.1   |  0.05  | 0.025  | 0.025  |    0    |
 
 Ce profil de charge est donné sur une période de chauffe et non mensuellement. Le calcul du rendement de génération se fera donc sur toute la saison de chauffe et non mensuellement.
 
@@ -202,12 +202,12 @@ Selon les énergies, le coefficient de conversion en PCI/PCS est donné dans le 
 |   Énergie   | Coefficient de conversion $k_{PCS/PCI}$ |
 | :---------: | :-------------------------------------: |
 | Électricité |                    1                    |
-| Gaz naturel |                  1,11                   |
-|     GPL     |                  1,09                   |
-|    Fioul    |                  1,07                   |
-|    Bois     |                  1,08                   |
+| Gaz naturel |                  1.11                   |
+|     GPL     |                  1.09                   |
+|    Fioul    |                  1.07                   |
+|    Bois     |                  1.08                   |
 |     RCU     |                    1                    |
-|   Charbon   |                  1,04                   |
+|   Charbon   |                  1.04                   |
 
 ##### 13.2.1.5 Chaudières basse température et condensation
 
@@ -265,7 +265,7 @@ Pour les chaudières à condensation :
 
 | Température de distribution / Type d'émetteur | Avant 1981 | Entre 1981 et 2000 | Après 2000 |
 | :-------------------------------------------- | :--------: | :----------------: | :--------: |
-| Basse / Plancher ou plafond basse température |     32     |        24,5        |    24,5    |
+| Basse / Plancher ou plafond basse température |     32     |        24.5        |    24.5    |
 | Moyenne / Radiateur à chaleur douce           |     38     |         35         |     32     |
 | Haute / Autres émetteurs                      |     38     |         35         |     35     |
 
@@ -273,9 +273,9 @@ Pour les chaudières basse température :
 
 | Température de distribution / Type d'émetteur | Avant 1981 | Entre 1981 et 2000 | Après 2000 |
 | :-------------------------------------------- | :--------: | :----------------: | :--------: |
-| Basse / Plancher ou plafond basse température |    42,5    |         35         |     35     |
-| Moyenne / Radiateur à chaleur douce           |    48,5    |        45,5        |    42,5    |
-| Haute / Autres émetteurs                      |    48,5    |        45,5        |    45,5    |
+| Basse / Plancher ou plafond basse température |    42.5    |         35         |     35     |
+| Moyenne / Radiateur à chaleur douce           |    48.5    |        45.5        |    42.5    |
+| Haute / Autres émetteurs                      |    48.5    |        45.5        |    45.5    |
 
 Si un système de génération alimente des réseaux de distribution de températures différentes, la température de fonctionnement est prise égale à la température maximale.
 
@@ -322,9 +322,9 @@ Pour une chaudière standard depuis 1991 :
 
 | Température de distribution / Type d'émetteur | Avant 1981 | Entre 1981 et 2000 | Après 2000 |
 | :-------------------------------------------- | :--------: | :----------------: | :--------: |
-| Basse / Plancher ou plafond basse température |    49,5    |         45         |     45     |
-| Moyenne / Radiateur à chaleur douce           |    55,5    |        52,5        |    49,5    |
-| Haute / Autres émetteurs                      |    55,5    |        52,5        |    52,5    |
+| Basse / Plancher ou plafond basse température |    49.5    |         45         |     45     |
+| Moyenne / Radiateur à chaleur douce           |    55.5    |        52.5        |    49.5    |
+| Haute / Autres émetteurs                      |    55.5    |        52.5        |    52.5    |
 
 Si un système de génération alimente des réseaux de distribution de températures différentes, la température de fonctionnement est prise égale à la température maximale.
 
@@ -336,47 +336,47 @@ Si l'année d'installation des émetteurs est inconnue, prendre l'année de cons
 
 **CHAUDIÈRES GAZ (valeurs par défaut $Rpn$, $Rpint$ et $QP0$)**
 
-|     Type     |               Ancienneté                | Puissance nominale $Pn$ (kW) |         $Rpn$ (PCI) %          |     $Rpint$ (PCI) %     | $QP0$ en % de $Pn$ | Veilleuse (W) |
-| :----------: | :-------------------------------------: | :--------------------------: | :----------------------------: | :---------------------: | :----------------: | :-----------: |
-|  Classique   |               Avant 1980                |             $Pn$             |        $84 + 2\log Pn$         |     $80 + 3\log Pn$     |         4%         |      240      |
-|  Classique   |                1981–1985                |             $Pn$             |        $84 + 2\log Pn$         |     $80 + 3\log Pn$     |         2%         |      150      |
-|  Classique   |                1986–1990                |             $Pn$             |        $84 + 2\log Pn$         |     $80 + 3\log Pn$     |        1,5%        |      150      |
-|   Standard   |                1991–2000                |             $Pn$             |        $84 + 2\log Pn$         |     $80 + 3\log Pn$     |        1,2%        |      120      |
-|   Standard   |                2001–2015                |             $Pn$             |        $84 + 2\log Pn$         |     $80 + 3\log Pn$     |         1%         |               |
-|   Standard   |            À partir de 2016             |             $Pn$             | $Pn * (E + F * \log Pn) / 100$ |                         |                    |               |
-| Basse temp.  |                1991–2000                |             $Pn$             |    $87{,}5 + 1{,}5\log Pn$     | $87{,}5 + 1{,}5\log Pn$ |        1,2%        |      120      |
-| Basse temp.  |                2001–2015                |             $Pn$             |    $87{,}5 + 1{,}5\log Pn$     | $87{,}5 + 1{,}5\log Pn$ |         1%         |               |
-| Basse temp.  |            À partir de 2016             |             $Pn$             | $Pn * (E + F * \log Pn) / 100$ |                         |                    |               |
-| Condensation |                1981–1985                |             $Pn$             |         $91 + \log Pn$         |     $97 + \log Pn$      |         1%         |      150      |
-| Condensation |                1986–2000                |             $Pn$             |         $91 + \log Pn$         |     $97 + \log Pn$      |         1%         |      120      |
-| Condensation |                2001–2015                |             $Pn$             |         $91 + \log Pn$         |     $97 + \log Pn$      |         1%         |               |
-| Condensation |    À partir de 2016, $Pn \leq 70$ kW    |             $Pn$             |        $91 + 3\log Pn$         |  $103 + 2{,}5\log Pn$   |        0,5%        |               |
-| Condensation | À partir de 2016, $70 < Pn \leq 400$ kW |             $Pn$             |         $94 + \log Pn$         |  $105 + 0{,}5\log Pn$   |        0,3%        |               |
-| Condensation |     À partir de 2016, $Pn > 400$ kW     |             $Pn$             |              96,6              |          106,3          |                    |               |
+|     Type     |    Ancienneté    | Puissance nominale $Pn$ (kW) |      $Rpn$ (PCI) %      |     $Rpint$ (PCI) %     |       $QP0$ en % de $Pn$       | Veilleuse (W) |
+| :----------: | :--------------: | :--------------------------: | :---------------------: | :---------------------: | :----------------------------: | :-----------: |
+|  Classique   |    Avant 1980    |             $Pn$             |     $84 + 2\log Pn$     |     $80 + 3\log Pn$     |               4%               |      240      |
+|  Classique   |    1981–1985     |             $Pn$             |     $84 + 2\log Pn$     |     $80 + 3\log Pn$     |               2%               |      150      |
+|  Classique   |    1986–1990     |             $Pn$             |     $84 + 2\log Pn$     |     $80 + 3\log Pn$     |              1.5%              |      150      |
+|   Standard   |    1991–2000     |             $Pn$             |     $84 + 2\log Pn$     |     $80 + 3\log Pn$     |              1.2%              |      120      |
+|   Standard   |    2001–2015     |             $Pn$             |     $84 + 2\log Pn$     |     $80 + 3\log Pn$     |               1%               |               |
+|   Standard   | À partir de 2016 |             $Pn$             |     $84 + 2\log Pn$     |     $80 + 3\log Pn$     | $Pn * (E + F * \log Pn) / 100$ |               |
+| Basse temp.  |    1991–2000     |             $Pn$             | $87{,}5 + 1{,}5\log Pn$ | $87{,}5 + 1{,}5\log Pn$ |              1.2%              |      120      |
+| Basse temp.  |    2001–2015     |             $Pn$             | $87{,}5 + 1{,}5\log Pn$ | $87{,}5 + 1{,}5\log Pn$ |               1%               |               |
+| Basse temp.  | À partir de 2016 |             $Pn$             | $87{,}5 + 1{,}5\log Pn$ | $87{,}5 + 1{,}5\log Pn$ | $Pn * (E + F * \log Pn) / 100$ |               |
+| Condensation |    1981–1985     |             $Pn$             |     $91 + \log Pn$      |     $97 + \log Pn$      |               1%               |      150      |
+| Condensation |    1986–2000     |             $Pn$             |     $91 + \log Pn$      |     $97 + \log Pn$      |               1%               |      120      |
+| Condensation |    2001–2015     |             $Pn$             |     $91 + \log Pn$      |     $97 + \log Pn$      |               1%               |               |
+| Condensation | À partir de 2016 |       $Pn \leq 70$ kW        |     $91 + 3\log Pn$     |  $103 + 2{,}5\log Pn$   |              0.5%              |               |
+| Condensation | À partir de 2016 |    $70 < Pn \leq 400$ kW     |     $94 + \log Pn$      |  $105 + 0{,}5\log Pn$   |              0.3%              |               |
+| Condensation | À partir de 2016 |        $Pn > 400$ kW         |          96.6           |          106.3          |              0.3%              |               |
 
 **CHAUDIÈRES FIOUL (valeurs par défaut $Rpn$, $Rpint$ et $QP0$)**
 
-|     Type     |               Ancienneté                | Puissance nominale $Pn$ (kW) |         $Rpn$ (PCI) %          |     $Rpint$ (PCI) %     | $QP0$ en % de $Pn$ |
-| :----------: | :-------------------------------------: | :--------------------------: | :----------------------------: | :---------------------: | :----------------: |
-|  Classique   |               Avant 1970                |             $Pn$             |        $84 + 2\log Pn$         |     $80 + 3\log Pn$     |         4%         |
-|  Classique   |                1970–1975                |             $Pn$             |        $84 + 2\log Pn$         |     $80 + 3\log Pn$     |         3%         |
-|  Classique   |                1976–1980                |             $Pn$             |        $84 + 2\log Pn$         |     $80 + 3\log Pn$     |         2%         |
-|  Classique   |                1981–1990                |             $Pn$             |        $84 + 2\log Pn$         |     $80 + 3\log Pn$     |         1%         |
-|   Standard   |                1991–2015                |             $Pn$             |        $84 + 2\log Pn$         |     $80 + 3\log Pn$     |         1%         |
-|   Standard   |            À partir de 2016             |             $Pn$             | $Pn * (E + F * \log Pn) / 100$ |                         |                    |
-| Basse temp.  |                1991–2015                |             $Pn$             |    $87{,}5 + 1{,}5\log Pn$     | $87{,}5 + 1{,}5\log Pn$ |         1%         |
-| Basse temp.  |            À partir de 2016             |             $Pn$             | $Pn * (E + F * \log Pn) / 100$ |                         |                    |
-| Condensation |                1996–2015                |             $Pn$             |         $91 + \log Pn$         |     $97 + \log Pn$      |         1%         |
-| Condensation |    À partir de 2016, $Pn \leq 70$ kW    |             $Pn$             |        $91 + 3\log Pn$         |     $98 + 3\log Pn$     |        0,5%        |
-| Condensation | À partir de 2016, $70 < Pn \leq 400$ kW |             $Pn$             |         $94 + \log Pn$         |     $100 + \log Pn$     |        0,6%        |
-| Condensation |     À partir de 2016, $Pn > 400$ kW     |             $Pn$             |              96,6              |          102,6          |        0,3%        |
+|     Type     |    Ancienneté    | Puissance nominale $Pn$ (kW) |      $Rpn$ (PCI) %      |     $Rpint$ (PCI) %     |       $QP0$ en % de $Pn$       |
+| :----------: | :--------------: | :--------------------------: | :---------------------: | :---------------------: | :----------------------------: |
+|  Classique   |    Avant 1970    |             $Pn$             |     $84 + 2\log Pn$     |     $80 + 3\log Pn$     |               4%               |
+|  Classique   |    1970–1975     |             $Pn$             |     $84 + 2\log Pn$     |     $80 + 3\log Pn$     |               3%               |
+|  Classique   |    1976–1980     |             $Pn$             |     $84 + 2\log Pn$     |     $80 + 3\log Pn$     |               2%               |
+|  Classique   |    1981–1990     |             $Pn$             |     $84 + 2\log Pn$     |     $80 + 3\log Pn$     |               1%               |
+|   Standard   |    1991–2015     |             $Pn$             |     $84 + 2\log Pn$     |     $80 + 3\log Pn$     |               1%               |
+|   Standard   | À partir de 2016 |             $Pn$             |     $84 + 2\log Pn$     |     $80 + 3\log Pn$     | $Pn * (E + F * \log Pn) / 100$ |
+| Basse temp.  |    1991–2015     |             $Pn$             | $87{,}5 + 1{,}5\log Pn$ | $87{,}5 + 1{,}5\log Pn$ |               1%               |
+| Basse temp.  | À partir de 2016 |             $Pn$             | $87{,}5 + 1{,}5\log Pn$ | $87{,}5 + 1{,}5\log Pn$ | $Pn * (E + F * \log Pn) / 100$ |
+| Condensation |    1996–2015     |             $Pn$             |     $91 + \log Pn$      |     $97 + \log Pn$      |               1%               |
+| Condensation | À partir de 2016 |       $Pn \leq 70$ kW        |     $91 + 3\log Pn$     |     $98 + 3\log Pn$     |              0.5%              |
+| Condensation | À partir de 2016 |    $70 < Pn \leq 400$ kW     |     $94 + \log Pn$      |     $100 + \log Pn$     |              0.6%              |
+| Condensation | À partir de 2016 |        $Pn > 400$ kW         |          96.6           |          102.6          |              0.3%              |
 
 Avec :
 
 |                                                                                                               |   E   |   F   |
 | :------------------------------------------------------------------------------------------------------------ | :---: | :---: |
-| Chaudières à combustible liquide ou gazeux — absence de ventilateur ou dispositif de circulation d'air/fumée  |  2,5  | −0,8  |
-| Chaudières à combustible liquide ou gazeux — présence de ventilateur ou dispositif de circulation d'air/fumée | 1,75  | −0,55 |
+| Chaudières à combustible liquide ou gazeux — absence de ventilateur ou dispositif de circulation d'air/fumée  |  2.5  | −0.8  |
+| Chaudières à combustible liquide ou gazeux — présence de ventilateur ou dispositif de circulation d'air/fumée | 1.75  | −0.55 |
 
 ##### 13.2.2.1 Générateurs d'air chaud
 
@@ -436,49 +436,49 @@ $$QP_{100} = Pn * \frac{100 - RPn}{RPn}$$
 
 Le tableau suivant donne les caractéristiques $Rpn$, $Rpint$ et $QP0$ en fonction des années de fabrication du générateur.
 
-| Générateur                               | Critère $Pn$ (kW)  |  $Rpn$ (PCI) %  | $Rpint$ (PCI) % |          $QP0$ (kW)          |
-| :--------------------------------------- | :----------------: | :-------------: | :-------------: | :--------------------------: |
-| Chaudière bois bûche/plaquette < 1978    |    $Pn \leq 70$    | $47 + 6\log Pn$ | $48 + 6\log Pn$ | $0{,}08 * Pn * Pn^{-0{,}27}$ |
-|                                          | $70 < Pn \leq 400$ |       58        |       59        |             1,8              |
-|                                          |     $Pn > 400$     |       58        |       59        |             1,1              |
-| Chaudière bois bûche/plaquette 1978–1994 |    $Pn \leq 70$    | $47 + 6\log Pn$ | $48 + 6\log Pn$ | $0{,}07 * Pn * Pn^{-0{,}3}$  |
-|                                          | $70 < Pn \leq 400$ |       58        |       59        |             1,4              |
-|                                          |     $Pn > 400$     |       58        |       59        |             0,8              |
-| Chaudière bois bûche/plaquette 1995–2003 |    $Pn \leq 70$    | $47 + 6\log Pn$ | $48 + 6\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
-|                                          | $70 < Pn \leq 400$ |       58        |       59        |             1,1              |
-|                                          |     $Pn > 400$     |       58        |       59        |             0,5              |
-| Chaudière bois bûche/plaquette 2004–2012 |    $Pn \leq 70$    | $57 + 6\log Pn$ | $58 + 6\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
-|                                          | $70 < Pn \leq 400$ |       68        |       69        |             1,1              |
-|                                          |     $Pn > 400$     |       68        |       69        |             0,5              |
-| Chaudière bois bûche/plaquette 2013–2017 |    $Pn \leq 70$    | $67 + 6\log Pn$ | $68 + 6\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
-|                                          | $70 < Pn \leq 400$ |       78        |       79        |             1,1              |
-|                                          |     $Pn > 400$     |       78        |       79        |             0,5              |
-| Chaudière bois bûche/plaquette 2018–2019 |    $Pn \leq 70$    | $80 + 2\log Pn$ | $77 + 3\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
-|                                          | $70 < Pn \leq 400$ |       84        |       83        |             1,1              |
-|                                          |     $Pn > 400$     |       84        |       83        |             0,5              |
-| Chaudière bois bûche/plaquette > 2019    |    $Pn \leq 20$    | $89 + 2\log Pn$ | $84 + 2\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
-|                                          | $20 < Pn \leq 70$  | $90 + 2\log Pn$ | $85 + 2\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
-|                                          | $70 < Pn \leq 400$ |       94        |       89        |             1,1              |
-|                                          |     $Pn > 400$     |       94        |       89        |             0,5              |
-| Chaudière bois granulés < 1978           |    $Pn \leq 70$    | $47 + 6\log Pn$ | $48 + 6\log Pn$ | $0{,}08 * Pn * Pn^{-0{,}27}$ |
-|                                          | $70 < Pn \leq 400$ |       58        |       59        |             1,8              |
-|                                          |     $Pn > 400$     |       58        |       59        |             1,1              |
-| Chaudière bois granulés 1978–1994        |    $Pn \leq 70$    | $47 + 6\log Pn$ | $48 + 6\log Pn$ | $0{,}07 * Pn * Pn^{-0{,}3}$  |
-|                                          | $70 < Pn \leq 400$ |       58        |       59        |             1,4              |
-|                                          |     $Pn > 400$     |       58        |       59        |             0,8              |
-| Chaudière bois granulés 1995–2003        |    $Pn \leq 70$    | $57 + 6\log Pn$ | $58 + 6\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
-|                                          | $70 < Pn \leq 400$ |       68        |       69        |             1,1              |
-|                                          |     $Pn > 400$     |       68        |       69        |             0,5              |
-| Chaudière bois granulés 2004–2012        |    $Pn \leq 70$    | $67 + 6\log Pn$ | $68 + 6\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
-|                                          | $70 < Pn \leq 400$ |       78        |       79        |             1,1              |
-|                                          |     $Pn > 400$     |       78        |       79        |             0,5              |
-| Chaudière bois granulés 2013–2019        |    $Pn \leq 70$    | $80 + 2\log Pn$ | $77 + 3\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
-|                                          | $70 < Pn \leq 400$ |       84        |       83        |             1,1              |
-|                                          |     $Pn > 400$     |       84        |       83        |             0,5              |
-| Chaudière bois granulés > 2019           |    $Pn \leq 20$    | $91 + 2\log Pn$ | $88 + 2\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
-|                                          | $20 < Pn \leq 70$  | $92 + 2\log Pn$ | $89 + 2\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
-|                                          | $70 < Pn \leq 400$ |       96        |       93        |             1,1              |
-|                                          |     $Pn > 400$     |       96        |       93        |             0,5              |
+| Générateur                               | Critère $Pn$ (kW)  | $Pn$ (kW) |  $Rpn$ (PCI) %  | $Rpint$ (PCI) % |          $QP0$ (kW)          |
+| :--------------------------------------- | :----------------: | :-------: | :-------------: | :-------------: | :--------------------------: |
+| Chaudière bois bûche/plaquette < 1978    |    $Pn \leq 70$    |   $Pn$    | $47 + 6\log Pn$ | $48 + 6\log Pn$ | $0{,}08 * Pn * Pn^{-0{,}27}$ |
+|                                          | $70 < Pn \leq 400$ |    70     |       58        |       59        |             1.8              |
+|                                          |     $Pn > 400$     |    70     |       58        |       59        |             1.1              |
+| Chaudière bois bûche/plaquette 1978–1994 |    $Pn \leq 70$    |   $Pn$    | $47 + 6\log Pn$ | $48 + 6\log Pn$ | $0{,}07 * Pn * Pn^{-0{,}3}$  |
+|                                          | $70 < Pn \leq 400$ |    70     |       58        |       59        |             1.4              |
+|                                          |     $Pn > 400$     |    70     |       58        |       59        |             0.8              |
+| Chaudière bois bûche/plaquette 1995–2003 |    $Pn \leq 70$    |           | $47 + 6\log Pn$ | $48 + 6\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
+|                                          | $70 < Pn \leq 400$ |    70     |       58        |       59        |             1.1              |
+|                                          |     $Pn > 400$     |    70     |       58        |       59        |             0.5              |
+| Chaudière bois bûche/plaquette 2004–2012 |    $Pn \leq 70$    |           | $57 + 6\log Pn$ | $58 + 6\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
+|                                          | $70 < Pn \leq 400$ |    70     |       68        |       69        |             1.1              |
+|                                          |     $Pn > 400$     |    70     |       68        |       69        |             0.5              |
+| Chaudière bois bûche/plaquette 2013–2017 |    $Pn \leq 70$    |           | $67 + 6\log Pn$ | $68 + 6\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
+|                                          | $70 < Pn \leq 400$ |    70     |       78        |       79        |             1.1              |
+|                                          |     $Pn > 400$     |    70     |       78        |       79        |             0.5              |
+| Chaudière bois bûche/plaquette 2018–2019 |    $Pn \leq 70$    |           | $80 + 2\log Pn$ | $77 + 3\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
+|                                          | $70 < Pn \leq 400$ |    70     |       84        |       83        |             1.1              |
+|                                          |     $Pn > 400$     |    70     |       84        |       83        |             0.5              |
+| Chaudière bois bûche/plaquette > 2019    |    $Pn \leq 20$    |           | $89 + 2\log Pn$ | $84 + 2\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
+|                                          | $20 < Pn \leq 70$  |           | $90 + 2\log Pn$ | $85 + 2\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
+|                                          | $70 < Pn \leq 400$ |    70     |       94        |       89        |             1.1              |
+|                                          |     $Pn > 400$     |    70     |       94        |       89        |             0.5              |
+| Chaudière bois granulés < 1978           |    $Pn \leq 70$    |           | $47 + 6\log Pn$ | $48 + 6\log Pn$ | $0{,}08 * Pn * Pn^{-0{,}27}$ |
+|                                          | $70 < Pn \leq 400$ |    70     |       58        |       59        |             1.8              |
+|                                          |     $Pn > 400$     |    70     |       58        |       59        |             1.1              |
+| Chaudière bois granulés 1978–1994        |    $Pn \leq 70$    |           | $47 + 6\log Pn$ | $48 + 6\log Pn$ | $0{,}07 * Pn * Pn^{-0{,}3}$  |
+|                                          | $70 < Pn \leq 400$ |    70     |       58        |       59        |             1.4              |
+|                                          |     $Pn > 400$     |    70     |       58        |       59        |             0.8              |
+| Chaudière bois granulés 1995–2003        |    $Pn \leq 70$    |           | $57 + 6\log Pn$ | $58 + 6\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
+|                                          | $70 < Pn \leq 400$ |    70     |       68        |       69        |             1.1              |
+|                                          |     $Pn > 400$     |    70     |       68        |       69        |             0.5              |
+| Chaudière bois granulés 2004–2012        |    $Pn \leq 70$    |           | $67 + 6\log Pn$ | $68 + 6\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
+|                                          | $70 < Pn \leq 400$ |    70     |       78        |       79        |             1.1              |
+|                                          |     $Pn > 400$     |    70     |       78        |       79        |             0.5              |
+| Chaudière bois granulés 2013–2019        |    $Pn \leq 70$    |           | $80 + 2\log Pn$ | $77 + 3\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
+|                                          | $70 < Pn \leq 400$ |    70     |       84        |       83        |             1.1              |
+|                                          |     $Pn > 400$     |    70     |       84        |       83        |             0.5              |
+| Chaudière bois granulés > 2019           |    $Pn \leq 20$    |           | $91 + 2\log Pn$ | $88 + 2\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
+|                                          | $20 < Pn \leq 70$  |           | $92 + 2\log Pn$ | $89 + 2\log Pn$ | $0{,}085 * Pn * Pn^{-0{,}4}$ |
+|                                          | $70 < Pn \leq 400$ |    70     |       96        |       93        |             1.1              |
+|                                          |     $Pn > 400$     |    70     |       96        |       93        |             0.5              |
 
 Si l'année d'installation de la chaudière bois n'est pas connue, elle sera considérée par défaut correspondre à l'année de construction du bâtiment.
 
@@ -488,7 +488,7 @@ Les valeurs des bases de données professionnelles peuvent aussi être utilisée
 
 Lorsque les puissances des générateurs à combustion individuels ne sont pas connues et pour les recommandations, il est possible d'en faire une estimation selon la méthode suivante :
 
-$$Pch = \frac{1{,}2 * GV * (19 - Tbase)}{1000 * 0{,}953}$$
+$$Pch = \frac{1{,}2 * GV * (19 - Tbase)}{1000 * 0{,}95^3}$$
 
 Avec :
 
@@ -498,7 +498,7 @@ Avec :
 
 Dans le cas de la réalisation d'un DPE à l'échelle de l'appartement, et lorsque celui-ci est alimenté par une installation collective, le calcul de la puissance nominale du générateur collectif $Pch_{immeuble}$ (kW) est :
 
-$$Pch_{immeuble} = \frac{1{,}2 * GV_{immeuble} * (19 - Tbase)}{1000 * 0{,}953}$$
+$$Pch_{immeuble} = \frac{1{,}2 * GV_{immeuble} * (19 - Tbase)}{1000 * 0{,}95^3}$$
 
 Avec :
 
@@ -510,7 +510,7 @@ $$GV_{immeuble} = GV_{appartement} * \frac{Sh_{immeuble}}{Sh_{appartement}}$$
 
 Dans le cas de la réalisation d'un DPE à l'échelle de l'appartement à partir des données de l'immeuble (voir §17.2.2), et lorsque le chauffage est individuel et géré de manière homogène, le calcul de la puissance nominale du générateur de chaque appartement $Pch$ (kW) est :
 
-$$Pch = \frac{1{,}2 * \dfrac{GV}{N} * (19 - Tbase)}{1000 * 0{,}953}$$
+$$Pch = \frac{1{,}2 * \dfrac{GV}{N} * (19 - Tbase)}{1000 * 0{,}95^3}$$
 
 Avec :
 
@@ -523,9 +523,9 @@ Si le générateur n'alimente qu'une partie du logement, il est nécessaire de p
 
 Dans le cas de 2 générateurs alimentant pour le premier une surface $Sh_1$ et pour le second une surface $Sh_2$ ($Sh_1 + Sh_2 = Sh$ avec $Sh$ la surface du logement) :
 
-$$Pch_1 = \frac{Sh_1}{Sh_{tot}} * \frac{1{,}2 * GV * (19 - Tbase)}{1000 * 0{,}953}$$
+$$Pch_1 = \frac{Sh_1}{Sh_{tot}} * \frac{1{,}2 * GV * (19 - Tbase)}{1000 * 0{,}95^3}$$
 
-$$Pch_2 = \frac{Sh_2}{Sh_{tot}} * \frac{1{,}2 * GV * (19 - Tbase)}{1000 * 0{,}953}$$
+$$Pch_2 = \frac{Sh_2}{Sh_{tot}} * \frac{1{,}2 * GV * (19 - Tbase)}{1000 * 0{,}95^3}$$
 
 Avec :
 

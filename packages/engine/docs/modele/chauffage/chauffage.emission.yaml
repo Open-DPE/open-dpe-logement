@@ -1,0 +1,254 @@
+chauffage . emission:
+  titre: Émission
+
+chauffage . emission . int:
+  titre: Facteur d'intermittence
+  type: nombre
+  valeur: i0 / (1 + 0.1 * (G - 1))
+  avec:
+    G: enveloppe . gv / (sh * hsp)
+    sh: batiment . surface reference
+    hsp: batiment . hauteur sous plafond reference
+
+chauffage . emission . i0:
+  titre: Coefficient d'intermittence
+  type: nombre
+  variations:
+    - si: systeme . generateur . type = systeme . generateur . type . convecteur bi jonction
+      alors:
+        valeur: i0 . 1 * 0.6 + i0 . 2 * 0.4
+        avec:
+          i0 . 1:
+            valeur forfaitaire:
+              table: chauffage . i0
+              valeur: i0
+              critères:
+                type_batiment: batiment . type
+                type_chauffage: systeme . type
+                type_emission: type
+                inertie: enveloppe . inertie
+                installation_collective: oui
+                comptage_individuel: systeme . installation . comptage individuel
+                regulation_terminale: systeme . regulation
+                type_programmation: systeme . programmation
+                type_generateur: systeme . generateur . type
+          i0 . 2:
+            valeur forfaitaire:
+              table: chauffage . i0
+              valeur: i0
+              critères:
+                type_batiment: batiment . type
+                type_chauffage: systeme . type
+                type_emission: type
+                inertie: enveloppe . inertie
+                installation_collective: non
+                comptage_individuel: systeme . installation . comptage individuel
+                regulation_terminale: systeme . regulation
+                type_programmation: systeme . programmation
+                type_generateur: systeme . generateur . type
+
+      sinon:
+        valeur forfaitaire:
+          table: chauffage . i0
+          valeur: i0
+          critères:
+            type_batiment: batiment . type
+            type_chauffage: systeme . type
+            type_emission: type
+            inertie: enveloppe . inertie
+            installation_collective: systeme . generateur . collectif
+            comptage_individuel: installation . comptage individuel
+            regulation_terminale: systeme . regulation
+            type_programmation: systeme . programmation
+            type_generateur: systeme . generateur . type
+
+chauffage . emission . ich:
+  titre: Inverse du rendement
+  type: nombre
+  variations:
+    - si: { est applicable: ich . 2 }
+      alors: ich . 1 * fut + ich . 2 * (1 - fut)
+      sinon: ich . 1
+  avec:
+    fut: chauffage . fut pac hybride
+
+chauffage . emission . ich . 1:
+  titre: Partie principale
+  type: nombre
+  valeur: 1 / (rd * re * rg * rr)
+  avec:
+    rd: systeme . rd
+    rg: systeme . rg . 1
+
+chauffage . emission . ich . 2:
+  titre: Partie secondaire
+  type: nombre
+  variations:
+    - si: systeme . generateur . est pac hybride
+      alors: 1 / (rd * re * rg * rr)
+      sinon: 0
+  avec:
+    rd: systeme . rd
+    rg: systeme . rg . 2
+
+chauffage . emission . re:
+  titre: Rendement d'émission
+  type: nombre
+  variations:
+    - si: type = type . radiateur
+      alors:
+        variations:
+          - si:
+              toutes ces conditions:
+                - systeme . generateur . label = systeme . generateur . label . nf performance
+                - une de ces conditions:
+                    - systeme . generateur . type = systeme . generateur . type . panneau rayonnant electrique
+                    - systeme . generateur . type = systeme . generateur . type . radiateur electrique
+            alors: 0.97
+            sinon: 0.95
+    - si: type = type . air souffle
+      alors: 0.95
+    - si: type = type . plancher chauffant
+      alors: 1
+    - si: type = type . plafond chauffant
+      alors: 0.98
+
+chauffage . emission . rr:
+  titre: Rendement de régulation
+  type: nombre
+  valeur forfaitaire:
+    table: chauffage . rr
+    valeur: rr
+    critères:
+      type_emission: type
+      type_generateur: systeme . generateur . type
+      label: systeme . generateur . label
+      reseau_collectif: systeme . installation . collective
+      regulation_terminale: systeme . installation . regulation terminale
+      robinet_thermostatique:
+        variations:
+          - si: { est défini: emetteur }
+            alors: emetteur . robinet thermostatique
+            sinon: null
+
+chauffage . emission . scop:
+  titre: Coefficient de performance énergétique saisonnier
+  type: nombre
+  applicable si: systeme . generateur . est pac
+  variations:
+    - si: { est défini: systeme . generateur . scop saisi }
+      alors: systeme . generateur . scop saisi
+      sinon:
+        valeur forfaitaire:
+          table: chauffage . scop
+          valeur: scop
+          critères:
+            zone_climatique: climat . zone climatique
+            type_generateur: systeme . generateur . type
+            type_emetteur: emetteur . type
+            annee_installation: systeme . generateur . annee installation
+
+chauffage . emission . tfonc30:
+  titre: Température de fonctionnement à 30%
+  type: nombre
+  unité: °C
+  applicable si:
+    une de ces conditions:
+      - systeme . generateur est chaudiere combustion
+      - systeme . generateur est poele bouilleur
+      - systeme . generateur est pac classique
+      - systeme . generateur est pac hybride
+  variations:
+    - si: { est défini: systeme . generateur . tfonc30 saisi }
+      alors: systeme . generateur . tfonc30 saisi
+      sinon:
+        valeur forfaitaire:
+          table: chauffage . tfonc30
+          valeur: tfonc30
+          critères:
+            type_generateur: systeme . generateur . type
+            temperature_distribution: temperature distribution
+            annee_installation_generateur: systeme . generateur . annee installation
+            annee_installation_emetteur:
+              variations:
+                - si: { est défini: emetteur }
+                  alors: emetteur . annee installation
+                  sinon: systeme . generateur . annee installation
+
+chauffage . emission . tfonc100:
+  titre: Température de fonctionnement à 100%
+  type: nombre
+  unité: °C
+  applicable si:
+    une de ces conditions:
+      - systeme . generateur est chaudiere combustion
+      - systeme . generateur est poele bouilleur
+      - systeme . generateur est pac classique
+      - systeme . generateur est pac hybride
+  variations:
+    - si: { est défini: systeme . generateur . tfonc100 saisi }
+      alors: systeme . generateur . tfonc100 saisi
+    - si: temperature distribution = temperature distribution . basse
+      alors:
+        variations:
+          - si: annee installation < 1981
+            alors: 60
+            sinon: 35
+    - si: temperature distribution = temperature distribution . moyenne
+      alors:
+        variations:
+          - si: annee installation < 1981
+            alors: 80
+          - si: annee installation <= 2000
+            alors: 70
+          - si: annee installation > 2000
+            alors: 60
+    - si: temperature distribution = temperature distribution . haute
+      alors:
+        variations:
+          - si: annee installation < 1981
+            alors: 80
+            sinon: 70
+  avec:
+    annee installation:
+      variations:
+        - si: { est défini: emetteur }
+          alors: emetteur . annee installation
+          sinon: systeme . generateur . annee installation
+
+chauffage . emission . type:
+  titre: Type
+  valeur forfaitaire:
+    table: chauffage . emission
+    valeur: type_emission
+    critères:
+      type_generateur: systeme . generateur . type
+      type_emetteur: emetteur . type
+      type_distribution: systeme . reseau . type distribution
+
+  une possibilité:
+    - radiateur
+    - air souffle
+    - plancher chauffant
+    - plafond chauffant
+  avec:
+    radiateur: "'radiateur'"
+    air souffle: "'air_souffle'"
+    plancher chauffant: "'plancher_chauffant'"
+    plafond chauffant: "'plafond_chauffant'"
+
+chauffage . emission . temperature distribution:
+  titre: Température de distribution
+  variations:
+    si: { est applicable: emetteur }
+    alors: emetteur . temperature distribution
+    sinon: emetteur . temperature distribution . haute
+
+chauffage . emission . systeme:
+  titre: Système
+  importe: chauffage . systeme
+
+chauffage . emission . emetteur:
+  titre: Émetteur
+  importe: chauffage . emetteur
+  applicable si: systeme . est central

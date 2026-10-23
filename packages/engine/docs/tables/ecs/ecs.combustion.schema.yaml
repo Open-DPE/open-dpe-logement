@@ -1,0 +1,68 @@
+id: ecs . combustion
+fields:
+  - name: type
+    title: Type de générateur
+    type: string
+    format: enums
+    x-enum: ecs:type-generateur
+    required: true
+  - name: energie
+    title: Énergie du générateur
+    type: string
+    format: enums
+    x-enum: energie
+    required: false
+  - name: mode_combustion
+    title: Mode de combustion
+    type: string
+    format: enums
+    x-enum: ecs:mode-combustion
+    required: false
+  - name: volume_stockage/gt
+    title: Volume de stockage (supérieur à) en litres
+    type: number
+    required: false
+  - name: volume_stockage/eq
+    title: Volume de stockage (égal à) en litres
+    type: number
+    required: false
+  - name: annee_installation/lte
+    title: Année d'installation du générateur (inférieure ou égale à)
+    type: integer
+    required: false
+  - name: annee_installation/gte
+    title: Année d'installation du générateur (supérieure ou égale à)
+    type: integer
+    required: false
+  - name: pn/lt
+    title: Puissance nominale (inférieure à) en kW
+    type: number
+    required: false
+  - name: pn/lte
+    title: Puissance nominale (inférieure ou égale à) en kW
+    type: number
+    required: false
+  - name: pn/gt
+    title: Puissance nominale (supérieure à) en kW
+    type: number
+    required: false
+  - name: pn/gte
+    title: Puissance nominale (supérieure ou égale à) en kW
+    type: number
+    required: false
+  - name: pn_max
+    title: Puissance nominale maximale en kW
+    type: number
+    required: false
+  - name: rpn
+    title: Rendement à pleine charge sur PCI (expression mathématique)
+    type: string
+    required: true
+  - name: qp0
+    title: Pertes à l'arrêt en kW (expression mathématique)
+    type: string
+    required: true
+  - name: pveilleuse
+    title: Puissance de la veilleuse en W
+    type: number
+    required: true

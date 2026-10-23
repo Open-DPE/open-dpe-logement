@@ -54,11 +54,11 @@ Pour un chauffe-eau gaz, les valeurs de $Pveil$, $QP0$, $Rpn$ sont données dans
 |            |       |      $Pn \leq 10$ kW      |                                |       $Pn > 10$ kW        |                                |                                        |
 | :--------: | :---: | :-----------------------: | :----------------------------: | :-----------------------: | :----------------------------: | :------------------------------------: |
 | Ancienneté |       | Rendement (PCI) $Rpn$ (%) | $QP0$ en % puissance nom. $Pn$ | Rendement (PCI) $Rpn$ (%) | $QP0$ en % puissance nom. $Pn$ | Puissance veilleuse (W) (si veilleuse) |
-| Avant 1981 |       |          70,0 %           |             4,0 %              |          70,0 %           |             4,0 %              |                  150                   |
-| 1981-1989  |       |          75,0 %           |             2,0 %              |          75,0 %           |             2,0 %              |                  120                   |
-| 1990-2000  |       |          81,0 %           |             1,2 %              |          82,0 %           |             1,2 %              |                  120                   |
-| 2001-2015  |       |          82,0 %           |             1,0 %              |          84,0 %           |             1,0 %              |                  100                   |
-| Après 2015 |       |          82,0 %           |             1,0 %              |          84,0 %           |             0,6 %              |                                        |
+| Avant 1981 |       |          70.0 %           |             4.0 %              |          70.0 %           |             4.0 %              |                  150                   |
+| 1981-1989  |       |          75.0 %           |             2.0 %              |          75.0 %           |             2.0 %              |                  120                   |
+| 1990-2000  |       |          81.0 %           |             1.2 %              |          82.0 %           |             1.2 %              |                  120                   |
+| 2001-2015  |       |          82.0 %           |             1.0 %              |          84.0 %           |             1.0 %              |                  100                   |
+| Après 2015 |       |          82.0 %           |             1.0 %              |          84.0 %           |             0.6 %              |                                        |
 
 Les valeurs des bases de données professionnelles peuvent aussi être utilisées pour les équipements récents ou recommandés.
 
@@ -105,15 +105,15 @@ Les performances des chauffe-eau thermodynamiques sont définies par des COP qui
 
 | COP — Zone H1 et H2                                      | Avant 2010 | 2010-2014 | À partir de 2015 |
 | :------------------------------------------------------- | :--------: | :-------: | :--------------: |
-| CET sur air extérieur ou ambiant (sur local non chauffé) |    2,0     |    2,2    |       2,5        |
-| CET sur air extrait                                      |    2,3     |    2,5    |       2,8        |
-| PAC double service                                       |    2,0     |    2,1    |       2,3        |
+| CET sur air extérieur ou ambiant (sur local non chauffé) |    2.0     |    2.2    |       2.5        |
+| CET sur air extrait                                      |    2.3     |    2.5    |       2.8        |
+| PAC double service                                       |    2.0     |    2.1    |       2.3        |
 
 | COP — Zone H3                                            | Avant 2010 | 2010-2014 | À partir de 2015 |
 | :------------------------------------------------------- | :--------: | :-------: | :--------------: |
-| CET sur air extérieur ou ambiant (sur local non chauffé) |    2,3     |    2,5    |       2,8        |
-| CET sur air extrait                                      |    2,3     |    2,5    |       2,9        |
-| PAC double service                                       |    2,3     |    2,4    |       2,6        |
+| CET sur air extérieur ou ambiant (sur local non chauffé) |    2.3     |    2.5    |       2.8        |
+| CET sur air extrait                                      |    2.3     |    2.5    |       2.9        |
+| PAC double service                                       |    2.3     |    2.4    |       2.6        |
 
 Pour le chauffe-eau thermodynamique, la performance des ballons est prise en compte dans le COP.
 

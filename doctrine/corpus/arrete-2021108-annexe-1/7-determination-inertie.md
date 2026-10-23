@@ -36,7 +36,7 @@ Une paroi verticale est dite lourde si elle remplit l’une ou l’autre des con
   - Bloc agglo béton 11 cm ou plus,
   - Bloc perforé en béton (ou autres matériaux lourds) 10 cm ou plus,
   - Bloc creux béton 11 cm ou plus,
-  - Brique pleine ou perforée 10,5 cm ou plus,
+  - Brique pleine ou perforée 10.5 cm ou plus,
   - Tout matériau ancien lourd (pierre, brique ancienne, terre, pisée, …),
   - Mur sandwich (béton / isolant / béton).
 
@@ -46,7 +46,7 @@ Une paroi verticale est dite lourde si elle remplit l’une ou l’autre des con
   - Environ les trois quarts des murs de cloisonnement intérieur lourds, réalisés en :
     - Béton plein de 7 cm minimum,
     - Bloc de béton creux ou perforé (ou autres matériaux lourds) de 10 cm minimum,
-    - Brique pleine ou perforée de 10,5 cm minimum,
+    - Brique pleine ou perforée de 10.5 cm minimum,
     - Autre brique de 15 cm minimum avec un enduit plâtre sur chaque face.
 
 Les murs inconnus sont considérés à faible inertie.

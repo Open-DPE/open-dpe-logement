@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import * as models from "@open-dpe-logement/models";
+import * as models from "@open-dpe-logement/schemas";
 import { engine } from "../../src/index.js";
 
 const DIAGNOSTIC = {

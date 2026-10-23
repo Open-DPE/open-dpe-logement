@@ -1,0 +1,296 @@
+enveloppe . mur:
+  titre: Mur
+
+enveloppe . mur . dp:
+  titre: Déperdition thermique
+  type: nombre
+  unité: W/K
+  valeur: sdep * u * b
+
+enveloppe . mur . sdep:
+  titre: Surface déperditive
+  type: nombre
+  unité: m²
+  variations:
+    - si: mitoyennete = enveloppe . paroi . mitoyennete . local residentiel
+      alors: 0
+      sinon: surface
+
+enveloppe . mur . b:
+  titre: Coefficient de réduction des déperditions thermiques
+  valeur: enveloppe . paroi . b
+  contexte:
+    enveloppe . paroi . b . mitoyennete: mitoyennete
+    enveloppe . paroi . b . bver: bver
+    enveloppe . paroi . b . local non chauffe: local non chauffe
+
+enveloppe . mur . bver:
+  titre: Coefficient de réduction des déperditions thermiques en présence d'un espace tampon solarisé
+  type: nombre
+  applicable si: { est défini: espace tampon solarise }
+  valeur: enveloppe . paroi . bver
+  contexte:
+    enveloppe . paroi . bver . espace tampon solarise: espace tampon solarise
+    enveloppe . paroi . bver . isolation: isolation . defaut
+
+enveloppe . mur . u:
+  titre: Coefficient de transmission thermique du mur
+  type: nombre
+  unité: W/m².K
+  variations:
+    - si: { est défini: u saisi }
+      alors: u saisi
+    - si:
+        toutes ces conditions:
+          - est applicable: isolation . resistance
+          - est défini: isolation . resistance
+          - isolation . resistance > 0
+      alors: 1 / (1 / u0 + isolation . resistance)
+    - si:
+        toutes ces conditions:
+          - est applicable: isolation . epaisseur
+          - est défini: isolation . epaisseur
+      alors: 1 / (1 / u0 + isolation . epaisseur / 1000 / 0.04)
+  par défaut:
+    le minimum de:
+      - u0
+      - valeur forfaitaire:
+          table: enveloppe . mur . u
+          valeur: u
+          critères:
+            zone_climatique: climat . zone climatique
+            effet_joule: chauffage . effet joule
+            annee_construction_isolation:
+              variations:
+                - si: { est applicable: annee isolation }
+                  alors: annee isolation
+                - si: annee construction <= 1974
+                  alors: 1976
+                  sinon: annee construction
+
+enveloppe . mur . u0:
+  titre: Coefficient de transmission thermique du mur non isolé
+  type: nombre
+  unité: W/m².K
+  valeur: u0 saisi
+  par défaut:
+    le minimum de:
+      - 2.5
+      - somme:
+          - enveloppe . mur . u0 . composants
+          - enveloppe . mur . u0 . enduit isolant
+          - enveloppe . mur . u0 . doublage
+
+enveloppe . mur . u saisi:
+  titre: Coefficient de transmission thermique du mur connu et justifié
+  type: nombre
+  unité: W/m².K
+
+enveloppe . mur . u0 saisi:
+  titre: Coefficient de transmission thermique du mur non isolé saisi
+  type: nombre
+  unité: W/m².K
+
+# https://github.com/Open-DPE/open-dpe-logement/issues/47
+enveloppe . mur . u0 . composants:
+  titre: Coefficient de transmission thermique des composants
+  type: nombre
+  unité: W/m².K
+  par défaut: 2.5
+  somme:
+    - chaque: composant
+      dans: enveloppe . mur . composants
+      valeur: 1 / composant . u0
+
+enveloppe . mur . u0 . resistance enduit isolant:
+  titre: Résistance thermique de l'enduit isolant
+  type: nombre
+  unité: m².K/W
+  par défaut: 0
+  variations:
+    - si:
+      toutes ces conditions:
+        - enduit isolant
+        - paroi ancienne
+      alors: 0.7
+      sinon: 0
+
+enveloppe . mur . u0 . resistance doublage:
+  titre: Résistance thermique du doublage
+  type: nombre
+  unité: m².K/W
+  par défaut: 0
+  variations:
+    - si: doublage = enveloppe . mur . doublage . sans
+      alors: 0
+    - si: doublage = enveloppe . mur . doublage . indetermine
+      alors: 0.1
+    - si: doublage = enveloppe . mur . doublage . lame air < 15mm
+      alors: 0.1
+    - si: doublage = enveloppe . mur . doublage . lame air >= 15mm
+      alors: 0.21
+    - si: doublage = enveloppe . mur . doublage . connu
+      alors: 0.21
+      sinon: 0
+
+enveloppe . mur . paroi ancienne:
+  titre: Paroi ancienne
+  type: booléen
+  par défaut: non
+  variations:
+    - si: materiaux anciens = 0
+      alors: non
+      sinon: oui
+  avec:
+    materiaux anciens:
+      somme:
+        - chaque: composition
+          dans: enveloppe . mur . compositions
+          variations:
+            - si: composition . materiau ancien = oui
+              alors: 1
+              sinon: 0
+
+enveloppe . mur . surface:
+  titre: Surface
+  type: nombre
+  unité: m²
+
+enveloppe . mur . mitoyennete:
+  titre: Mitoyenneté
+  une possibilité:
+    - enveloppe . paroi . exterieur
+    - enveloppe . paroi . enterre
+    - enveloppe . paroi . vide sanitaire
+    - enveloppe . paroi . terre plein
+    - enveloppe . paroi . sous sol non chauffe
+    - enveloppe . paroi . local non chauffe
+    - enveloppe . paroi . local non residentiel
+    - enveloppe . paroi . local residentiel
+    - enveloppe . paroi . local non accessible
+
+enveloppe . mur . doublage:
+  titre: Doublage
+  une possibilité:
+    - sans
+    - indetermine
+    - lame air < 15mm
+    - lame air >= 15mm
+    - connu
+  avec:
+    sans: sans_doublage
+    indetermine: indetermine
+    lame air < 15mm: lame_air_inferieur_15mm
+    lame air >= 15mm: lame_air_superieur_15mm
+    connu: materiaux_connu
+
+enveloppe . mur . composants:
+  titre: Liste des composants
+  type: liste
+  contient: enveloppe . mur . composant
+
+enveloppe . mur . composant:
+  titre: Structure
+
+enveloppe . mur . composant . materiau:
+  titre: Matériau
+  type: texte
+
+enveloppe . mur . composant . materiau ancien:
+  titre: Matériau ancien
+  type: booléen
+  par défaut: non
+
+enveloppe . mur . composant . epaisseur:
+  titre: Epaisseur
+  type: nombre
+  unité: mm
+
+enveloppe . mur . composant . u0 saisi:
+  titre: Coefficient de transmission thermique saisi du composant
+  type: nombre
+  unité: W/m².K
+
+# https://github.com/Open-DPE/open-dpe-logement/issues/41
+enveloppe . mur . composant . u0:
+  titre: Coefficient de transmission thermique du composant
+  type: nombre
+  unité: W/m².K
+  variations:
+    - si: { est defini: u0 saisi }
+      alors: u0 saisi
+      sinon:
+        valeur forfaitaire:
+          table: enveloppe . mur . u0
+          valeur: u0
+          critères:
+            materiau: materiau
+            epaisseur: epaisseur
+            annee_construction: enveloppe . mur . annee_construction
+
+enveloppe . mur . enduit isolant:
+  titre: Enduit isolant
+  type: booléen
+  par défaut: non
+
+enveloppe . mur . isolation:
+  titre: Isolation
+  type: booléen
+
+enveloppe . mur . isolation . defaut:
+  titre: Isolation par défaut
+  type: booléen
+  valeur: isolation
+  par défaut: annee construction >= 1975
+
+enveloppe . mur . isolation . type:
+  titre: Type d'isolation
+  applicable si: isolation
+  une possibilité:
+    - enveloppe . paroi . type isolation . iti
+    - enveloppe . paroi . type isolation . ite
+    - enveloppe . paroi . type isolation . itr
+    - enveloppe . paroi . type isolation . iti ite
+    - enveloppe . paroi . type isolation . itr iti
+    - enveloppe . paroi . type isolation . itr ite
+    - enveloppe . paroi . type isolation . itr iti ite
+
+enveloppe . mur . isolation . annee installation:
+  titre: Année d'isolation
+  type: nombre
+  applicable si: isolation
+
+enveloppe . mur . isolation . epaisseur:
+  titre: Epaisseur de l'isolation
+  type: nombre
+  unité: mm
+  applicable si: isolation
+
+enveloppe . mur . isolation . resistance:
+  titre: Résistance thermique de l'isolation
+  type: nombre
+  unité: m².K/W
+  applicable si: isolation
+
+enveloppe . mur . annee construction:
+  titre: Année de construction
+  type: nombre
+  par défaut:
+    variations:
+      - si: { est defini: annee renovation }
+        alors: annee renovation
+        sinon: batiment . annee construction
+
+enveloppe . mur . annee renovation:
+  titre: Année de rénovation
+  type: nombre
+
+enveloppe . mur . local non chauffe:
+  titre: Local non chauffé
+  applicable si: mitoyennete = enveloppe . paroi . mitoyennete . local non chauffe
+  importe: enveloppe . local non chauffe
+
+enveloppe . mur . espace tampon solarise:
+  titre: Espace tampon solarisé
+  applicable si: mitoyennete = enveloppe . paroi . mitoyennete . local non chauffe
+  importe: enveloppe . espace tampon solarise

@@ -1,0 +1,49 @@
+{
+  "name": "@open-dpe-logement/client",
+  "version": "1.0.0",
+  "description": "Client Open DPE Logement",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check-types": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "keywords": [
+    "dpe",
+    "diagnostic",
+    "energie",
+    "3cl",
+    "client",
+    "typescript"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/open-dpe/open-dpe-logement"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@open-dpe-logement/ademe-client": "*",
+    "@open-dpe-logement/ademe-models": "*",
+    "@open-dpe-logement/ademe-parser": "*",
+    "@open-dpe-logement/engine": "*",
+    "@open-dpe-logement/import": "*",
+    "@open-dpe-logement/models": "*"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.6"
+  }
+}

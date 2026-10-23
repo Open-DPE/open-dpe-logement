@@ -1,0 +1,40 @@
+ventilation:
+  titre: Ventilation
+
+ventilation . installations:
+  titre: Liste des installations
+  type: liste
+  element: ventilation . installation
+
+ventilation . installation:
+  titre: Installation de ventilation
+
+ventilation . installation . id:
+  titre: Identifiant de l'installation
+  type: texte
+  format: uuid
+
+ventilation . installation . description:
+  titre: Description de l'installation
+  type: texte
+
+ventilation . installation . surface:
+  titre: Surface de l'installation
+  type: nombre
+  unite: m²
+
+ventilation . installation . type:
+  titre: Type d'installation
+  type: texte
+
+ventilation . installation . annee_installation:
+  titre: Année d'installation
+  type: nombre
+
+ventilation . installation . installation_collective:
+  titre: Installation collective
+  type: booléen
+
+ventilation . installation . echangeur_thermique:
+  titre: Échangeur thermique
+  type: booléen

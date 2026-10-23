@@ -1,0 +1,57 @@
+refroidissement . systeme:
+  titre: Système de refroidissement
+  description: Système associé à un générateur
+
+refroidissement . systeme . consommations:
+  titre: Consommations
+  type: liste
+  valeur:
+    - valeur: consommation
+      contexte:
+        consommation . cef: cfr
+        consommation . energie: energie
+        consommation . usage: usage . refroidissement
+        consommation . usage enr: production . usage . refroidissement
+    - valeur: consommation
+      contexte:
+        consommation . cef: caux . dist
+        consommation . energie: energie . electricite
+        consommation . usage: usage . auxiliaires
+        consommation . usage enr: production . usage . auxiliaires distribution
+
+refroidissement . systeme . cfr:
+  titre: Consommations de refroidissement du générateur de refroidissement
+  type: nombre
+  unité: kWh/an
+  valeur: 0.9 * (bfr / eer) * rdim * ratio couverture;
+  avec:
+    bfr: installation . bfr
+    eer: generateur . eer
+    ratio couverture: refroidissement . ratio couverture
+
+# https://github.com/dpe-audit/dpe-logement/issues/38
+refroidissement . systeme . caux:
+  titre: Consommations des auxiliaires de refroidissement
+  type: nombre
+  unité: kWh/an
+  valeur: 0
+
+refroidissement . systeme . caux . dist:
+  titre: Consommations des auxiliaires de distribution
+  type: nombre
+  unité: kWh/an
+  valeur: 0
+
+refroidissement . systeme . rdim:
+  titre: Ratio de dimensionnement du système de refroidissement
+  type: nombre
+  valeur: refroidissement . systeme . rdim * (1 / n)
+  avec:
+    n:
+      taille: refroidissement . systeme . systemes
+
+refroidissement . systeme . generateur:
+  importe: refroidissement . generateur
+
+refroidissement . systeme . installation:
+  importe: refroidissement . installation

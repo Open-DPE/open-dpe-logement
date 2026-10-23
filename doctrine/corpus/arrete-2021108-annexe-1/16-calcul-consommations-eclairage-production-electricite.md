@@ -13,7 +13,7 @@ $$Cecl_j = \frac{C * Pecl * Nh_j}{1000}$$
 Avec :
 
 - $C$ : coefficient correspondant au taux d'utilisation de l'éclairage en l'absence d'éclairage naturel. Il prend la valeur de 0.9 pour une commande de l'éclairage par interrupteur (considéré dans les logements).
-- $Pecl$ : puissance d'éclairage conventionnelle, égale à 1,4 W/m2
+- $Pecl$ : puissance d'éclairage conventionnelle, égale à 1.4 W/m2
 - $Nh_j$ : nombre d'heures de fonctionnement de l'éclairage sur le mois j (h)
 
 Pour chaque zone climatique, les heures de lever et de coucher du soleil sont croisées avec les heures d'occupation où l'éclairage peut être nécessaire. Il en ressort pour chaque zone climatique et pour chaque mois le nombre moyen d'heure d'éclairage journalier :
@@ -37,18 +37,18 @@ Ainsi, le nombre d'heures de fonctionnement de l'éclairage sur le mois j est :
 
 |   Mois    |  H1a  |  H1b  |  H1c  |  H2a  |  H2b  |  H2c  |  H2d  |  H3   |
 | :-------: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-|  Janvier  |  217  |  186  |  186  |  217  |  217  |  186  |  186  |  18   |
-|  Février  |  168  |  168  |  168  |  168  |  168  |  168  |  168  |  16   |
-|   Mars    |  155  |  155  |  155  |  155  |  155  |  155  |  155  |  15   |
-|   Avril   |  90   |  90   |  90   |  90   |  90   |  120  |  120  |  12   |
+|  Janvier  |  217  |  186  |  186  |  217  |  217  |  186  |  186  |  186  |
+|  Février  |  168  |  168  |  168  |  168  |  168  |  168  |  168  |  168  |
+|   Mars    |  155  |  155  |  155  |  155  |  155  |  155  |  155  |  155  |
+|   Avril   |  90   |  90   |  90   |  90   |  90   |  120  |  120  |  120  |
 |    Mai    |  62   |  62   |  62   |  62   |  62   |  62   |  62   |  62   |
 |   Juin    |  30   |  30   |  30   |  30   |  30   |  60   |  60   |  60   |
 |  Juillet  |  31   |  31   |  62   |  31   |  62   |  62   |  62   |  62   |
 |   Août    |  93   |  93   |  93   |  93   |  93   |  93   |  93   |  93   |
-| Septembre |  120  |  120  |  120  |  120  |  120  |  150  |  150  |  12   |
-|  Octobre  |  186  |  186  |  186  |  186  |  186  |  186  |  186  |  18   |
-| Novembre  |  180  |  180  |  180  |  180  |  180  |  180  |  180  |  15   |
-| Décembre  |  168  |  144  |  144  |  168  |  168  |  144  |  144  |  14   |
+| Septembre |  120  |  120  |  120  |  120  |  120  |  150  |  150  |  120  |
+|  Octobre  |  186  |  186  |  186  |  186  |  186  |  186  |  186  |  186  |
+| Novembre  |  180  |  180  |  180  |  180  |  180  |  180  |  180  |  150  |
+| Décembre  |  168  |  144  |  144  |  168  |  168  |  144  |  144  |  144  |
 |   Total   | 1500  | 1445  | 1476  | 1500  | 1531  | 1566  | 1566  | 1506  |
 
 ### 16.2 Production d’électricité
@@ -73,7 +73,7 @@ Avec :
 - $Nm$ : nombre de modules.
 - $r$ : rendement moyen des modules = 17%
 - $Epv_j$ : ensoleillement en kWh/m² pour le mois j (voir partie 18.2)
-- $C$ : coefficient de perte = 0,86
+- $C$ : coefficient de perte = 0.86
 - $k_i$ : coefficient de pondération prenant en compte l’altération par rapport à l’orientation optimale (30° au Sud) des panneaux photovoltaïques i :
 
 |  $k_{i}$  | ≤ 15° | 15° < ≤ 45° | 45° < ≤ 75° | > 75° |
@@ -144,7 +144,7 @@ $Celec\_tot\_aux\_vent$ : consommation annuelle d’électricité pour les auxil
 
 $Celec\_tot\_aux\_dist$ : consommation annuelle d’électricité pour les auxiliaires de distribution (kWhef/(m².an)) :
 
-$$Celec\_tot\_aux\_dist = Caux\_dist\_ch + Caux\_dist\_fr 9 Caux\_dist\_ecs$$
+$$Celec\_tot\_aux\_dist = Caux\_dist\_ch + Caux\_dist\_fr + Caux\_dist\_ecs$$
 
 - $Caux\_dist\_ch$ : consommation annuelle d’électricité pour les auxiliaires de distribution de l’installation de chauffage (kWhef/(m².an))
 - $Caux\_dist\_fr$ : consommation annuelle d’électricité pour les auxiliaires de distribution de l’installation de refroidissement (kWhef/(m².an))

@@ -6,8 +6,6 @@ import * as v23 from "./v2.3.js";
 import * as v24 from "./v2.4.js";
 import * as v25 from "./v2.5.js";
 
-export * as enums from "./enums.js";
-
 export { v20, v21, v22, v23, v24, v25 };
 
 export const Audit = z.union([
@@ -20,6 +18,28 @@ export const Audit = z.union([
 ]);
 
 export type Audit = z.infer<typeof Audit>;
+
+export const AuditLogement = z.union([
+	v20.AuditLogement,
+	v21.AuditLogement,
+	v22.AuditLogement,
+	v23.AuditLogement,
+	v24.AuditLogement,
+	v25.AuditLogement,
+]);
+
+export type AuditLogement = z.infer<typeof AuditLogement>;
+
+export const AuditImmeuble = z.union([
+	v20.AuditImmeuble,
+	v21.AuditImmeuble,
+	v22.AuditImmeuble,
+	v23.AuditImmeuble,
+	v24.AuditImmeuble,
+	v25.AuditImmeuble,
+]);
+
+export type AuditImmeuble = z.infer<typeof AuditImmeuble>;
 
 export type Adresse =
 	| v20.Adresse
@@ -52,14 +72,6 @@ export type LogementVisite =
 	| v23.LogementVisite
 	| v24.LogementVisite
 	| v25.LogementVisite;
-
-export type DpeImmeuble =
-	| v20.DpeImmeuble
-	| v21.DpeImmeuble
-	| v22.DpeImmeuble
-	| v23.DpeImmeuble
-	| v24.DpeImmeuble
-	| v25.DpeImmeuble;
 
 export type DescriptionDuBien =
 	| v20.DescriptionDuBien
@@ -160,12 +172,7 @@ export type BaieEts =
 export type Ets = v20.Ets | v21.Ets | v22.Ets | v23.Ets | v24.Ets | v25.Ets;
 
 export type Porte =
-	| v20.Porte
-	| v21.Porte
-	| v22.Porte
-	| v23.Porte
-	| v24.Porte
-	| v25.Porte;
+	v20.Porte | v21.Porte | v22.Porte | v23.Porte | v24.Porte | v25.Porte;
 
 export type MasqueLointainNonHomogene =
 	| v20.MasqueLointainNonHomogene
@@ -338,12 +345,7 @@ export type EmissionGes =
 	| v25.EmissionGes;
 
 export type Cout =
-	| v20.Cout
-	| v21.Cout
-	| v22.Cout
-	| v23.Cout
-	| v24.Cout
-	| v25.Cout;
+	v20.Cout | v21.Cout | v22.Cout | v23.Cout | v24.Cout | v25.Cout;
 
 export type ProductionElectricite =
 	| v20.ProductionElectricite
@@ -378,20 +380,10 @@ export type QualiteIsolation =
 	| v25.QualiteIsolation;
 
 export type Sortie =
-	| v20.Sortie
-	| v21.Sortie
-	| v22.Sortie
-	| v23.Sortie
-	| v24.Sortie
-	| v25.Sortie;
+	v20.Sortie | v21.Sortie | v22.Sortie | v23.Sortie | v24.Sortie | v25.Sortie;
 
 export type Meteo =
-	| v20.Meteo
-	| v21.Meteo
-	| v22.Meteo
-	| v23.Meteo
-	| v24.Meteo
-	| v25.Meteo;
+	v20.Meteo | v21.Meteo | v22.Meteo | v23.Meteo | v24.Meteo | v25.Meteo;
 
 export type CaracteristiqueGenerale =
 	| v20.CaracteristiqueGenerale

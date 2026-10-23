@@ -211,10 +211,10 @@ Les rendements de distribution sont donnés pour une année complète.
 
 #### 11.5.1 Installation individuelle
 
-| Production en volume habitable | Production hors volume habitable |       |
-| :----------------------------: | :------------------------------: | :---: |
-|  Pièces alimentées contiguës   | Pièces alimentées non contiguës  |       |
-|              0,93              |               0,87               | 0,83  |
+| Production en volume habitable |                                 | Production hors volume habitable |
+| :----------------------------: | :-----------------------------: | :------------------------------: |
+|  Pièces alimentées contiguës   | Pièces alimentées non contiguës |                                  |
+|              0.93              |              0.87               |               0.83               |
 
 Les pièces considérées sont les salles de bain et les cuisines. S'il existe plusieurs salles de bain en plus de la cuisine, il faut vérifier leur contigüité verticale ou horizontale.
 
@@ -224,9 +224,9 @@ Les pièces alimentées sont considérées contiguës lorsqu'elles ont une paroi
 
 | Rendement de distribution $Rd$      | Pièces alimentées contiguës | Pièces alimentées non contiguës |
 | :---------------------------------- | :-------------------------: | :-----------------------------: |
-| Réseau collectif non isolé          |            0,28             |              0,26               |
-| Réseau collectif isolé sans traçage |            0,55             |              0,52               |
-| Réseau collectif isolé avec traçage |            0,83             |                                 |
+| Réseau collectif non isolé          |            0.28             |              0.26               |
+| Réseau collectif isolé sans traçage |            0.55             |              0.52               |
+| Réseau collectif isolé avec traçage |            0.83             |              0.83               |
 
 ### 11.6 Rendement de stockage de l'ECS
 
@@ -274,10 +274,10 @@ Avec :
 |                        |                          | Volume du ballon (litres) |                  |                  |         |
 | :--------------------- | :----------------------- | :-----------------------: | :--------------: | :--------------: | :-----: |
 |                        |                          |        $\leq 100$         | $100 < \leq 200$ | $200 < \leq 300$ | $> 300$ |
-| Chauffe-eau horizontal |                          |           0,39            |       0,33       |       0,30       |  0,30   |
-| Chauffe-eau vertical   | Autres ou inconnue       |           0,32            |       0,23       |       0,22       |  0,22   |
-|                        | Catégorie B ou 2 étoiles |           0,27            |       0,22       |       0,20       |  0,18   |
-|                        | Catégorie C ou 3 étoiles |           0,25            |       0,20       |       0,18       |  0,16   |
+| Chauffe-eau horizontal |                          |           0.39            |       0.33       |       0.30       |  0.30   |
+| Chauffe-eau vertical   | Autres ou inconnue       |           0.32            |       0.23       |       0.22       |  0.22   |
+|                        | Catégorie B ou 2 étoiles |           0.27            |       0.22       |       0.20       |  0.18   |
+|                        | Catégorie C ou 3 étoiles |           0.25            |       0.20       |       0.18       |  0.16   |
 
 #### 11.6.3 Rendement de stockage
 

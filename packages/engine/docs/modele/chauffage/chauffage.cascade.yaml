@@ -1,0 +1,50 @@
+chauffage . cascade:
+  titre: Cascade de générateurs
+
+chauffage . cascade . priorite:
+  titre: Priorité des générateurs
+  type: booléen
+
+chauffage . cascade . pn:
+  titre: Puissance totale de la cascade
+  type: nombre
+  unité: kW
+  somme:
+    - chaque: generateur
+      dans: generateurs
+      valeur: generateur . pn
+
+chauffage . cascade . pn 1:
+  titre: Puissance du premier générateur en cascade
+  type: nombre
+  unité: kW
+  valeur: pn * (generateur 1 . pn / (generateur 1 . pn + generateur 2 . pn));
+
+chauffage . cascade . pn 2:
+  titre: Puissance du second générateur en cascade
+  type: nombre
+  unité: kW
+  valeur: pn * (generateur 2 . pn / (generateur 1 . pn + generateur 2 . pn));
+
+chauffage . cascade . prel 1:
+  titre: Puissance relative du premier générateur en cascade
+  type: nombre
+  valeur: pn 1 / (pn 1 + pn 2)
+
+chauffage . cascade . prel 2:
+  titre: Puissance relative du second générateur en cascade
+  type: nombre
+  valeur: pn 2 / (pn 1 + pn 2)
+
+chauffage . cascade . generateur 1:
+  importe: chauffage . generateur
+
+chauffage . cascade . generateur 2:
+  importe: chauffage . generateur
+
+chauffage . cascade . generateurs:
+  titre: Générateurs en cascade
+  description: Classement par ordre de priorité.
+  type: liste
+  minimum: 2
+  contient: chauffage . generateur

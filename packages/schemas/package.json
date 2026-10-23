@@ -1,7 +1,7 @@
 {
   "name": "@open-dpe-logement/schemas",
-  "description": "Schémas de données publique au format JSON Schema",
   "version": "1.0.0",
+  "description": "Schémas de données publiques",
   "type": "module",
   "exports": {
     ".": {
@@ -14,9 +14,6 @@
   ],
   "sideEffects": false,
   "scripts": {
-    "generate": "node scripts/generate.mjs",
-    "prepare": "npm run generate",
-    "prebuild": "npm run generate",
     "build": "tsc -p tsconfig.json",
     "check-types": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"
@@ -36,11 +33,11 @@
   "publishConfig": {
     "access": "public"
   },
-  "dependencies": {},
   "devDependencies": {
-    "@hyperjump/json-schema": "^1.17.6",
-    "@types/js-yaml": "^4.0.9",
-    "js-yaml": "^4.1.1",
     "vitest": "^4.1.6"
+  },
+  "dependencies": {
+    "uuid": "^14.0.2",
+    "zod": "^4.5.4"
   }
 }

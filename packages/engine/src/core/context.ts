@@ -1,125 +1,66 @@
-import { common, diagnostic } from "@open-dpe-logement/models";
-import { REGISTRY } from "./registry.js";
-import type { Namespace, Key, Item, RuleReturn, RuleArgs } from "./registry.js";
-import { Cache } from "./cache.js";
+import type { diagnostic } from "@open-dpe-logement/schemas";
+import { Scenario } from "../types/index.js";
+import type { Context, Scope } from "../core.js";
+import type { TableRepository } from "../tables/index.js";
+import { registry } from "../registry.js";
+import { Cache, cacheKey } from "./cache.js";
 
-export type Thunk<T> = () => T;
+type Props = {
+	situation: diagnostic.Diagnostic;
+	tableRepository: TableRepository;
+	scenario?: Scenario;
+};
 
-export interface Context {
-	readonly diagnostic: diagnostic.Diagnostic;
-	readonly scenario: common.Scenario;
+type AnyRule = (ctx: Context, scope: Scope | undefined) => unknown;
 
-	register<N extends Namespace, K extends Key<N>>(
-		ns: N,
-		key: K,
-		thunk: Thunk<RuleReturn<N, K>>,
-	): RuleReturn<N, K>;
-
-	register<N extends Namespace, K extends Key<N>>(
-		ns: N,
-		key: K,
-		item: Item,
-		thunk: Thunk<RuleReturn<N, K>>,
-	): RuleReturn<N, K>;
-
-	resolve<N extends Namespace, K extends Key<N>>(
-		ns: N,
-		key: K,
-	): RuleReturn<N, K>;
-
-	resolve<N extends Namespace, K extends Key<N>>(
-		ns: N,
-		key: K,
-		...args: RuleArgs<N, K>
-	): RuleReturn<N, K>;
-
-	once<T>(ns: Namespace, key: string, fn: Thunk<T>): T;
-	once<T>(ns: Namespace, key: string, item: Item, fn: Thunk<T>): T;
-
-	log(): Map<string, unknown>;
+/** Contexte d'évaluation enrichi du journal des valeurs calculées. */
+export interface EngineContext extends Context {
+	/** Valeurs calculées, indexées par `règle` ou `règle [scope]`. */
+	log(): ReadonlyMap<string, unknown>;
 }
 
-export function createContext(
-	diagnostic: diagnostic.Diagnostic,
-	scenario: common.Scenario = common.Scenario.enum.conventionnel,
-): Context {
+/**
+ * Contexte d'évaluation d'une situation : chaque règle du registre est
+ * évaluée à la demande (`get`), une seule fois par couple (règle, scope).
+ */
+export function createContext(props: Props): EngineContext {
 	const cache = new Cache();
-	const pending = new Set<string>();
+	// Pile des règles en cours d'évaluation, pour la détection de cycles.
+	const pending: string[] = [];
 
-	function buildKey(ns: string, key: string, item?: Item): string {
-		return item ? `${ns}:${key}:${item.id}` : `${ns}:${key}`;
-	}
+	const context: EngineContext = {
+		annee: new Date().getFullYear(),
+		situation: props.situation,
+		scenario: props.scenario ?? Scenario.conventionnel,
+		tableRepository: props.tableRepository,
 
-	const ctx: Context = {
-		diagnostic,
-		scenario,
+		get(rule, ...args) {
+			const scope = (args as unknown[])[0] as Scope | undefined;
+			const key = cacheKey(rule, scope);
 
-		register<N extends Namespace, K extends Key<N>>(
-			ns: N,
-			key: K,
-			itemOrThunk: Item | Thunk<RuleReturn<N, K>>,
-			thunk?: Thunk<RuleReturn<N, K>>,
-		): RuleReturn<N, K> {
-			const item = typeof itemOrThunk === "function" ? undefined : itemOrThunk;
-			const fn = typeof itemOrThunk === "function" ? itemOrThunk : thunk!;
-			const cacheKey = buildKey(String(ns), String(key), item);
+			if (cache.has(key)) return cache.get(key);
 
-			// Déjà calculé
-			if (cache.has(String(ns), String(key), item)) {
-				return cache.get(String(ns), String(key), item);
-			}
-
-			// Cycle détecté
-			if (pending.has(cacheKey)) {
+			if (pending.includes(key)) {
 				throw new Error(
-					`[Context] Cycle détecté : "${cacheKey}"\n` +
-						`Pile : ${[...pending].join(" → ")}`,
+					`[Context] Cycle détecté : ${[...pending, key].join(" → ")}`,
 				);
 			}
 
-			// Calcul
-			pending.add(cacheKey);
-			const result = fn();
-			pending.delete(cacheKey);
-			cache.set(String(ns), String(key), item, result);
+			const fn = registry[rule] as AnyRule | undefined;
+			if (!fn) throw new Error(`[Context] Règle inconnue : "${rule}"`);
 
-			return result;
-		},
-
-		resolve<N extends Namespace, K extends Key<N>>(
-			ns: N,
-			key: K,
-			...args: RuleArgs<N, K>
-		): RuleReturn<N, K> {
-			const rule = REGISTRY[ns][key] as (
-				ctx: Context,
-				...rest: unknown[]
-			) => unknown;
-
-			return rule(this, ...args) as RuleReturn<N, K>;
-		},
-
-		once<T>(
-			ns: Namespace,
-			key: string,
-			itemOrFn: Item | Thunk<T>,
-			fn?: Thunk<T>,
-		): T {
-			const item = typeof itemOrFn === "function" ? undefined : itemOrFn;
-			const fnToCall = typeof itemOrFn === "function" ? itemOrFn : fn!;
-
-			if (cache.has(ns, key, item)) {
-				return cache.get(ns, key, item);
+			pending.push(key);
+			try {
+				return cache.set(key, fn(context, scope)) as never;
+			} finally {
+				pending.pop();
 			}
-			const result = fnToCall();
-			cache.set(ns, key, item, result);
-			return result;
 		},
 
-		log(): Map<string, unknown> {
+		log() {
 			return cache.all();
 		},
 	};
 
-	return ctx;
+	return context;
 }

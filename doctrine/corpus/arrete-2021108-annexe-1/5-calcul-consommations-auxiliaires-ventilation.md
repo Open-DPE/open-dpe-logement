@@ -35,11 +35,11 @@ $$Pvent_{moy} = Pvent * Qvarep_{conv} * Sh$$
 - $Sh$ : surface habitable (m2)
 - $Pvent$ : puissance des auxiliaires (W/(m³/h)) :
 
-|          $Pvent$           |   jusqu'à 2012    |       Après 2012       |
-| :------------------------: | :---------------: | :--------------------: |
-| Simple Flux Auto réglable  | 0.46 W-ThC/(m³/h) |   0.25 W-ThC/(m³/h)    |
-| Simple Flux hygro réglable | 0.46 W-ThC/(m³/h) |   0.25 W-ThC/(m³/h)    |
-| Double Flux Auto réglable  | 1.1 W-ThC/(m³/h)  | 0.6 W-ThC/(m³/h) W-ThC |
+|          $Pvent$           |   Jusqu'à 2012    |    Après 2012     |
+| :------------------------: | :---------------: | :---------------: |
+| Simple Flux Auto réglable  | 0.46 W-ThC/(m³/h) | 0.25 W-ThC/(m³/h) |
+| Simple Flux hygro réglable | 0.46 W-ThC/(m³/h) | 0.25 W-ThC/(m³/h) |
+| Double Flux Auto réglable  | 1.1 W-ThC/(m³/h)  | 0.6 W-ThC/(m³/h)  |
 
 Les puissances d'auxiliaires des VMC basse pression sont les mêmes que pour les VMC classiques.
 

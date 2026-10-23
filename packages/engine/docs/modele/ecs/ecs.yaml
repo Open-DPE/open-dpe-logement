@@ -1,0 +1,228 @@
+ecs:
+  titre: Eau chaude sanitaire
+
+ecs . consommations:
+  titre: Consommations
+  agrège:
+    - chaque: systeme
+      dans: systemes
+      valeur: systeme . consommation
+
+ecs . becs:
+  titre: Besoin d'eau chaude sanitaire
+  type: nombre
+  unité: kWh/an
+  somme:
+    - chaque: mois
+      dans: mois . liste
+      valeur: ecs . becs . j
+      contexte: { ecs . becs . j . mois: mois }
+
+ecs . becs . j:
+  titre: Besoin d'eau chaude sanitaire
+  type: nombre
+  unité: kWh/mois
+  variations:
+    - si: scenario = scenario . conventionnel
+      alors: 1.163 * nadeq * 56 * (40 - tefs) * nj
+    - si: scenario = scenario . depensier
+      alors: 1.163 * nadeq * 79 * (40 - tefs) * nj
+  avec:
+    mois: mois
+    tefs:
+      valeur: ecs . tefs
+      contexte: { ecs . tefs . mois: mois }
+    nj:
+      valeur: climat . nj
+      contexte: { climat . nj . mois: mois }
+
+ecs . tefs:
+  titre: Température moyenne d'eau froide sanitaire
+  type: nombre
+  unité: °C
+  valeur: climat . sollicitations
+  contexte:
+    climat . sollicitations . valeur: "'tefs'"
+    climat . sollicitations . mois: mois
+  avec:
+    mois: mois
+
+ecs . nmax:
+  titre: Coefficient d'occupation maximal
+  type: nombre
+  variations:
+    - si:
+        une de ces conditions:
+          - diagnostic . type = diagnostic . type . maison
+          - diagnostic . type = diagnostic . type . appartement
+      alors:
+        variations:
+          - si: batiment . surface reference < 30
+            alors: 1
+          - si: batiment . surface reference < 70
+            alors: 1.75 - 0.01875 * (70 - batiment . surface moyenne)
+          - si: batiment . surface reference >= 70
+            alors: 0.025 * batiment . surface moyenne
+    - si: diagnostic . type = diagnostic . type . immeuble
+      alors:
+        variations:
+          - si: batiment . surface reference < 10
+            alors: 1
+          - si: batiment . surface reference < 50
+            alors: 1.75 - 0.01875 * (50 - batiment . surface moyenne)
+          - si: batiment . surface reference >= 50
+            alors: 0.035 * batiment . surface moyenne
+
+ecs . nadeq:
+  titre: Nombre d'adultes équivalents
+  type: nombre
+  variations:
+    - si: nmax < 1.75
+      alors: batiment . logements * nmax
+      sinon: batiment . logements * (1.75 + 0.3 * (nmax - 1.75))
+
+ecs . qgen:
+  titre: Pertes de génération
+  type: nombre
+  unité: Wh/an
+  somme:
+    - chaque: generateur
+      dans: ecs . generateurs
+      valeur: generateur . qgen
+
+ecs . qgen rec:
+  titre: Pertes de génération récupérables
+  type: nombre
+  unité: Wh/an
+  somme:
+    - chaque: generateur
+      dans: ecs . generateurs
+      valeur: generateur . qgen rec
+
+ecs . qgen rec . j:
+  titre: Pertes de génération récupérables
+  type: nombre
+  unité: Wh/mois
+  somme:
+    - chaque: generateur
+      dans: ecs . generateurs
+      valeur: generateur . qgen rec . j
+      contexte: { generateur . qgen rec . j . mois: mois }
+  avec:
+    mois: mois
+
+ecs . qgw:
+  titre: Pertes de stockage
+  type: nombre
+  unité: Wh/an
+  somme:
+    - chaque: generateur
+      dans: ecs . generateurs
+      valeur: generateur . qgw
+
+ecs . qgw rec:
+  titre: Pertes de stockage récupérables pour le chauffage
+  type: nombre
+  unité: Wh/an
+  somme:
+    - chaque: generateur
+      dans: ecs . generateurs
+      valeur: generateur . qgw rec
+    - chaque: systeme
+      dans: ecs . systemes
+      valeur: systeme . qgw rec
+
+ecs . qgw rec . j:
+  titre: Pertes de stockage récupérables pour le chauffage
+  type: nombre
+  unité: Wh/mois
+  somme:
+    - chaque: generateur
+      dans: ecs . generateurs
+      valeur: generateur . qgw rec . j
+      contexte: { generateur . qgw rec . j . mois: mois }
+    - chaque: systeme
+      dans: ecs . systemes
+      valeur: systeme . qgw rec . j
+      contexte: { systeme . qgw rec . j . mois: mois }
+  avec:
+    mois: mois
+
+ecs . qdw:
+  titre: Pertes de distribution
+  type: nombre
+  unité: Wh/an
+  somme:
+    - qdw ind vc
+    - qdw col vc
+    - qdw col hvc
+
+ecs . qdw rec:
+  titre: Pertes de distribution récupérables pour le chauffage
+  type: nombre
+  unité: Wh/an
+  somme:
+    - chaque: mois
+      dans: mois . liste
+      valeur: qdw rec . j
+      contexte: { qdw rec . j . mois: mois }
+
+ecs . qdw rec . j:
+  titre: Pertes de distribution récupérables pour le chauffage
+  type: nombre
+  unité: Wh/mois
+  valeur: 0.48 * chauffage . nref * ((qdw ind vc + qdw col vc) / 8760);
+  avec:
+    mois: mois
+    nref: chauffage . nref
+  contexte: { nref . mois: mois }
+
+ecs . qdw ind vc:
+  titre: Pertes de distribution individuelle en volume chauffé
+  type: nombre
+  unité: Wh/an
+  somme:
+    - chaque: systeme
+      dans: systemes
+      valeur: systeme . qdw ind vc
+
+ecs . qdw col vc:
+  titre: Pertes de distribution collective en volume chauffé
+  type: nombre
+  unité: Wh/an
+  somme:
+    - chaque: systeme
+      dans: systemes
+      valeur: systeme . qdw col vc
+
+ecs . qdw col hvc:
+  titre: Pertes de distribution collective hors volume chauffé
+  type: nombre
+  unité: Wh/an
+  somme:
+    - chaque: systeme
+      dans: systemes
+      valeur: systeme . qdw col hvc
+
+ecs . surface:
+  titre: Surface des installations
+  type: nombre
+  somme:
+    - chaque: installation
+      dans: ecs . installations
+      valeur: installation . surface
+
+ecs . generateurs:
+  titre: Générateurs
+  type: liste
+  contient: ecs . generateur
+
+ecs . installations:
+  titre: Installations
+  type: liste
+  contient: ecs . installation
+
+ecs . systemes:
+  titre: Systèmes
+  type: liste
+  contient: ecs . systeme

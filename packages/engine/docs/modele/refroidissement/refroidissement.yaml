@@ -1,0 +1,252 @@
+refroidissement:
+  titre: Refroidissement
+
+refroidissement . consommations:
+  titre: Consommations
+  agrège:
+    - chaque: systeme
+      dans: systemes
+      valeur: systeme . consommation
+
+refroidissement . caux:
+  titre: Consommations des auxiliaires de refroidissement
+  type: nombre
+  unité: kWh/an
+
+refroidissement . bfr:
+  titre: Besoins de refroidissement
+  type: nombre
+  unité: kWh/an
+  somme:
+    - chaque: mois
+      dans: mois . liste
+      valeur: refroidissement . bfr . j
+      contexte: { refroidissement . bfr . j . mois: mois }
+
+refroidissement . bfr . j:
+  titre: Besoins de refroidissement
+  type: nombre
+  unité: kWh/mois
+  variations:
+    - si: 1 / 2 > rbth
+      alors: 0
+      sinon: ((ai + as) / 1000) - fut * (gv / 1000) * (tint - text moy) * nref
+  avec:
+    mois: mois
+    gv: enveloppe . gv
+    tint: refroidissement . tint
+    as:
+      valeur: refroidissement . as
+      contexte: { refroidissement . as . mois: mois }
+    ai:
+      valeur: refroidissement . ai
+      contexte: { refroidissement . ai . mois: mois }
+    rbth:
+      valeur: refroidissement . rbth
+      contexte: { refroidissement . rbth . mois: mois }
+    fut:
+      valeur: refroidissement . fut
+      contexte: { refroidissement . fut . mois: mois }
+    text moy:
+      valeur: refroidissement . text moy
+      contexte: { refroidissement . text moy . mois: mois }
+    nref:
+      valeur: refroidissement . nref
+      contexte: { refroidissement . nref . mois: mois }
+
+refroidissement . rbth:
+  titre: Ratio de bilan thermique
+  type: nombre
+  valeur: (ai + as) / (gv * (text moy - tint) * nref)
+  avec:
+    mois:
+    gv: enveloppe . gv
+    tint: refroidissement . tint
+    as:
+      valeur: refroidissement . as . j
+      contexte: { refroidissement . as . j . mois: mois }
+    ai:
+      valeur: refroidissement . ai . j
+      contexte: { refroidissement . ai . j . mois: mois }
+    text moy:
+      valeur: refroidissement . text moy
+      contexte: { refroidissement . text moy . mois: mois }
+
+refroidissement . fut:
+  titre: Facteur d'utilisation des apports gratuits
+  type: nombre
+  variations:
+    - si:
+        toutes ces conditions:
+          - rbth > 0
+          - rbth != 1
+      alors: (1 - rbth ^ (-a)) / (1 - rbth ^ (-a - 1))
+    - si: rbth = 1
+      alors: a / (a + 1)
+  avec:
+    mois:
+    a: 1 + t / 15
+    t: refroidissement . t
+    rbth:
+      valeur: refroidissement . rbth
+      contexte:
+        refroidissement . rbth . mois: mois
+
+refroidissement . as:
+  titre: Apports solaires
+  type: nombre
+  unité: Wh
+  somme:
+    - chaque: mois
+      dans: mois . liste
+      valeur: refroidissement . as . j
+      contexte: { refroidissement . as . j . mois: mois }
+
+refroidissement . as . j:
+  titre: Apports solaires
+  type: nombre
+  unité: Wh/mois
+  valeur: 1000 * sse * e
+  avec:
+    mois: mois
+    sse:
+      valeur: enveloppe . sse . j
+      contexte: { enveloppe . sse . j . mois: mois }
+    e:
+      valeur: refroidissement . e
+      contexte: { refroidissement . e . mois: mois }
+
+refroidissement . ai:
+  titre: Apports internes
+  type: nombre
+  unité: Wh
+  somme:
+    - chaque: mois
+      dans: mois . liste
+      valeur: refroidissement . ai . j
+      contexte: { refroidissement . ai . j . mois: mois }
+
+refroidissement . ai . j:
+  titre: Apports internes
+  type: nombre
+  unité: Wh/mois
+  valeur: ((3.18 + 0.34) * sh + 90 * (132 / 168) * nadeq) * nref
+  avec:
+    mois: mois
+    sh: refroidissement . surface thermique
+    nadeq: ecs . nadeq
+    nref:
+      valeur: refroidissement . nref
+      contexte: { refroidissement . nref . mois: mois }
+
+refroidissement . e:
+  titre: Ensoleillement reçu en période de refroidissement
+  type: nombre
+  unité: kWh/m²/mois
+  valeur: climat . sollicitations
+  contexte:
+    climat . sollicitations . mois: mois
+    climat . sollicitations . valeur:
+      variations:
+        - si: scenario = "conventionnel"
+          alors: "'efr28'"
+          sinon: "'efr26'"
+  avec:
+    mois: mois
+
+refroidissement . text moy:
+  titre: Température extérieure moyenne
+  type: nombre
+  unité: °C
+  valeur: climat . sollicitations
+  contexte:
+    climat . sollicitations . mois: mois
+    climat . sollicitations . valeur:
+      variations:
+        - si: scenario = "conventionnel"
+          alors: "'textmoy28'"
+          sinon: "'textmoy26'"
+  avec:
+    mois: mois
+
+refroidissement . nref:
+  titre: Nombre d'heures de refroidissement
+  type: nombre
+  unité: h/mois
+  valeur: climat . sollicitations
+  contexte:
+    climat . sollicitations . mois: mois
+    climat . sollicitations . valeur:
+      variations:
+        - si: scenario = "conventionnel"
+          alors: "'nref28'"
+          sinon: "'nref26'"
+  avec:
+    mois: mois
+
+refroidissement . tint:
+  titre: Température de consigne en froid
+  type: nombre
+  unité: °C
+  variations:
+    - si: scenario = "conventionnel"
+      alors: 28
+      sinon: 26
+
+refroidissement . t:
+  titre: Constante de temps de la zone pour le refroidissement
+  type: nombre
+  unité: h
+  valeur: cin / (3600 * gv)
+  avec:
+    cin: refroidissement . cin
+    gv: enveloppe . gv
+
+refroidissement . cin:
+  titre: Capacité thermique intérieure efficace de la zone
+  type: nombre
+  unité: J/K
+  variations:
+    - si: inertie = "legere"
+      alors: 110000 * sh
+    - si: inertie = "moyenne"
+      alors: 165000 * sh
+    - si: inertie = "lourde"
+      alors: 260000 * sh
+    - si: inertie = "tres_lourde"
+      alors: 260000 * sh
+  avec:
+    sh: batiment . surface reference
+    inertie: enveloppe . inertie
+
+refroidissement . ratio couverture:
+  titre: Ratio de couverture de la surface de refroidissement
+  type: nombre
+  le minimum de:
+    - 1
+    - surface thermique / batiment . surface reference
+
+refroidissement . surface thermique:
+  titre: Surface de refroidissement
+  type: nombre
+  unité: m²
+  valeur:
+    somme:
+      - chaque: installation
+        dans: refroidissement . installations
+        valeur: installation . surface
+
+refroidissement . installations:
+  titre: Installations de refroidissement
+  type: liste
+  contient: refroidissement . installation
+
+refroidissement . generateurs:
+  titre: Générateurs de refroidissement
+  type: liste
+  contient: refroidissement . generateur
+
+refroidissement . systemes:
+  titre: Systèmes de refroidissement
+  type: liste
+  contient: refroidissement . systeme

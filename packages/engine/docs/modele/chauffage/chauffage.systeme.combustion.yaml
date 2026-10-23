@@ -1,0 +1,463 @@
+chauffage . systeme . combustion:
+  titre: Système de chauffage à combustion
+
+chauffage . systeme . combustion . taux charge:
+  titre: Taux de charge
+  type: liste
+  contient: [5, 15, 25, 35, 45, 55, 65, 75, 85, 95]
+
+chauffage . systeme . combustion . rg:
+  titre: Rendement de génération
+  valeur: (pmfou / (pmcons + 0.45 * qp0 + pveil)) * kpcs
+
+chauffage . systeme . combustion . kpcs:
+  titre: Facteur de conversion PCI/PCS
+  valeur: kpcs
+  avec:
+    kpcs . energie:
+      variations:
+        - si: { est défini: generateur . bienergie }
+          alors: generateur . bienergie
+          sinon: generateur . energie
+
+chauffage . systeme . combustion . pmcons:
+  titre: Puissance moyenne consommée
+  type: nombre
+  unité: kW
+  somme:
+    - chaque: taux
+      dans: taux charge
+      valeur: pccons
+      contexte: { pcons . x: taux charge }
+
+chauffage . systeme . combustion . pcons:
+  titre: Puissance consommée au point de fonctionnement x
+  type: nombre
+  unité: kW
+  variations:
+    - si: p > 0
+      alors: pfou * ((p + qp) / p)
+      sinon: 0
+  avec:
+    x:
+    p:
+      valeur: p
+      contexte: { p . x: x }
+    pfou:
+      valeur: pfou
+      contexte: { pfou . x: x }
+    qp:
+      valeur: qp
+      contexte: { qp . x: x }
+
+chauffage . systeme . combustion . pmfou:
+  titre: Puissance moyenne fournie
+  type: nombre
+  unité: kW
+  somme:
+    - chaque: taux
+      dans: taux charge
+      valeur: pfou
+      contexte: { pfou . x: taux charge }
+
+chauffage . systeme . combustion . pfou:
+  titre: Puissance fournie au point de fonctionnement x
+  type: nombre
+  unité: kW
+  valeur: p * coeff pond final
+  avec:
+    x:
+    p:
+      valeur: p
+      contexte: { p . x: x }
+    coeff pond final:
+      valeur: coeff pond final
+      contexte: { coeff pond final . x: x }
+
+chauffage . systeme . combustion . p:
+  titre: Puissance au point de fonctionnement x
+  type: nombre
+  unité: kW
+  valeur: tch final * pn
+  avec:
+    x:
+    tch final:
+      valeur: tch final
+      contexte: { tch final . x: x }
+
+chauffage . systeme . combustion . pn:
+  titre: Puissance nominale
+  type: nombre
+  unité: kW
+  variations:
+    - si: { est non défini: cascade }
+      alors: generateur . pn
+    - si: est gen 1
+      alors: cascade . pn 1
+    - si: est gen 2
+      alors: cascade . pn 2
+      sinon: 0
+
+chauffage . systeme . combustion . rpn:
+  titre: Rendement à pleine puissance
+  type: nombre
+  unité: "%PCS"
+  valeur: (generateur . rpn / kpcs) * 100
+
+chauffage . systeme . combustion . rpint:
+  titre: Rendement à puissance intermédiaire
+  type: nombre
+  unité: "%PCS"
+  valeur: (generateur . rpint / kpcs) * 100
+
+chauffage . systeme . combustion . pveil:
+  titre: Puissance de la veilleuse
+  type: nombre
+  unité: kW PCS
+  valeur: generateur . pveilleuse / 1000 * kpcs
+
+chauffage . systeme . combustion . qp0:
+  titre: Pertes à l'arrêt
+  type: nombre
+  unité: kW PCS
+  valeur: generateur . pveilleuse * kpcs
+
+chauffage . systeme . combustion . qp30:
+  titre: Pertes à 30 % de la puissance nominale
+  type: nombre
+  unité: kW PCS
+  applicable si:
+    toutes ces conditions:
+      - une de ces conditions:
+          - generateur . categorie = generateur . categorie . pac hybride
+          - generateur . categorie = generateur . categorie . chaudiere combustion
+      - une de ces conditions:
+          - generateur . bienergie = generateur . energie . gaz naturel
+          - generateur . bienergie = generateur . energie . gpl
+          - generateur . bienergie = generateur . energie . fioul
+          - generateur . energie = generateur . energie . gaz naturel
+          - generateur . energie = generateur . energie . gpl
+          - generateur . energie = generateur . energie . fioul
+  variations:
+    - si: generateur . mode combustion = generateur . mode combustion . standard
+      alors: 0.3 * pn * ((100 - (rpint + 0.1 * (50 - tfonc))) / (rpint + 0.1 * (50 - tfonc)))
+    - si: generateur . mode combustion = generateur . mode combustion . basse temperature
+      alors: 0.3 * pn * ((100 - (rpint + 0.1 * (40 - tfonc))) / (rpint + 0.1 * (40 - tfonc)))
+    - si: generateur . mode combustion = generateur . mode combustion . condensation
+      alors: 0.3 * pn * ((100 - (rpint + 0.2 * (33 - tfonc))) / (rpint + 0.2 * (33 - tfonc)))
+  avec:
+    tfonc:
+      variations:
+        - si: generateur . regulation
+          alors: generateur . tfonc30
+          sinon: generateur . tfonc100
+
+chauffage . systeme . combustion . qp50:
+  titre: Pertes à 50% de la puissance
+  type: nombre
+  unité: kW PCS
+  valeur: 0.5 * pn * ((100 - rpint) / rpint)
+  applicable si:
+    une de ces conditions:
+      - generateur . categorie = generateur . categorie . chaudiere bois
+      - generateur . categorie = generateur . categorie . poele bouilleur
+      - generateur . categorie = generateur . categorie . generateur air chaud combustion
+      - toutes ces conditions:
+          - generateur . categorie = generateur . categorie . pac hybride
+          - une de ces conditions:
+              - generateur . bienergie = generateur . bienergie . bois buche
+              - generateur . bienergie = generateur . bienergie . bois plaquette
+              - generateur . bienergie = generateur . bienergie . bois granule
+
+chauffage . systeme . combustion . qp100:
+  titre: Pertes à 100% de la puissance
+  type: nombre
+  unité: kW PCS
+  applicable si:
+    une de ces conditions:
+      - est applicable: qp30
+      - est applicable: qp50
+  variations:
+    - si: { est applicable: qp30 }
+      alors: pn * ((100 - (rpn + 0.1 * (70 - tfonc100))) / (rpn + 0.1 * (70 - tfonc100)))
+    - si: { est applicable: qp50 }
+      alors: pn * ((100 - rpn) / rpn)
+  avec:
+    tfonc100: generateur . tfonc100
+
+chauffage . systeme . combustion . qp:
+  titre: Pertes au point de fonctionnement x
+  type: nombre
+  unité: kW PCS
+  variations:
+    - si: { est applicable: qp . chaudiere }
+      alors: qp . chaudiere
+    - si: { est applicable: qp . radiateur gaz }
+      alors: qp . radiateur gaz
+    - si: { est applicable: qp . autres }
+      alors: qp . autres
+
+chauffage . systeme . combustion . qp . chaudiere:
+  titre: Pertes au point de fonctionnement x - Chaudères
+  type: nombre
+  unité: kW PCS
+  applicable si:
+    toutes ces conditions:
+      - { est applicable: qp30 }
+      - { est applicable: qp100 }
+  variations:
+    - si: generateur . mode combustion = generateur . mode combustion . standard
+      alors:
+        variations:
+          - si: tch final < 30
+            alors: ((qp30 - 0.15 * qp0) * tch final) / 0.3 + 0.15 * qp0
+            sinon: ((qp100 - qp30) * tch final) / 0.7 + qp30 - ((qp100 - qp30) * 0.3) / 0.7
+      sinon:
+        variations:
+          - si: tch final < 15
+            alors: ((qp15 - 0.15 * qp0) * tch final) / 0.15 + 0.15 * qp0
+          - si: tch final < 30
+            alors: ((qp30 - qp15) * tch final) / 0.15 + qp15 - ((qp30 - qp15) * 0.15) / 0.15
+            sinon: ((qp100 - qp30) * tch final) / 0.7 + qp30 - ((qp100 - qp30) * 0.3) / 0.7
+  avec:
+    x:
+    tch final:
+      valeur: tch final
+      contexte: { tch final . x: x }
+    qp15: qp30 / 2
+
+chauffage . systeme . combustion . qp . radiateur gaz:
+  titre: Pertes au point de fonctionnement x - Chaudères
+  type: nombre
+  unité: kW PCS
+  applicable si: generateur . categorie = generateur . categorie . radiateur gaz
+  valeur: 1.04 * ((100 - rpn) / rpn) * pn * tch final
+  avec:
+    x:
+    tch final:
+      valeur: tch final
+      contexte: { tch final . x: x }
+
+chauffage . systeme . combustion . qp . autres:
+  titre: Pertes au point de fonctionnement x - Chaudères
+  type: nombre
+  unité: kW PCS
+  applicable si:
+    toutes ces conditions:
+      - { est non applicable: chaudiere }
+      - { est non applicable: radiateur gaz }
+  variations:
+    - si: tch final < 50
+      alors: ((qp50 - 0.15 * qp0) * tch final) / 0.5 + 0.15 * qp0
+      sinon: ((qp100 - qp50) * tch final) / 0.5 + 2 * qp50 - qp100
+  avec:
+    x:
+    tch final:
+      valeur: tch final
+      contexte: { tch final . x: x }
+
+chauffage . systeme . combustion . coeff pond:
+  titre: Coefficient de pondération au point de fonctionnement x
+  type: nombre
+  variations:
+    - si: x = 5
+      alors: 0.1
+    - si: x = 15
+      alors: 0.25
+    - si: x = 25
+      alors: 0.2
+    - si: x = 35
+      alors: 0.15
+    - si: x = 45
+      alors: 0.1
+    - si: x = 55
+      alors: 0.1
+    - si: x = 65
+      alors: 0.05
+    - si: x = 75
+      alors: 0.025
+    - si: x = 85
+      alors: 0.025
+    - si: x = 95
+      alors: 0
+  avec:
+    x:
+
+chauffage . systeme . combustion . coeff pond dim:
+  titre: Coefficient de pondération dimensionné au point de fonctionnement x
+  type: nombre
+  valeur: coeff pond
+  contexte: { coeff pond . x: x }
+  avec:
+    x:
+
+chauffage . systeme . combustion . coeff pond final:
+  titre: Coefficient de pondération final au point de fonctionnement x
+  type: nombre
+  variations:
+    - si: { est non défini: cascade }
+      alors: coeff pond dim
+    - si: ctch total = 0
+      alors: 0
+      sinon: ((ctch / tch dim) * coeff pond dim) / ctch total
+  avec:
+    x:
+    ctch:
+      valeur: ctch
+      contexte: { ctch . x: x }
+    tch dim:
+      valeur: tch dim
+      contexte: { tch dim . x: x }
+    coeff pond dim:
+      valeur: coeff pond dim
+      contexte: { coeff pond dim . x: x }
+
+chauffage . systeme . combustion . tch:
+  titre: Point de fonctionnement
+  type: nombre
+  valeur: x / 100
+  avec:
+    x:
+
+chauffage . systeme . combustion . tch dim:
+  titre: Point de fonctionnement dimensionné
+  type: nombre
+  variations:
+    - si: { est applicable: cdimref }
+      alors:
+        variations:
+          - si: x = 95
+            alors: tch
+            sinon: { le minimum de: [tch / cdimref, 1] }
+      sinon: tch
+  avec:
+    x:
+    tch:
+      valeur: tch
+      contexte: { tch . x: x }
+
+chauffage . systeme . combustion . tch final:
+  titre: Point de fonctionnement final
+  type: nombre
+  variations:
+    - si: { est applicable: cascade }
+      alors: { le minimum de: [1, ctch / prel] }
+      sinon: tch dim
+  avec:
+    x:
+    tch dim:
+      valeur: tch dim
+      contexte: { tch dim . x: x }
+    ctch:
+      valeur: ctch
+      contexte: { ctch . x: x }
+
+chauffage . systeme . combustion . cdimref:
+  titre: Coefficient de pondération permettant de prendre en compte les charges partielles
+  type: nombre
+  applicable si: systemes independants . n > 0
+  valeur: (1000 * pn) / (gv * (tcons - tbase))
+  avec:
+    systemes independants:
+      chaque: systeme
+      dans: chauffage . installation . systemes . combustion
+      satisfait: { est non défini: systeme . cascade }
+    pn:
+      somme:
+        - chaque: systeme
+          dans: systemes independants
+          valeur: systeme . combustion . pn
+    gv: enveloppe . gv
+    tcons: chauffage . tcons
+    tbase: climat . tbase
+
+chauffage . systeme . combustion . ctch:
+  titre: Contribution au taux de charge au point de fonctionnement x
+  type: nombre
+  variations:
+    - si: est gen 1
+      alors: ctch 1
+    - si: est gen 2
+      alors: ctch 2
+      sinon: 1
+  avec:
+    x:
+    ctch 1:
+      valeur: ctch 1
+      contexte: { ctch 1 . x: x }
+    ctch 2:
+      valeur: ctch 2
+      contexte: { ctch 2 . x: x }
+
+chauffage . systeme . combustion . ctch total:
+  titre: Somme pondérée des contributions au taux de charge
+  type: nombre
+  somme:
+    - chaque: x
+      dans: taux charge
+      valeur: (ctch / tch dim) * coeff pond dim
+      avec:
+        ctch:
+          valeur: ctch
+          contexte: { ctch . x: x }
+        tch dim:
+          valeur: tch dim
+          contexte: { tch dim . x: x }
+        coeff pond dim:
+          valeur: coeff pond dim
+          contexte: { coeff pond dim . x: x }
+
+chauffage . systeme . combustion . ctch 1:
+  titre: Contribution au taux de charge au point de fonctionnement x pour le générateur 1
+  type: nombre
+  variations:
+    - si: { est non défini: cascade }
+      alors: 1
+    - si: cascade . priorite
+      alors: { le minimum de: [prel, tch dim] }
+      sinon: prel * tch dim
+
+  valeur: x / 100
+  avec:
+    x:
+    tch dim:
+      valeur: tch dim
+      contexte: { tch dim . x: x }
+
+chauffage . systeme . combustion . ctch 2:
+  titre: Contribution au taux de charge au point de fonctionnement x pour le générateur 2
+  type: nombre
+  variations:
+    - si: { est non défini: cascade }
+      alors: 1
+    - si: cascade . priorite
+      alors: { le minimum de: [prel, tch dim - ctch 1] }
+      sinon: prel * tch dim
+  avec:
+    x:
+    tch dim:
+      valeur: tch dim
+      contexte: { tch dim . x: x }
+    ctch 1:
+      valeur: ctch 1
+      contexte: { ctch 1 . x: x }
+
+chauffage . systeme . combustion . prel:
+  titre: Puissance relative
+  type: nombre
+  variations:
+    - si: { est non défini: cascade }
+      alors: 1
+    - si: est gen 1
+      alors: cascade . prel 1
+    - si: est gen 2
+      alors: cascade . prel 2
+      sinon: 0
+
+chauffage . systeme . combustion . est gen 1:
+  titre: Indique si le générateur est le générateur 1 dans une cascade
+  type: booléen
+
+chauffage . systeme . combustion . est gen 2:
+  titre: Indique si le générateur est le générateur 2 dans une cascade
+  type: booléen
