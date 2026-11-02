@@ -1,3 +1,10 @@
-export * from "./enums.js";
-export * from "./types.js";
-export * as panneauPhotovoltaique from "./panneau-photovoltaique/index.js";
+import { Orientation } from "./production.panneau-photovoltaique.js";
+
+export type { Production } from "./production.js";
+
+export type {
+	PanneauPhotovoltaique,
+	Orientation,
+} from "./production.panneau-photovoltaique.js";
+
+export const enums = { orientation: Orientation.enum };

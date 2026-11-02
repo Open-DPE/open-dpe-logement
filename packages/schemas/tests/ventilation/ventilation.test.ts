@@ -1,40 +1,77 @@
 import { describe, expect, it } from "vitest";
-
 import {
-	Ventilation,
-	VentilationPerformance,
-} from "../../src/ventilation/types.js";
-
-import { findInstallation } from "../../src/ventilation/helpers.js";
-
-import { EntityNotFoundError } from "../../src/errors.js";
-
+	isVentilationMecanique,
+	isVentilationMecaniqueAutres,
+	isVentilationNaturelle,
+	isVentilationPuitsClimatique,
+	isVentilationVMCDoubleFlux,
+} from "../../src/ventilation/ventilation.installation.js";
 import {
-	VENTILATION,
-	VENTILATION_PERFORMANCE,
-} from "./ventilation.fixtures.js";
-import { INSTALLATION_VMC_DOUBLE_FLUX } from "./installation.fixtures.js";
+	expectNoIssueAt,
+	expectStructureIssue,
+	expectValid,
+	parseWith,
+} from "../helpers.js";
 
-describe("Fixtures valides", () => {
-	it("VENTILATION valide Ventilation", () => {
-		expect(Ventilation.safeParse(VENTILATION).success).toBe(true);
-	});
-	it("VENTILATION_PERFORMANCE valide VentilationPerformance", () => {
-		expect(
-			VentilationPerformance.safeParse(VENTILATION_PERFORMANCE).success,
-		).toBe(true);
-	});
-});
+const INSTALLATION = ["ventilation", "installations", 0];
 
-describe("Helpers", () => {
-	it("findInstallation retourne l'installation référencée", () => {
-		expect(findInstallation(INSTALLATION_VMC_DOUBLE_FLUX.id, VENTILATION)).toBe(
-			INSTALLATION_VMC_DOUBLE_FLUX,
-		);
+const MECANIQUE = {
+	annee_installation: 2005,
+	installation_collective: false,
+	echangeur_thermique: true,
+};
+
+describe("Ventilation", () => {
+	it.each([
+		[
+			"naturelle",
+			{ type: "ventilation_ouverture_fenetres" },
+			[isVentilationNaturelle],
+		],
+		[
+			"VMC simple flux",
+			{ type: "vmc_simple_flux_hygroreglable_b" },
+			[isVentilationMecanique, isVentilationMecaniqueAutres],
+		],
+		[
+			"VMC double flux",
+			{ ...MECANIQUE, type: "vmc_double_flux" },
+			[isVentilationMecanique, isVentilationVMCDoubleFlux],
+		],
+		[
+			"puits climatique",
+			{ ...MECANIQUE, type: "puits_climatique" },
+			[isVentilationMecanique, isVentilationPuitsClimatique],
+		],
+	])("accepte une ventilation %s", (_, patch, gardes) => {
+		const result = parseWith(INSTALLATION, patch);
+		expectValid(result);
+		if (!result.success) return;
+		const installation = result.data.ventilation.installations[0]!;
+		for (const garde of gardes) expect(garde(installation)).toBe(true);
 	});
-	it("findInstallation lève EntityNotFoundError si l'id est inconnu", () => {
-		expect(() =>
-			findInstallation("4f0b1c2a-0000-4000-8000-ffffffffffff", VENTILATION),
-		).toThrow(EntityNotFoundError);
+
+	it("n'applique pas les règles d'année à une ventilation naturelle", () => {
+		// L'année d'installation n'existe pas pour une ventilation naturelle.
+		const result = parseWith(INSTALLATION, {
+			type: "ventilation_naturelle_conduit",
+			annee_installation: 1900,
+		});
+		expectValid(result);
+		expectNoIssueAt(result, [...INSTALLATION, "annee_installation"]);
+	});
+
+	it("rejette une VMC double flux sans échangeur renseigné", () => {
+		expectStructureIssue(parseWith(INSTALLATION, { type: "vmc_double_flux" }), [
+			...INSTALLATION,
+			"echangeur_thermique",
+		]);
+	});
+
+	it("rejette un diagnostic sans ventilation", () => {
+		expectStructureIssue(parseWith(["ventilation"], { installations: [] }), [
+			"ventilation",
+			"installations",
+		]);
 	});
 });

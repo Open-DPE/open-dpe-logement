@@ -1,96 +1,84 @@
 import { describe, expect, it } from "vitest";
+import { parseDiagnostic } from "../../src/diagnostic/diagnostic.js";
+import { DIAGNOSTIC } from "../diagnostic/diagnostic.fixtures.js";
+import { GENERATEURS } from "../diagnostic/generateurs.fixtures.js";
+import { expectIssue, expectStructureIssue, expectValid } from "../helpers.js";
 
-import {
-	Refroidissement,
-	RefroidissementPerformance,
-} from "../../src/refroidissement/types.js";
-
-import {
-	findGenerateur,
-	findInstallation,
-} from "../../src/refroidissement/helpers.js";
-
-import { EntityNotFoundError } from "../../src/errors.js";
-
-import {
-	REFROIDISSEMENT,
-	REFROIDISSEMENT_VIDE,
-	REFROIDISSEMENT_PERFORMANCE,
-} from "./refroidissement.fixtures.js";
-import { PAC } from "./generateur.fixtures.js";
-import { INSTALLATION } from "./installation.fixtures.js";
-
-const ID_INCONNU = "4f0b1c2a-0000-4000-8000-ffffffffffff";
-
-/** Chemin de l'issue levée par le superRefine, relatif au refroidissement. */
-const PATH_GENERATEUR_ID = ["installations", 0, "systemes", 0, "generateur_id"];
-
-describe("Fixtures valides", () => {
-	it("REFROIDISSEMENT_VIDE valide Refroidissement", () => {
-		expect(Refroidissement.safeParse(REFROIDISSEMENT_VIDE).success).toBe(true);
-	});
-	it("REFROIDISSEMENT valide Refroidissement", () => {
-		expect(Refroidissement.safeParse(REFROIDISSEMENT).success).toBe(true);
-	});
-	it("REFROIDISSEMENT_PERFORMANCE valide RefroidissementPerformance", () => {
-		expect(
-			RefroidissementPerformance.safeParse(REFROIDISSEMENT_PERFORMANCE).success,
-		).toBe(true);
-	});
-});
-
-describe("Règles métier", () => {
-	it("Refroidissement : un système doit référencer un générateur existant", () => {
-		const value: Refroidissement = {
-			...REFROIDISSEMENT,
-			installations: [
-				{ ...INSTALLATION, systemes: [{ generateur_id: ID_INCONNU }] },
-			],
-		};
-		const result = Refroidissement.safeParse(value);
-		expect(result.success).toBe(false);
-		expect(result.error?.issues).toContainEqual(
-			expect.objectContaining({ code: "custom", path: PATH_GENERATEUR_ID }),
-		);
-	});
-	it("RefroidissementPerformance : un système doit référencer un générateur existant", () => {
-		const installation = REFROIDISSEMENT_PERFORMANCE.installations[0]!;
-		const value = {
-			...REFROIDISSEMENT_PERFORMANCE,
+/** Diagnostic avec une installation de refroidissement sur le générateur donné. */
+const withRefroidissement = (
+	reference_generateur: string,
+	...generateurs: Record<string, unknown>[]
+) =>
+	parseDiagnostic({
+		...DIAGNOSTIC,
+		generateurs: [...DIAGNOSTIC.generateurs, ...generateurs],
+		refroidissement: {
 			installations: [
 				{
-					...installation,
+					reference: "climatisation",
+					description: "",
+					surface: 40,
 					systemes: [
-						{ ...installation.systemes[0]!, generateur_id: ID_INCONNU },
+						{ reference: "systeme", description: "", reference_generateur },
 					],
 				},
 			],
-		};
-		const result = RefroidissementPerformance.safeParse(value);
-		expect(result.success).toBe(false);
-		expect(result.error?.issues).toContainEqual(
-			expect.objectContaining({ code: "custom", path: PATH_GENERATEUR_ID }),
-		);
+		},
 	});
-});
 
-describe("Helpers", () => {
-	it("findGenerateur retourne le générateur référencé", () => {
-		expect(findGenerateur(PAC.id, REFROIDISSEMENT)).toBe(PAC);
+const SYSTEME = ["refroidissement", "installations", 0, "systemes", 0];
+
+describe("Refroidissement", () => {
+	it.each([
+		["un climatiseur", GENERATEURS.climatiseur],
+		["une PAC air/air", GENERATEURS.pac_air_air],
+	])("accepte un système sur %s", (_, generateur) => {
+		const result = withRefroidissement(generateur.reference, generateur);
+		expectValid(result);
+		if (result.success) {
+			const systeme =
+				result.data.refroidissement.installations[0]!.systemes[0]!;
+			expect(systeme.generateur.reference).toBe(generateur.reference);
+			// Le générateur, référencé, est conservé.
+			expect(result.data.generateurs).toContain(systeme.generateur);
+		}
 	});
-	it("findGenerateur lève EntityNotFoundError si l'id est inconnu", () => {
-		expect(() => findGenerateur(ID_INCONNU, REFROIDISSEMENT)).toThrow(
-			EntityNotFoundError,
+
+	it("rejette un générateur inexistant", () => {
+		expectIssue(
+			withRefroidissement("inconnu"),
+			[...SYSTEME, "reference_generateur"],
+			"NOT_FOUND",
 		);
 	});
-	it("findInstallation retourne l'installation référencée", () => {
-		expect(findInstallation(INSTALLATION.id, REFROIDISSEMENT)).toBe(
-			INSTALLATION,
+
+	it("rejette un générateur sans usage refroidissement", () => {
+		expectIssue(
+			withRefroidissement("chaudiere"),
+			[...SYSTEME, "reference_generateur"],
+			"UNPROCESSABLE",
 		);
 	});
-	it("findInstallation lève EntityNotFoundError si l'id est inconnu", () => {
-		expect(() => findInstallation(ID_INCONNU, REFROIDISSEMENT)).toThrow(
-			EntityNotFoundError,
-		);
+
+	it("rejette une installation sans système", () => {
+		const result = parseDiagnostic({
+			...DIAGNOSTIC,
+			refroidissement: {
+				installations: [
+					{
+						reference: "climatisation",
+						description: "",
+						surface: 40,
+						systemes: [],
+					},
+				],
+			},
+		});
+		expectStructureIssue(result, [
+			"refroidissement",
+			"installations",
+			0,
+			"systemes",
+		]);
 	});
 });

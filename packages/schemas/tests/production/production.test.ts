@@ -1,26 +1,37 @@
-import { describe, expect, it } from "vitest";
+import { describe, it } from "vitest";
+import { expectStructureIssue, expectValid, parseWith } from "../helpers.js";
 
-import {
-	Production,
-	ProductionPerformance,
-} from "../../src/production/types.js";
+const PANNEAU = {
+	reference: "pv",
+	description: "Panneaux en toiture",
+	inclinaison: 30,
+	orientation: "sud",
+	modules: 12,
+	surface: 20,
+	installation_collective: false,
+};
 
-import {
-	PRODUCTION,
-	PRODUCTION_VIDE,
-	PRODUCTION_PERFORMANCE,
-} from "./production.fixtures.js";
-
-describe("Fixtures valides", () => {
-	it("PRODUCTION_VIDE valide Production", () => {
-		expect(Production.safeParse(PRODUCTION_VIDE).success).toBe(true);
+describe("Production", () => {
+	it("accepte des panneaux photovoltaïques", () => {
+		expectValid(
+			parseWith(["production"], { panneaux_photovoltaiques: [PANNEAU] }),
+		);
 	});
-	it("PRODUCTION valide Production", () => {
-		expect(Production.safeParse(PRODUCTION).success).toBe(true);
-	});
-	it("PRODUCTION_PERFORMANCE valide ProductionPerformance", () => {
-		expect(
-			ProductionPerformance.safeParse(PRODUCTION_PERFORMANCE).success,
-		).toBe(true);
+
+	it.each([
+		["une inclinaison supérieure à 90°", { inclinaison: 95 }, "inclinaison"],
+		["aucun module", { modules: 0 }, "modules"],
+		[
+			"une orientation horizontale",
+			{ orientation: "horizontale" },
+			"orientation",
+		],
+	])("rejette %s", (_, patch, field) => {
+		expectStructureIssue(
+			parseWith(["production"], {
+				panneaux_photovoltaiques: [{ ...PANNEAU, ...patch }],
+			}),
+			["production", "panneaux_photovoltaiques", 0, field],
+		);
 	});
 });

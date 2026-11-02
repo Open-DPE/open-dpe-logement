@@ -1,133 +1,87 @@
 import { describe, expect, it } from "vitest";
-
-import { Ecs, EcsPerformance } from "../../src/ecs/types.js";
-
+import { parseDiagnostic } from "../../src/diagnostic/diagnostic.js";
+import { DIAGNOSTIC, patchAt } from "../diagnostic/diagnostic.fixtures.js";
+import { GENERATEURS } from "../diagnostic/generateurs.fixtures.js";
 import {
-	getSystemes,
-	findGenerateur,
-	findInstallation,
-	findInstallationBySysteme,
-} from "../../src/ecs/helpers.js";
+	expectIssue,
+	expectStructureIssue,
+	expectValid,
+	type Path,
+} from "../helpers.js";
 
-import { EntityNotFoundError } from "../../src/errors.js";
+const INSTALLATION: Path = ["ecs", "installations", 0];
+const SYSTEME: Path = [...INSTALLATION, "systemes", 0];
 
-import { ECS, ECS_PERFORMANCE, withPerformance } from "./ecs.fixtures.js";
-import {
-	CHAUDIERE_COMBUSTION,
-	CHAUFFE_EAU_ELECTRIQUE,
-} from "./generateur.fixtures.js";
-import { INSTALLATION, INSTALLATION_SOLAIRE } from "./installation.fixtures.js";
-import { SYSTEME, SYSTEME_STOCKAGE } from "./systeme.fixtures.js";
+/** Diagnostic dont le système ECS référence le générateur donné. */
+const withGenerateur = (generateur: Record<string, unknown>) =>
+	parseDiagnostic(
+		patchAt(
+			{ ...DIAGNOSTIC, generateurs: [...DIAGNOSTIC.generateurs, generateur] },
+			SYSTEME,
+			{ reference_generateur: generateur["reference"] },
+		),
+	);
 
-/** UUID valide ne correspondant à aucune entité des fixtures. */
-const ID_INCONNU = "ec500000-0000-4000-8000-000000000999";
-
-/** ECS dont le second système référence un générateur inexistant. */
-const ECS_GENERATEUR_INCONNU: Ecs = {
-	...ECS,
-	installations: [
-		{
-			...INSTALLATION_SOLAIRE,
-			systemes: [SYSTEME, { ...SYSTEME_STOCKAGE, generateur_id: ID_INCONNU }],
-		},
-	],
-};
-
-describe("Fixtures valides", () => {
-	it("ECS valide Ecs", () => {
-		expect(Ecs.safeParse(ECS).success).toBe(true);
+describe("ECS", () => {
+	it.each([
+		["une chaudière mixte", GENERATEURS.chaudiere_gaz],
+		["un chauffe-eau gaz", GENERATEURS.chauffe_eau_gaz],
+		["un chauffe-eau thermodynamique", GENERATEURS.chauffe_eau_thermodynamique],
+		["une PAC", GENERATEURS.pac_classique],
+		["un réseau urbain", GENERATEURS.reseau_urbain],
+	])("accepte un système sur %s", (_, generateur) => {
+		const result = withGenerateur(generateur);
+		expectValid(result);
+		if (result.success)
+			expect(
+				result.data.ecs.installations[0]!.systemes[0]!.generateur.reference,
+			).toBe(generateur.reference);
 	});
-	it("ECS_PERFORMANCE valide EcsPerformance", () => {
-		expect(EcsPerformance.safeParse(ECS_PERFORMANCE).success).toBe(true);
-	});
-});
 
-describe("Règles métier", () => {
-	it("rejette un système référençant un générateur inexistant", () => {
-		const result = Ecs.safeParse(ECS_GENERATEUR_INCONNU);
-		expect(result.success).toBe(false);
-		// Le chemin est préfixé par "ecs" dans le code source (convention du
-		// projet, cf. chauffage) : voir rapport.
-		expect(result.error?.issues).toContainEqual(
-			expect.objectContaining({
-				code: "custom",
-				path: ["installations", 0, "systemes", 1, "generateur_id"],
-			}),
+	it("rejette un générateur sans usage ECS", () => {
+		expectIssue(
+			withGenerateur(GENERATEURS.convecteur),
+			[...SYSTEME, "reference_generateur"],
+			"UNPROCESSABLE",
 		);
 	});
-	it("signale une issue par système en défaut", () => {
-		const result = Ecs.safeParse({
-			...ECS,
-			installations: [
-				INSTALLATION,
-				{
-					...INSTALLATION_SOLAIRE,
-					systemes: [
-						{ ...SYSTEME, generateur_id: ID_INCONNU },
-						{ ...SYSTEME_STOCKAGE, generateur_id: ID_INCONNU },
-					],
-				},
-			],
-		});
-		expect(result.success).toBe(false);
-		const paths = result.error?.issues
-			.filter((i) => i.code === "custom")
-			.map((i) => i.path);
-		expect(paths).toEqual([
-			["installations", 1, "systemes", 0, "generateur_id"],
-			["installations", 1, "systemes", 1, "generateur_id"],
-		]);
-	});
-	// Incohérence : EcsPerformance est construit par `_Ecs.extend(...)` et ne
-	// réapplique pas le superRefine de `Ecs`. La référence systeme →
-	// generateur n'est donc pas vérifiée sur la variante calculée.
-	it("EcsPerformance rejette un système référençant un générateur inexistant", () => {
-		const result = EcsPerformance.safeParse(
-			withPerformance(ECS_GENERATEUR_INCONNU),
-		);
-		expect(result.success).toBe(false);
-	});
-});
 
-describe("Helpers", () => {
-	it("getSystemes aplatit les systèmes de toutes les installations", () => {
-		expect(getSystemes(ECS)).toEqual([SYSTEME, SYSTEME_STOCKAGE]);
-		expect(
-			getSystemes({
-				...ECS,
-				installations: [INSTALLATION, INSTALLATION_SOLAIRE],
-			}),
-		).toEqual([SYSTEME, SYSTEME, SYSTEME_STOCKAGE]);
-	});
-	it("findGenerateur retrouve le générateur par id", () => {
-		expect(findGenerateur(CHAUDIERE_COMBUSTION.id, ECS)).toBe(
-			CHAUDIERE_COMBUSTION,
-		);
-		expect(findGenerateur(CHAUFFE_EAU_ELECTRIQUE.id, ECS)).toBe(
-			CHAUFFE_EAU_ELECTRIQUE,
+	it("accepte un stockage indépendant", () => {
+		expectValid(
+			parseDiagnostic(
+				patchAt(DIAGNOSTIC, SYSTEME, {
+					stockage: { volume: 300, volume_chauffe: true },
+				}),
+			),
 		);
 	});
-	it("findGenerateur lève EntityNotFoundError si absent", () => {
-		expect(() => findGenerateur(ID_INCONNU, ECS)).toThrow(EntityNotFoundError);
+
+	it("accepte deux systèmes par installation", () => {
+		const value = structuredClone(DIAGNOSTIC);
+		const systemes = value.ecs.installations[0]!.systemes;
+		systemes.push({ ...systemes[0]! });
+		expectValid(parseDiagnostic(value));
 	});
-	it("findInstallation retrouve l'installation par id", () => {
-		expect(findInstallation(INSTALLATION_SOLAIRE.id, ECS)).toBe(
-			INSTALLATION_SOLAIRE,
-		);
+
+	it("rejette plus de deux systèmes par installation", () => {
+		const value = structuredClone(DIAGNOSTIC);
+		const systemes = value.ecs.installations[0]!.systemes;
+		systemes.push({ ...systemes[0]! }, { ...systemes[0]! });
+		expectStructureIssue(parseDiagnostic(value), [...INSTALLATION, "systemes"]);
 	});
-	it("findInstallation lève EntityNotFoundError si absent", () => {
-		expect(() => findInstallation(ID_INCONNU, ECS)).toThrow(
-			EntityNotFoundError,
-		);
-	});
-	it("findInstallationBySysteme retrouve l'installation contenant le système", () => {
-		expect(findInstallationBySysteme(SYSTEME_STOCKAGE.id, ECS)).toBe(
-			INSTALLATION_SOLAIRE,
-		);
-	});
-	it("findInstallationBySysteme lève EntityNotFoundError si absent", () => {
-		expect(() => findInstallationBySysteme(ID_INCONNU, ECS)).toThrow(
-			EntityNotFoundError,
+
+	it("rejette une fraction solaire supérieure à 1", () => {
+		expectStructureIssue(
+			parseDiagnostic(
+				patchAt(DIAGNOSTIC, INSTALLATION, {
+					solaire_thermique: {
+						usage: "ecs",
+						annee_installation: null,
+						fecs: 1.5,
+					},
+				}),
+			),
+			[...INSTALLATION, "solaire_thermique", "fecs"],
 		);
 	});
 });

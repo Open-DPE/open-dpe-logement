@@ -1,356 +1,354 @@
 import { describe, expect, it } from "vitest";
-
-import { Enveloppe, EnveloppePerformance } from "../../src/enveloppe/types.js";
-
+import { parseDiagnostic } from "../../src/diagnostic/diagnostic.js";
 import {
-	findBaie,
-	findBaiesLocalNonChauffe,
-	findLocalNonChauffe,
-	findMur,
-	findMursLocalNonChauffe,
-	findParoisLocalNonChauffe,
-	findPlancherBas,
-	findPlanchersBasLocalNonChauffe,
-	findPlancherHaut,
-	findPlanchersHautsLocalNonChauffe,
-	findPorte,
-	findPortesLocalNonChauffe,
-} from "../../src/enveloppe/helpers.js";
-
-import { EntityNotFoundError } from "../../src/errors.js";
-
+	isBaieBriqueVerre,
+	isBaieFenetre,
+	isBaiePolycarbonate,
+} from "../../src/enveloppe/enveloppe.baie.js";
 import {
-	BAIE_BRIQUE_VERRE,
-	BAIE_FENETRE,
-	BAIE_ID,
-	BAIE_LNC,
-} from "./baie.fixtures.js";
+	isAutreLocalNonChauffe,
+	isEspaceTamponSolarise,
+} from "../../src/enveloppe/enveloppe.local-non-chauffe.js";
 import {
-	ENVELOPPE,
-	ENVELOPPE_PERFORMANCE,
-	withPerformance,
-} from "./enveloppe.fixtures.js";
+	isMasqueLointain,
+	isMasqueLointainHomogene,
+	isMasqueLointainNonHomogene,
+	isMasqueProche,
+	isMasqueProcheBalconOuAuvent,
+	isMasqueProcheFondBalconOuLoggias,
+	isMasqueProcheParoiLaterale,
+} from "../../src/enveloppe/enveloppe.masque.js";
 import {
-	ESPACE_TAMPON_SOLARISE,
-	ESPACE_TAMPON_SOLARISE_ID,
-	LOCAL_NON_CHAUFFE,
-	LOCAL_NON_CHAUFFE_ID,
-} from "./local-non-chauffe.fixtures.js";
-import { MUR, MUR_LNC } from "./mur.fixtures.js";
+	isPontThermiqueBaieMur,
+	isPontThermiquePlancherBasMur,
+	isPontThermiquePlancherHautMur,
+	isPontThermiquePlancherIntermediaireMur,
+	isPontThermiquePorteMur,
+	isPontThermiqueRefendMur,
+} from "../../src/enveloppe/enveloppe.pont-thermique.js";
+import { DIAGNOSTIC, patchAt } from "../diagnostic/diagnostic.fixtures.js";
 import {
-	PLANCHER_BAS,
-	PLANCHER_BAS_ID,
-	PLANCHER_BAS_LNC,
-} from "./plancher-bas.fixtures.js";
-import {
-	PLANCHER_HAUT,
-	PLANCHER_HAUT_ID,
-	PLANCHER_HAUT_LNC,
-} from "./plancher-haut.fixtures.js";
-import { PORTE, PORTE_ID, PORTE_LNC } from "./porte.fixtures.js";
-import { expectCustomIssue } from "./utils.js";
+	expectIssue,
+	expectStructureIssue,
+	expectValid,
+	parseWith,
+} from "../helpers.js";
 
-/** Identifiant valide ne correspondant à aucune entité de l'enveloppe. */
-const INCONNU_ID = "00000000-0000-4000-8000-00000000ffff";
+const BAIE = ["enveloppe", "baies", 0];
+const POSITION_BAIE = [...BAIE, "position"];
 
-type CollectionParoi =
-	"murs" | "planchers_bas" | "planchers_hauts" | "baies" | "portes";
-
-/** Dérive ENVELOPPE en modifiant la position de la paroi `key[index]`. */
-function patchPosition(
-	key: CollectionParoi,
-	index: number,
-	patch: Record<string, unknown>,
-): Enveloppe {
-	const items = ENVELOPPE[key] as { position: object }[];
-	return {
-		...ENVELOPPE,
-		[key]: items.map((item, i) =>
-			i === index
-				? { ...item, position: { ...item.position, ...patch } }
-				: item,
-		),
-	} as Enveloppe;
-}
-
-/** Dérive ENVELOPPE en modifiant la liaison du pont thermique `index`. */
-function patchLiaison(
-	index: number,
-	patch: Record<string, unknown>,
-): Enveloppe {
-	return {
-		...ENVELOPPE,
-		ponts_thermiques: ENVELOPPE.ponts_thermiques.map((item, i) =>
-			i === index ? { ...item, liaison: { ...item.liaison, ...patch } } : item,
-		),
-	} as Enveloppe;
-}
-
-/** Index des éléments de ENVELOPPE utilisés par les règles. */
-const IDX = {
-	murLnc: ENVELOPPE.murs.indexOf(MUR_LNC),
-	plancherBasLnc: ENVELOPPE.planchers_bas.indexOf(PLANCHER_BAS_LNC),
-	plancherHautLnc: ENVELOPPE.planchers_hauts.indexOf(PLANCHER_HAUT_LNC),
-	porte: ENVELOPPE.portes.indexOf(PORTE),
-	porteLnc: ENVELOPPE.portes.indexOf(PORTE_LNC),
-	baie: ENVELOPPE.baies.indexOf(BAIE_FENETRE),
-	baieLnc: ENVELOPPE.baies.indexOf(BAIE_LNC),
-	ptPlancherBas: ENVELOPPE.ponts_thermiques.findIndex(
-		(pt) => pt.liaison.type === "plancher_bas_mur",
-	),
-	ptBaie: ENVELOPPE.ponts_thermiques.findIndex(
-		(pt) => pt.liaison.type === "baie_mur",
-	),
-};
-
-describe("Fixtures valides", () => {
-	it("ENVELOPPE valide Enveloppe", () => {
-		expect(Enveloppe.safeParse(ENVELOPPE).success).toBe(true);
+describe("Baies", () => {
+	it.each([
+		["brique de verre", "brique_verre_pleine", { type: "brique_verre" }],
+		["polycarbonate", "polycarbonate", { type: "polycarbonate" }],
+	])("accepte une baie %s", (_, type, vitrage) => {
+		expectValid(parseWith(BAIE, { type, vitrage }));
 	});
-	it("ENVELOPPE_PERFORMANCE valide EnveloppePerformance", () => {
-		expect(EnveloppePerformance.safeParse(ENVELOPPE_PERFORMANCE).success).toBe(
-			true,
+
+	it.each([
+		["simple vitrage", { type: "simple_vitrage" }],
+		[
+			"triple vitrage",
+			{ type: "triple_vitrage_fe", nature_lame: "krypton", epaisseur_lame: 12 },
+		],
+		["vitrage inconnu", { type: null }],
+	])("accepte une fenêtre en %s", (_, vitrage) => {
+		expectValid(parseWith(BAIE, { vitrage }));
+	});
+
+	it("accepte un survitrage", () => {
+		expectValid(
+			parseWith(BAIE, {
+				survitrage: { type: "survitrage_fe", epaisseur_lame: 10 },
+			}),
+		);
+	});
+
+	it("accepte une baie horizontale d'inclinaison nulle", () => {
+		expectValid(
+			parseWith(POSITION_BAIE, { orientation: "horizontale", inclinaison: 0 }),
+		);
+	});
+
+	it("rejette une baie horizontale inclinée", () => {
+		expectStructureIssue(
+			parseWith(POSITION_BAIE, { orientation: "horizontale", inclinaison: 45 }),
+			POSITION_BAIE,
+		);
+	});
+
+	it("rejette une baie verticale d'inclinaison nulle", () => {
+		expectStructureIssue(
+			parseWith(POSITION_BAIE, { inclinaison: 0 }),
+			POSITION_BAIE,
+		);
+	});
+
+	it("rejette un facteur solaire supérieur à 1", () => {
+		expectStructureIssue(parseWith(BAIE, { sw: 1.2 }), [...BAIE, "sw"]);
+	});
+
+	it("rejette un vitrage incompatible avec le type de baie", () => {
+		expectStructureIssue(parseWith(BAIE, { type: "polycarbonate" }), [
+			...BAIE,
+			"vitrage",
+			"type",
+		]);
+	});
+
+	it("accepte une baie sur un local non chauffé", () => {
+		const result = parseWith(POSITION_BAIE, {
+			mitoyennete: "local_non_chauffe",
+			reference_local_non_chauffe: "garage",
+		});
+		expectValid(result);
+		if (result.success) {
+			const { baies, locaux_non_chauffes } = result.data.enveloppe;
+			expect(baies[0]!.position.local_non_chauffe).toBe(locaux_non_chauffes[0]);
+		}
+	});
+
+	it("rejette une baie qui ne référence aucune baie existante", () => {
+		expectIssue(
+			parseWith(POSITION_BAIE, { reference_baie: "inconnue" }),
+			[...POSITION_BAIE, "reference_baie"],
+			"NOT_FOUND",
+		);
+	});
+
+	it("gardes de type", () => {
+		const result = parseDiagnostic(DIAGNOSTIC);
+		if (!result.success) throw result.error;
+		const baie = result.data.enveloppe.baies[0]!;
+		expect(isBaieFenetre(baie)).toBe(true);
+		expect(isBaieBriqueVerre(baie)).toBe(false);
+		expect(isBaiePolycarbonate(baie)).toBe(false);
+	});
+});
+
+describe("Masques", () => {
+	const MASQUES = [
+		{
+			masque: { description: "", type: "homogene", hauteur: 20 },
+			gardes: [isMasqueLointain, isMasqueLointainHomogene],
+		},
+		{
+			masque: {
+				description: "",
+				type: "non_homogene",
+				hauteur: 20,
+				secteur: "central_sud",
+			},
+			gardes: [isMasqueLointain, isMasqueLointainNonHomogene],
+		},
+		{
+			masque: { description: "", type: "paroi_laterale_avec_obstacle_au_sud" },
+			gardes: [isMasqueProche, isMasqueProcheParoiLaterale],
+		},
+		{
+			masque: { description: "", type: "fond_et_flanc_loggias", profondeur: 1 },
+			gardes: [isMasqueProche, isMasqueProcheFondBalconOuLoggias],
+		},
+		{
+			masque: { description: "", type: "balcon_ou_auvent", profondeur: 1.5 },
+			gardes: [isMasqueProche, isMasqueProcheBalconOuAuvent],
+		},
+	];
+
+	it.each(MASQUES)("accepte un masque $masque.type", ({ masque, gardes }) => {
+		const result = parseWith(POSITION_BAIE, { masques: [masque] });
+		expectValid(result);
+		if (!result.success) return;
+		const parse = result.data.enveloppe.baies[0]!.position.masques[0]!;
+		for (const garde of gardes) expect(garde(parse)).toBe(true);
+	});
+
+	it("rejette un masque lointain d'une hauteur de 90°", () => {
+		expectStructureIssue(
+			parseWith(POSITION_BAIE, {
+				masques: [{ description: "", type: "homogene", hauteur: 90 }],
+			}),
+			[...POSITION_BAIE, "masques", 0],
 		);
 	});
 });
 
-describe("Règles métier", () => {
-	describe("position.local_non_chauffe_id référence un local existant", () => {
-		const cases: [CollectionParoi, number][] = [
-			["murs", IDX.murLnc],
-			["planchers_bas", IDX.plancherBasLnc],
-			["planchers_hauts", IDX.plancherHautLnc],
-			["baies", IDX.baieLnc],
-			["portes", IDX.porteLnc],
-		];
-		it.each(cases)("rejette %s[%i] sur un local inconnu", (key, index) => {
-			const value = patchPosition(key, index, {
-				local_non_chauffe_id: INCONNU_ID,
-			});
-			expectCustomIssue(Enveloppe.safeParse(value), [
-				key,
-				index,
-				"position",
-				"local_non_chauffe_id",
-			]);
-		});
-		it("s'applique aussi à EnveloppePerformance", () => {
-			const value = withPerformance(
-				patchPosition("murs", IDX.murLnc, { local_non_chauffe_id: INCONNU_ID }),
-			);
-			expectCustomIssue(EnveloppePerformance.safeParse(value), [
-				"murs",
-				IDX.murLnc,
-				"position",
-				"local_non_chauffe_id",
-			]);
-		});
+describe("Positions et mitoyenneté", () => {
+	it("rejette un local non chauffé sans référence", () => {
+		expectStructureIssue(
+			parseWith(["enveloppe", "murs", 1, "position"], {
+				reference_local_non_chauffe: null,
+			}),
+			["enveloppe", "murs", 1, "position"],
+		);
 	});
 
-	describe("baie.position.paroi_id référence une paroi existante", () => {
-		it("accepte une baie sur un plancher bas", () => {
-			const value = patchPosition("baies", IDX.baie, {
-				paroi_id: PLANCHER_BAS_ID,
-			});
-			expect(Enveloppe.safeParse(value).success).toBe(true);
-		});
-		it("rejette une baie sur une paroi inconnue", () => {
-			const value = patchPosition("baies", IDX.baie, { paroi_id: INCONNU_ID });
-			expectCustomIssue(Enveloppe.safeParse(value), [
-				"baies",
-				IDX.baie,
-				"position",
-				"paroi_id",
-			]);
-		});
-		it("rejette une baie sur une porte", () => {
-			const value = patchPosition("baies", IDX.baie, { paroi_id: PORTE_ID });
-			expectCustomIssue(Enveloppe.safeParse(value), [
-				"baies",
-				IDX.baie,
-				"position",
-				"paroi_id",
-			]);
-		});
+	it("rejette une référence de local non chauffé hors mitoyenneté local non chauffé", () => {
+		expectStructureIssue(
+			parseWith(["enveloppe", "murs", 0, "position"], {
+				reference_local_non_chauffe: "garage",
+			}),
+			["enveloppe", "murs", 0, "position"],
+		);
 	});
 
-	describe("baie.position.baie_id référence une autre baie existante", () => {
-		const path = ["baies", IDX.baie, "position", "baie_id"];
-		it("accepte une baie référençant une autre baie", () => {
-			const value = patchPosition("baies", IDX.baie, {
-				baie_id: BAIE_BRIQUE_VERRE.id,
-			});
-			expect(Enveloppe.safeParse(value).success).toBe(true);
-		});
-		it("rejette une baie se référençant elle-même", () => {
-			const value = patchPosition("baies", IDX.baie, { baie_id: BAIE_ID });
-			expectCustomIssue(Enveloppe.safeParse(value), path);
-		});
-		it("rejette une baie référençant une baie inconnue", () => {
-			const value = patchPosition("baies", IDX.baie, { baie_id: INCONNU_ID });
-			expectCustomIssue(Enveloppe.safeParse(value), path);
-		});
+	it("rejette un plancher bas sur terre-plein sans surface Ue", () => {
+		const value = structuredClone(DIAGNOSTIC);
+		const position = value.enveloppe.planchers_bas[0]!.position as Record<
+			string,
+			unknown
+		>;
+		delete position["surface_ue"];
+		expectStructureIssue(parseDiagnostic(value), [
+			"enveloppe",
+			"planchers_bas",
+			0,
+			"position",
+		]);
 	});
 
-	describe("pont_thermique.liaison référence des entités existantes", () => {
-		it("rejette un mur_id inconnu", () => {
-			const value = patchLiaison(0, { mur_id: INCONNU_ID });
-			expectCustomIssue(Enveloppe.safeParse(value), [
-				"ponts_thermiques",
-				0,
-				"liaison",
-				"mur_id",
-			]);
-		});
-		it("rejette un plancher_id inconnu", () => {
-			const value = patchLiaison(IDX.ptPlancherBas, {
-				plancher_id: INCONNU_ID,
-			});
-			expectCustomIssue(Enveloppe.safeParse(value), [
-				"ponts_thermiques",
-				IDX.ptPlancherBas,
-				"liaison",
-				"plancher_id",
-			]);
-		});
-		it("rejette un ouverture_id inconnu", () => {
-			const value = patchLiaison(IDX.ptBaie, { ouverture_id: INCONNU_ID });
-			expectCustomIssue(Enveloppe.safeParse(value), [
-				"ponts_thermiques",
-				IDX.ptBaie,
-				"liaison",
-				"ouverture_id",
-			]);
-		});
+	it("accepte un plancher haut sur local non chauffé", () => {
+		expectValid(
+			parseWith(["enveloppe", "planchers_hauts", 0, "position"], {
+				mitoyennete: "local_non_chauffe",
+				reference_local_non_chauffe: "garage",
+			}),
+		);
 	});
 
-	describe("Incohérences connues (src/ non corrigé)", () => {
-		// BUG : le chemin de l'issue devrait être relatif au schéma Enveloppe
-		// (Zod ajoute lui-même "enveloppe" lorsque le schéma est imbriqué).
-		it("le chemin d'issue est relatif à l'enveloppe", () => {
-			const value = patchPosition("murs", IDX.murLnc, {
-				local_non_chauffe_id: INCONNU_ID,
-			});
-			expectCustomIssue(Enveloppe.safeParse(value), [
-				"murs",
-				IDX.murLnc,
-				"position",
-				"local_non_chauffe_id",
-			]);
-		});
-
-		// Incohérence : plancher_id est cherché indifféremment dans les planchers
-		// bas et hauts, quel que soit le type de liaison.
-		it("rejette une liaison plancher_bas_mur vers un plancher haut", () => {
-			const value = patchLiaison(IDX.ptPlancherBas, {
-				plancher_id: PLANCHER_HAUT_ID,
-			});
-			expectCustomIssue(Enveloppe.safeParse(value), [
-				"ponts_thermiques",
-				IDX.ptPlancherBas,
-				"liaison",
-				"plancher_id",
-			]);
-		});
-
-		// Incohérence : ouverture_id est cherché indifféremment dans les baies et
-		// les portes, quel que soit le type de liaison.
-		it("rejette une liaison baie_mur vers une porte", () => {
-			const value = patchLiaison(IDX.ptBaie, { ouverture_id: PORTE_ID });
-			expectCustomIssue(Enveloppe.safeParse(value), [
-				"ponts_thermiques",
-				IDX.ptBaie,
-				"liaison",
-				"ouverture_id",
-			]);
-		});
-
-		// Incohérence : porte.position.paroi_id n'est pas vérifié, contrairement
-		// à baie.position.paroi_id.
-		it("rejette une porte sur une paroi inconnue", () => {
-			const value = patchPosition("portes", IDX.porte, {
-				paroi_id: INCONNU_ID,
-			});
-			expectCustomIssue(Enveloppe.safeParse(value), [
-				"portes",
-				IDX.porte,
-				"position",
-				"paroi_id",
-			]);
-		});
+	it("accepte un plancher bas sur local non chauffé", () => {
+		expectValid(
+			parseWith(["enveloppe", "planchers_bas", 0], {
+				position: {
+					mitoyennete: "local_non_chauffe",
+					reference_local_non_chauffe: "garage",
+					surface: 120,
+				},
+			}),
+		);
 	});
 });
 
-describe("Helpers", () => {
-	describe("find* : entité unique", () => {
-		const cases = [
-			["findLocalNonChauffe", findLocalNonChauffe, LOCAL_NON_CHAUFFE],
-			["findMur", findMur, MUR],
-			["findPlancherBas", findPlancherBas, PLANCHER_BAS],
-			["findPlancherHaut", findPlancherHaut, PLANCHER_HAUT],
-			["findBaie", findBaie, BAIE_FENETRE],
-			["findPorte", findPorte, PORTE],
-		] as const;
+describe("Isolation", () => {
+	const ISOLATION = ["enveloppe", "planchers_bas", 0, "isolation"];
 
-		it.each(cases)("%s retourne l'entité trouvée", (_, find, expected) => {
-			expect(find(expected.id, ENVELOPPE)).toBe(expected);
-		});
-		it.each(cases)("%s lève EntityNotFoundError", (_, find) => {
-			expect(() => find(INCONNU_ID, ENVELOPPE)).toThrow(EntityNotFoundError);
-		});
-		it("findLocalNonChauffe distingue les locaux", () => {
-			expect(findLocalNonChauffe(ESPACE_TAMPON_SOLARISE_ID, ENVELOPPE)).toBe(
-				ESPACE_TAMPON_SOLARISE,
-			);
-		});
+	it.each([
+		["absente", { etat: false }],
+		["inconnue", { etat: null }],
+		["de type inconnu", { etat: true, type: null }],
+		[
+			"connue",
+			{
+				etat: true,
+				type: "ite",
+				annee_installation: null,
+				epaisseur: null,
+				resistance_thermique: 3.5,
+			},
+		],
+	])("accepte une isolation %s", (_, isolation) => {
+		expectValid(parseWith(["enveloppe", "planchers_bas", 0], { isolation }));
 	});
 
-	describe("find*LocalNonChauffe : parois d'un local", () => {
-		it("findParoisLocalNonChauffe", () => {
-			expect(
-				findParoisLocalNonChauffe(LOCAL_NON_CHAUFFE_ID, ENVELOPPE),
-			).toEqual([
-				MUR_LNC,
-				PLANCHER_HAUT_LNC,
-				PLANCHER_BAS_LNC,
-				BAIE_LNC,
-				PORTE_LNC,
-			]);
-			expect(findParoisLocalNonChauffe(INCONNU_ID, ENVELOPPE)).toEqual([]);
+	it("rejette une isolation connue sans année d'installation renseignée", () => {
+		const result = parseWith(["enveloppe", "planchers_bas", 0], {
+			isolation: { etat: true, type: "ite" },
 		});
-		it("findMursLocalNonChauffe", () => {
-			expect(findMursLocalNonChauffe(LOCAL_NON_CHAUFFE_ID, ENVELOPPE)).toEqual([
-				MUR_LNC,
-			]);
-			expect(findMursLocalNonChauffe(INCONNU_ID, ENVELOPPE)).toEqual([]);
+		expectStructureIssue(result, ISOLATION);
+	});
+});
+
+describe("Locaux non chauffés", () => {
+	const LOCAL = ["enveloppe", "locaux_non_chauffes", 0];
+	const BAIE_LNC = {
+		description: "Verrière",
+		type_vitrage: "simple_vitrage",
+		materiau_menuiserie: "metal",
+		rupteur_pont_thermique: null,
+		position: {
+			surface: 4,
+			mitoyennete: "exterieur",
+			orientation: "sud",
+			inclinaison: 90,
+		},
+	};
+
+	it("accepte un espace tampon solarisé avec une baie", () => {
+		const result = parseWith(LOCAL, {
+			type: "espace_tampon_solarise",
+			baies: [BAIE_LNC],
 		});
-		it("findPlanchersBasLocalNonChauffe", () => {
-			expect(
-				findPlanchersBasLocalNonChauffe(LOCAL_NON_CHAUFFE_ID, ENVELOPPE),
-			).toEqual([PLANCHER_BAS_LNC]);
-			expect(findPlanchersBasLocalNonChauffe(INCONNU_ID, ENVELOPPE)).toEqual(
-				[],
-			);
+		expectValid(result);
+		if (result.success) {
+			const local = result.data.enveloppe.locaux_non_chauffes[0]!;
+			expect(isEspaceTamponSolarise(local)).toBe(true);
+			expect(isAutreLocalNonChauffe(local)).toBe(false);
+		}
+	});
+
+	it("rejette un espace tampon solarisé sans baie", () => {
+		expectStructureIssue(parseWith(LOCAL, { type: "espace_tampon_solarise" }), [
+			...LOCAL,
+			"baies",
+		]);
+	});
+
+	it("accepte un local sans paroi avec une baie", () => {
+		expectValid(parseWith(LOCAL, { parois: [], baies: [BAIE_LNC] }));
+	});
+
+	it("rejette un local sans paroi ni baie", () => {
+		expectIssue(parseWith(LOCAL, { parois: [] }), LOCAL, "UNPROCESSABLE");
+	});
+});
+
+describe("Ponts thermiques", () => {
+	it("gardes de type", () => {
+		const result = parseDiagnostic(DIAGNOSTIC);
+		if (!result.success) throw result.error;
+		const [pb, ph, baie, porte, refend, intermediaire] =
+			result.data.enveloppe.ponts_thermiques;
+		expect(isPontThermiquePlancherBasMur(pb!)).toBe(true);
+		expect(isPontThermiquePlancherHautMur(ph!)).toBe(true);
+		expect(isPontThermiqueBaieMur(baie!)).toBe(true);
+		expect(isPontThermiquePorteMur(porte!)).toBe(true);
+		expect(isPontThermiqueRefendMur(refend!)).toBe(true);
+		expect(isPontThermiquePlancherIntermediaireMur(intermediaire!)).toBe(true);
+		expect(refend!.paroi).toBeNull();
+		expect(porte!.paroi).toBe(result.data.enveloppe.portes[0]);
+	});
+
+	it("rejette une paroi d'un autre type que celui du pont thermique", () => {
+		const path = ["enveloppe", "ponts_thermiques", 0];
+		expectIssue(
+			parseWith(path, { reference_paroi: "plancher-haut" }),
+			[...path, "reference_paroi"],
+			"NOT_FOUND",
+		);
+	});
+
+	it("rejette un type de pont thermique inconnu", () => {
+		const path = ["enveloppe", "ponts_thermiques", 0];
+		expectStructureIssue(parseWith(path, { type: "mur_mur" }), path);
+	});
+});
+
+describe("Enveloppe", () => {
+	it("rejette une enveloppe sans niveau", () => {
+		expectStructureIssue(parseWith(["enveloppe"], { niveaux: [] }), [
+			"enveloppe",
+			"niveaux",
+		]);
+	});
+
+	it("accepte une même référence dans deux collections distinctes", () => {
+		// L'unicité est contrôlée par collection, les liaisons étant typées.
+		let value = patchAt(DIAGNOSTIC, ["enveloppe", "planchers_hauts", 0], {
+			reference: "mur-exterieur",
 		});
-		it("findPlanchersHautsLocalNonChauffe", () => {
-			expect(
-				findPlanchersHautsLocalNonChauffe(LOCAL_NON_CHAUFFE_ID, ENVELOPPE),
-			).toEqual([PLANCHER_HAUT_LNC]);
-			expect(findPlanchersHautsLocalNonChauffe(INCONNU_ID, ENVELOPPE)).toEqual(
-				[],
-			);
+		value = patchAt(value, ["enveloppe", "ponts_thermiques", 1], {
+			reference_paroi: "mur-exterieur",
 		});
-		it("findBaiesLocalNonChauffe", () => {
-			expect(findBaiesLocalNonChauffe(LOCAL_NON_CHAUFFE_ID, ENVELOPPE)).toEqual(
-				[BAIE_LNC],
-			);
-			expect(findBaiesLocalNonChauffe(INCONNU_ID, ENVELOPPE)).toEqual([]);
-		});
-		it("findPortesLocalNonChauffe", () => {
-			expect(
-				findPortesLocalNonChauffe(LOCAL_NON_CHAUFFE_ID, ENVELOPPE),
-			).toEqual([PORTE_LNC]);
-			expect(findPortesLocalNonChauffe(INCONNU_ID, ENVELOPPE)).toEqual([]);
-		});
+		expectValid(parseDiagnostic(value));
 	});
 });
