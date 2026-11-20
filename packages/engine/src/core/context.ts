@@ -1,17 +1,20 @@
 import type { diagnostic } from "@open-dpe-logement/schemas";
-import { Scenario } from "../types/index.js";
-import type { Context, Scope } from "../core.js";
-import type { TableRepository } from "../tables/index.js";
-import { registry } from "../registry.js";
+import { Scenario } from "@open-dpe-logement/schemas/common";
+import {
+	type Context,
+	type RuleDef,
+	type Scope,
+	isPrivateRuleDef,
+} from "../context.js";
+import { registry } from "../rules/index.js";
 import { Cache, cacheKey } from "./cache.js";
 
 type Props = {
 	situation: diagnostic.Diagnostic;
-	tableRepository: TableRepository;
 	scenario?: Scenario;
 };
 
-type AnyRule = (ctx: Context, scope: Scope | undefined) => unknown;
+type AnyRule = (ctx: Context, scope: unknown) => unknown;
 
 /** Contexte d'évaluation enrichi du journal des valeurs calculées. */
 export interface EngineContext extends Context {
@@ -32,9 +35,18 @@ export function createContext(props: Props): EngineContext {
 		annee: new Date().getFullYear(),
 		situation: props.situation,
 		scenario: props.scenario ?? Scenario.conventionnel,
-		tableRepository: props.tableRepository,
 
 		get(rule, ...args) {
+			const def = registry[rule] as RuleDef | undefined;
+			if (!def) throw new Error(`[Context] Règle inconnue : "${rule}"`);
+
+			// Règle privée : fonction pure évaluée à chaque appel, sans clé de
+			// cache (son argument est libre) ni journalisation. Un cycle qui la
+			// traverse est détecté sur la règle publique qui l'appelle.
+			if (isPrivateRuleDef(def)) {
+				return (def.evaluate as AnyRule)(context, args[0]) as never;
+			}
+
 			const scope = (args as unknown[])[0] as Scope | undefined;
 			const key = cacheKey(rule, scope);
 
@@ -46,8 +58,7 @@ export function createContext(props: Props): EngineContext {
 				);
 			}
 
-			const fn = registry[rule] as AnyRule | undefined;
-			if (!fn) throw new Error(`[Context] Règle inconnue : "${rule}"`);
+			const fn = def.evaluate as AnyRule;
 
 			pending.push(key);
 			try {

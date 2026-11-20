@@ -1,164 +1,273 @@
-import { type Context } from "../../core.js";
-import { type ParMois, NonApplicable, ecs } from "../common.js";
+import * as s from "@open-dpe-logement/schemas";
+import { type Context } from "../../context.js";
+import { defineRule } from "../rule.js";
+import type { Scope as ScopeSysteme } from "./ecs.systeme.js";
+import tables from "../../tables/index.js";
+
+import { Energie } from "@open-dpe-logement/schemas/common";
+import type { Totalise, ParMois, Performance } from "../../types.js";
 
 import {
-	estApplicable,
-	pourChaqueMois,
-	somme,
-	sommeDeChaqueMois,
-	valeurForfaitaire,
+	mergePerformances,
+	totalise,
+	createParMois,
+	mergeParMois,
 } from "../../mecanisms/index.js";
 
-type Scope = ecs.installation.Installation;
+export type Scope = s.ecs.installation.Installation;
 
-function becs(ctx: Context, scope: Scope): number {
-	return sommeDeChaqueMois(ctx.get("ecs . installation . becs . j", scope));
-}
+const installation = defineRule({
+	titre: "Données calculées de l'installation d'eau chaude sanitaire",
+	evaluate: (
+		{ get }: Context,
+		scope: Scope,
+	): {
+		cef: Performance;
+		cep: Performance;
+		eges: Performance;
+		becs: Totalise<ParMois<number>>;
+		cecs: number;
+		cecs_elec: number;
+		rdim: number;
+		fecs: number;
+		caux: number;
+		caux_dist: number;
+		caux_gen: number;
+		qdw: Totalise<ParMois<number>>;
+		qdw_ind_vc: Totalise<ParMois<number>>;
+		qdw_col_vc: Totalise<ParMois<number>>;
+		qdw_col_hvc: Totalise<ParMois<number>>;
+	} => ({
+		cef: get("ecs . installation . cef", scope),
+		cep: get("ecs . installation . cep", scope),
+		eges: get("ecs . installation . eges", scope),
+		becs: get("ecs . installation . becs", scope),
+		cecs: get("ecs . installation . cecs", scope),
+		cecs_elec: get("ecs . installation . cecs . elec", scope),
+		rdim: get("ecs . installation . rdim", scope),
+		fecs: get("ecs . installation . fecs", scope),
+		caux: get("ecs . installation . caux", scope),
+		caux_dist: get("ecs . installation . caux . dist", scope),
+		caux_gen: get("ecs . installation . caux . gen", scope),
+		qdw: get("ecs . installation . qdw", scope),
+		qdw_ind_vc: get("ecs . installation . qdw ind vc", scope),
+		qdw_col_vc: get("ecs . installation . qdw col vc", scope),
+		qdw_col_hvc: get("ecs . installation . qdw col hvc", scope),
+	}),
+});
 
-function becs_j(ctx: Context, scope: Scope): ParMois<number> {
-	const becs = ctx.get("ecs . becs . j");
-	const rdim = ctx.get("ecs . installation . rdim", scope);
-	return pourChaqueMois((mois) => becs[mois] * rdim);
-}
+const cef = defineRule({
+	titre: "Consommations d'énergie finale",
+	unite: "kWh/an",
+	source: { texte: "Arrêté du 31 mars 2021", sections: ["Article 4"] },
+	evaluate: ({ get }: Context, scope: Scope): Performance =>
+		mergePerformances(
+			...get("ecs . installation . systemes", scope).map((item) =>
+				get("ecs . systeme . cef", item),
+			),
+		),
+});
 
-function rdim(ctx: Context, scope: Scope): number {
-	const surface_ecs = ctx.get("ecs . surface");
-	const surface = ctx.get("ecs . installation . surface", scope);
-	return surface_ecs ? surface / surface_ecs : 0;
-}
+const cep = defineRule({
+	titre: "Consommations d'énergie primaire",
+	unite: "kWh/an",
+	source: { texte: "Arrêté du 31 mars 2021", sections: ["Article 4"] },
+	evaluate: ({ get }: Context, scope: Scope): Performance =>
+		mergePerformances(
+			...get("ecs . installation . systemes", scope).map((item) =>
+				get("ecs . systeme . cep", item),
+			),
+		),
+});
 
-function fecs(ctx: Context, scope: Scope): number {
-	if (!ctx.get("ecs . installation . solaire", scope)) return 0;
+const eges = defineRule({
+	titre: "Émissions de gaz à effet de serre",
+	unite: "kgCO2e/an",
+	source: { texte: "Arrêté du 31 mars 2021", sections: ["Article 4"] },
+	evaluate: ({ get }: Context, scope: Scope): Performance =>
+		mergePerformances(
+			...get("ecs . installation . systemes", scope).map((item) =>
+				get("ecs . systeme . eges", item),
+			),
+		),
+});
 
-	const fecs_saisi = ctx.get(
-		"ecs . installation . solaire . fecs saisi",
-		scope,
-	);
+const becs = defineRule({
+	titre: "Besoins d'eau chaude sanitaire proratisés",
+	unite: "kWh",
+	source: { texte: "3CL-DPE 2021", sections: ["§11.1"] },
+	evaluate: ({ get }: Context, scope: Scope): Totalise<ParMois<number>> => {
+		const becs = get("ecs . becs");
+		const rdim = get("ecs . installation . rdim", scope);
+		return totalise(createParMois((m) => becs[m] * rdim));
+	},
+});
 
-	return estApplicable(fecs_saisi) && fecs_saisi
-		? fecs_saisi
-		: valeurForfaitaire({
-				ctx: ctx,
-				table: "ecs . fecs",
-				valeur: "fecs",
-				criteres: {
-					type_batiment: ctx.get("batiment . type"),
-					zone_climatique: ctx.get("climat . zone climatique"),
-					usage_solaire: ctx.get("ecs . installation . solaire . usage", scope),
-					anciennete_installation: ctx.get(
-						"ecs . installation . solaire . anciennete installation",
-						scope,
-					),
-				},
-			});
-}
+const cecs = defineRule({
+	titre: "Consommation d'eau chaude sanitaire",
+	unite: "kWh/an",
+	source: { texte: "3CL-DPE 2021", sections: ["§11.2"] },
+	evaluate: ({ get }: Context, scope: Scope): number =>
+		get("ecs . installation . systemes", scope).reduce(
+			(acc, item) => acc + get("ecs . systeme . cecs", item),
+			0,
+		),
+});
 
-function qdw(ctx: Context, scope: Scope): number {
-	return somme(
-		...ctx
-			.get("ecs . installation . systemes", scope)
-			.map((s) => ctx.get("ecs . systeme . qdw", s)),
-	);
-}
+const cecs_elec = defineRule({
+	titre: "Consommation électrique d'eau chaude sanitaire",
+	unite: "kWh/an",
+	source: { texte: "3CL-DPE 2021", sections: ["§16.2"] },
+	evaluate: ({ get }: Context, scope: Scope): number =>
+		get("ecs . installation . systemes", scope)
+			.filter((item) => item.generateur.energie === Energie.electricite)
+			.reduce((acc, item) => acc + get("ecs . systeme . cecs", item), 0),
+});
 
-function qdw_ind_vc(ctx: Context, scope: Scope): number {
-	return somme(
-		...ctx
-			.get("ecs . installation . systemes", scope)
-			.map((s) => ctx.get("ecs . systeme . qdw ind vc", s)),
-	);
-}
+const rdim = defineRule({
+	titre: "Ratio de dimensionnement",
+	source: { texte: "3CL-DPE 2021", sections: ["§11.2"] },
+	evaluate: ({ get }: Context, { surface }: Scope): number => {
+		const surface_thermique = get("ecs . surface thermique");
+		return surface_thermique ? surface / surface_thermique : 0;
+	},
+});
 
-function qdw_col_vc(ctx: Context, scope: Scope): number {
-	return somme(
-		...ctx
-			.get("ecs . installation . systemes", scope)
-			.map((s) => ctx.get("ecs . systeme . qdw col vc", s)),
-	);
-}
+const fecs = defineRule({
+	titre: "Facteur de couverture solaire",
+	source: { texte: "3CL-DPE 2021", sections: ["§18.4"] },
+	evaluate: (
+		{ get, situation, annee }: Context,
+		{ solaire_thermique }: Scope,
+	): number => {
+		if (!solaire_thermique) return 0;
+		if (solaire_thermique.fecs) return solaire_thermique.fecs;
 
-function qdw_col_hvc(ctx: Context, scope: Scope): number {
-	return somme(
-		...ctx
-			.get("ecs . installation . systemes", scope)
-			.map((s) => ctx.get("ecs . systeme . qdw col hvc", s)),
-	);
-}
+		const annee_installation =
+			solaire_thermique.annee_installation ??
+			situation.batiment.annee_construction;
 
-function surface(ctx: Context, scope: Scope): number {
-	return scope.surface;
-}
+		return tables["ecs . fecs"].get({
+			zone_climatique: get("climat . zone climatique"),
+			anciennete: annee - annee_installation,
+			type_batiment: situation.batiment.type,
+			usage: solaire_thermique.usage,
+		});
+	},
+});
 
-function solaire(ctx: Context, scope: Scope): boolean {
-	return scope.solaire_thermique !== null;
-}
+const caux = defineRule({
+	titre: "Consommation des auxiliaires",
+	unite: "kWh/an",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.1", "§15.2.3"] },
+	evaluate: ({ get }: Context, scope: Scope): number =>
+		get("ecs . installation . systemes", scope).reduce(
+			(acc, item) => acc + get("ecs . systeme . caux", item),
+			0,
+		),
+});
 
-function usage_solaire(
-	ctx: Context,
-	scope: Scope,
-): ecs.installation.UsageSolaire | NonApplicable {
-	return scope.solaire_thermique?.usage ?? NonApplicable;
-}
+const caux_dist = defineRule({
+	titre: "Consommation des auxiliaires de distribution",
+	unite: "kWh/an",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.2.3"] },
+	evaluate: ({ get }: Context, scope: Scope): number =>
+		get("ecs . installation . systemes", scope).reduce(
+			(acc, item) => acc + get("ecs . systeme . caux . dist", item),
+			0,
+		),
+});
 
-function annee_installation_solaire(
-	ctx: Context,
-	scope: Scope,
-): number | NonApplicable {
-	return scope.solaire_thermique
-		? (scope.solaire_thermique.annee_installation ??
-				ctx.get("batiment . annee construction"))
-		: NonApplicable;
-}
+const caux_gen = defineRule({
+	titre: "Consommation des auxiliaires de génération",
+	unite: "kWh/an",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.1"] },
+	evaluate: ({ get }: Context, scope: Scope): number =>
+		get("ecs . installation . systemes", scope).reduce(
+			(acc, item) => acc + get("ecs . systeme . caux . gen", item),
+			0,
+		),
+});
 
-function anciennete_installation_solaire(
-	ctx: Context,
-	scope: Scope,
-): number | NonApplicable {
-	const annee_installation = ctx.get(
-		"ecs . installation . solaire . annee installation",
-		scope,
-	);
+const qdw = defineRule({
+	titre: "Pertes de distribution",
+	unite: "Wh",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.2.3"] },
+	evaluate: ({ get }: Context, scope: Scope): Totalise<ParMois<number>> =>
+		totalise(
+			mergeParMois(
+				...get("ecs . installation . systemes", scope).map((item) =>
+					get("ecs . systeme . qdw", item),
+				),
+			),
+		),
+});
 
-	return estApplicable(annee_installation)
-		? ctx.annee - annee_installation
-		: NonApplicable;
-}
+const qdw_ind_vc = defineRule({
+	titre: "Pertes de distribution individuelle en volume chauffé",
+	unite: "Wh",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.2.3"] },
+	evaluate: ({ get }: Context, scope: Scope): Totalise<ParMois<number>> =>
+		totalise(
+			mergeParMois(
+				...get("ecs . installation . systemes", scope).map((item) =>
+					get("ecs . systeme . qdw ind vc", item),
+				),
+			),
+		),
+});
 
-function fecs_saisi(ctx: Context, scope: Scope): number | null | NonApplicable {
-	return scope.solaire_thermique ? scope.solaire_thermique.fecs : NonApplicable;
-}
+const qdw_col_vc = defineRule({
+	titre: "Pertes de distribution collective en volume chauffé",
+	unite: "Wh",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.2.3"] },
+	evaluate: ({ get }: Context, scope: Scope): Totalise<ParMois<number>> =>
+		totalise(
+			mergeParMois(
+				...get("ecs . installation . systemes", scope).map((item) =>
+					get("ecs . systeme . qdw col vc", item),
+				),
+			),
+		),
+});
 
-function systemes(
-	ctx: Context,
-	scope: Scope,
-): Array<{
-	installation: ecs.installation.Installation;
-	generateur: ecs.generateur.Generateur;
-	systeme: ecs.systeme.Systeme;
-}> {
-	return scope.systemes.map((systeme) => ({
-		installation: scope,
-		systeme,
-		generateur: ecs.findGenerateur(systeme.generateur_id, ctx.situation.ecs),
-	}));
-}
+const qdw_col_hvc = defineRule({
+	titre: "Pertes de distribution collective hors volume chauffé",
+	unite: "Wh",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.2.3"] },
+	evaluate: ({ get }: Context, scope: Scope): Totalise<ParMois<number>> =>
+		totalise(
+			mergeParMois(
+				...get("ecs . installation . systemes", scope).map((item) =>
+					get("ecs . systeme . qdw col hvc", item),
+				),
+			),
+		),
+});
+
+const systemes = defineRule({
+	titre: "Liste des systèmes associés",
+	prive: true,
+	evaluate: (ctx: Context, scope: Scope): ScopeSysteme[] =>
+		scope.systemes.map((item) => ({ ...item, installation: scope })),
+});
 
 export default {
+	"ecs . installation": installation,
+	"ecs . installation . cef": cef,
+	"ecs . installation . cep": cep,
+	"ecs . installation . eges": eges,
 	"ecs . installation . becs": becs,
-	"ecs . installation . becs . j": becs_j,
+	"ecs . installation . cecs": cecs,
+	"ecs . installation . cecs . elec": cecs_elec,
 	"ecs . installation . rdim": rdim,
 	"ecs . installation . fecs": fecs,
+	"ecs . installation . caux": caux,
+	"ecs . installation . caux . dist": caux_dist,
+	"ecs . installation . caux . gen": caux_gen,
 	"ecs . installation . qdw": qdw,
 	"ecs . installation . qdw ind vc": qdw_ind_vc,
 	"ecs . installation . qdw col vc": qdw_col_vc,
 	"ecs . installation . qdw col hvc": qdw_col_hvc,
-	"ecs . installation . surface": surface,
-	"ecs . installation . solaire": solaire,
-	"ecs . installation . solaire . usage": usage_solaire,
-	"ecs . installation . solaire . annee installation":
-		annee_installation_solaire,
-	"ecs . installation . solaire . anciennete installation":
-		anciennete_installation_solaire,
-	"ecs . installation . solaire . fecs saisi": fecs_saisi,
 	"ecs . installation . systemes": systemes,
 };

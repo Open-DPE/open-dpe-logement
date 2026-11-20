@@ -1,0 +1,15 @@
+export {
+	type PositionSchema,
+	type Position,
+	type BaieSchema,
+	type BriqueVerreSchema,
+	type PolycarbonateSchema,
+	type AutreBaieSchema,
+	type Baie,
+	type BriqueVerre,
+	type Polycarbonate,
+	type AutreBaie,
+	isBriqueVerre,
+	isPolycarbonate,
+	isAutreBaie,
+} from "./enveloppe.local-non-chauffe.baie.js";

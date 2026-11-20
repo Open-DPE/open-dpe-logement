@@ -1,4 +1,4 @@
-import * as models from "@open-dpe-logement/schemas";
+import { Etiquette } from "@open-dpe-logement/schemas/diagnostic";
 import { ETIQUETTE_CLIMAT_COLORS } from "../shared/colors.js";
 import { define, BaseIllustration } from "../shared/components.js";
 
@@ -111,13 +111,13 @@ export class EtiquetteClimat extends BaseIllustration {
 	static observedAttributes = ["value"];
 
 	private registry: Record<string, string> = {
-		[models.diagnostic.Etiquette.enum.A]: A,
-		[models.diagnostic.Etiquette.enum.B]: B,
-		[models.diagnostic.Etiquette.enum.C]: C,
-		[models.diagnostic.Etiquette.enum.D]: D,
-		[models.diagnostic.Etiquette.enum.E]: E,
-		[models.diagnostic.Etiquette.enum.F]: F,
-		[models.diagnostic.Etiquette.enum.G]: G,
+		[Etiquette.A]: A,
+		[Etiquette.B]: B,
+		[Etiquette.C]: C,
+		[Etiquette.D]: D,
+		[Etiquette.E]: E,
+		[Etiquette.F]: F,
+		[Etiquette.G]: G,
 	};
 
 	viewBox(): string {

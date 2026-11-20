@@ -1,281 +1,138 @@
-import { type Context } from "../../core.js";
-import { NonApplicable, enveloppe } from "../common.js";
-import { estApplicable, valeurForfaitaire } from "../../mecanisms/index.js";
-import * as paroi from "./enveloppe.paroi.js";
+import { type Context } from "../../context.js";
+import { defineRule } from "../rule.js";
+import tables from "../../tables/index.js";
+import {
+	type PlancherHaut,
+	TypePlancherHaut,
+} from "@open-dpe-logement/schemas/enveloppe/plancher-haut";
 
-type Scope = enveloppe.plancherHaut.PlancherHaut;
+export type Scope = PlancherHaut;
 
-function dp(ctx: Context, scope: Scope): number {
-	const u = ctx.get("enveloppe . plancher haut . u", scope);
-	const sdep = ctx.get("enveloppe . plancher haut . sdep", scope);
-	const b = ctx.get("enveloppe . plancher haut . b", scope);
-	return sdep * b * u;
-}
+const plancher_haut = defineRule({
+	titre: "Données calculées du plancher haut",
+	evaluate: (
+		{ get }: Context,
+		scope: Scope,
+	): {
+		dp: number;
+		u: number;
+		u0: number;
+		b: number;
+		aiu: number;
+		isolation: boolean;
+	} => ({
+		dp: get("enveloppe . plancher haut . dp", scope),
+		u: get("enveloppe . plancher haut . u", scope),
+		u0: get("enveloppe . plancher haut . u0", scope),
+		b: get("enveloppe . paroi . b", scope),
+		aiu: get("enveloppe . paroi . aiu", scope),
+		isolation: get("enveloppe . paroi . isolation", scope),
+	}),
+});
 
-function b(ctx: Context, scope: Scope): number {
-	return paroi.b(ctx, {
-		mitoyennete: scope.position.mitoyennete,
-		bver: ctx.get("enveloppe . plancher haut . bver", scope),
-		localNonChauffe: ctx.get(
-			"enveloppe . plancher haut . local non chauffe",
+const dp = defineRule({
+	titre: "Déperditions thermiques du plancher haut",
+	unite: "W/K",
+	source: { texte: "3CL-DPE 2021", sections: ["§3"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		const u = get("enveloppe . plancher haut . u", scope);
+		const b = get("enveloppe . paroi . b", scope);
+		const sdep = scope.position.surface;
+		return sdep * b * u;
+	},
+});
+
+const u = defineRule({
+	titre: "Coefficient de transmission thermique du plancher haut",
+	unite: "W/(m²·K)",
+	source: { texte: "3CL-DPE 2021", sections: ["§3.2.3"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		if (scope.u) return scope.u;
+
+		const u0 = get("enveloppe . plancher haut . u0", scope);
+		const { isolation } = scope;
+		if (false === isolation.etat) return u0;
+		if (isolation.etat && isolation.resistance_thermique)
+			return 1 / (1 / u0 + isolation.resistance_thermique);
+		if (isolation.etat && isolation.epaisseur)
+			return 1 / (1 / u0 + isolation.epaisseur / 1000 / 0.04);
+
+		return Math.min(u0, get("enveloppe . plancher haut . utab", scope));
+	},
+});
+
+const utab = defineRule({
+	titre: "Coefficient de transmission thermique tabulé",
+	unite: "W/(m²·K)",
+	export: false,
+	source: { texte: "3CL-DPE 2021", sections: ["§3.2.3"] },
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/60" },
+	],
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		let annee_construction_isolation = get(
+			"enveloppe . plancher haut . annee construction",
 			scope,
-		),
-	});
-}
+		);
 
-function bver(ctx: Context, scope: Scope): number | NonApplicable {
-	const ets = ctx.get(
-		"enveloppe . plancher haut . espace tampon solarise",
-		scope,
-	);
-	return estApplicable(ets)
-		? paroi.bver(ctx, {
-				ets,
-				isolation: ctx.get(
-					"enveloppe . plancher haut . isolation . defaut",
-					scope,
-				),
-			})
-		: NonApplicable;
-}
+		if (scope.isolation.etat) {
+			if (scope.isolation.annee_installation)
+				annee_construction_isolation = scope.isolation.annee_installation;
+			else if (annee_construction_isolation <= 1974)
+				annee_construction_isolation = 1976;
+		}
 
-function sdep(ctx: Context, scope: Scope): number {
-	switch (scope.position.mitoyennete) {
-		case enveloppe.common.Mitoyennete.enum.local_residentiel:
-			return 0;
-		default:
-			return scope.position.surface;
-	}
-}
+		return tables["enveloppe . uph"].get({
+			zone_climatique: get("climat . zone climatique"),
+			effet_joule: get("chauffage . effet joule"),
+			configuration: scope.configuration,
+			local_non_chauffe: scope.position.local_non_chauffe?.type ?? null,
+			annee_construction_isolation,
+		});
+	},
+});
 
-function u(ctx: Context, scope: Scope): number {
-	const u_saisi = ctx.get("enveloppe . plancher haut . u saisi", scope);
-	if (u_saisi) return u_saisi;
+const u0 = defineRule({
+	titre: "Coefficient de transmission thermique du plancher haut non isolé",
+	unite: "W/(m²·K)",
+	source: { texte: "3CL-DPE 2021", sections: ["§3.2.3"] },
+	evaluate: (ctx: Context, { u0, type }: Scope): number => {
+		if (u0) return u0;
+		switch (type) {
+			case TypePlancherHaut.plafond_avec_ou_sans_remplissage:
+			case TypePlancherHaut.plafond_entre_solives_metalliques:
+				return 1.45;
+			case TypePlancherHaut.plafond_entre_solives_bois:
+			case TypePlancherHaut.bardeaux_et_remplissage:
+				return 1.2;
+			case TypePlancherHaut.plafond_bois_sur_solives_bois:
+				return 2;
+			case TypePlancherHaut.plafond_bois_sous_solives_bois:
+				return 2.3;
+			case TypePlancherHaut.toiture_chaume:
+				return 0.24;
+			default:
+				return 2.5;
+		}
+	},
+});
 
-	const u0 = ctx.get("enveloppe . plancher haut . u0", scope);
-	const isolation = ctx.get("enveloppe . plancher haut . isolation", scope);
-	if (isolation === false) return u0;
-
-	const annee_construction = ctx.get(
-		"enveloppe . plancher haut . annee construction",
-		scope,
-	);
-	const annee_isolation = ctx.get(
-		"enveloppe . plancher haut . isolation . annee installation",
-		scope,
-	);
-	const epaisseur_isolation = ctx.get(
-		"enveloppe . plancher haut . isolation . epaisseur",
-		scope,
-	);
-	const resistance_isolation = ctx.get(
-		"enveloppe . plancher haut . isolation . resistance",
-		scope,
-	);
-
-	if (isolation && estApplicable(resistance_isolation) && resistance_isolation)
-		return 1 / (1 / u0 + resistance_isolation);
-	if (isolation && estApplicable(epaisseur_isolation) && epaisseur_isolation)
-		return 1 / (1 / u0 + epaisseur_isolation / 1000 / 0.04);
-
-	return Math.min(
-		u0,
-		valeurForfaitaire({
-			ctx: ctx,
-			table: "enveloppe . plancher haut . u",
-			valeur: "u",
-			criteres: {
-				zone_climatique: ctx.get("climat . zone climatique"),
-				effet_joule: ctx.get("chauffage . effet joule"),
-				configuration: ctx.get(
-					"enveloppe . plancher haut . configuration",
-					scope,
-				),
-				annee_construction_isolation:
-					annee_isolation && estApplicable(annee_isolation)
-						? annee_isolation
-						: annee_construction <= 1974
-							? 1976
-							: annee_construction,
-			},
-		}),
-	);
-}
-
-function u0(ctx: Context, scope: Scope): number {
-	const u0_saisi = ctx.get("enveloppe . plancher haut . u0 saisi", scope);
-	if (u0_saisi) return u0_saisi;
-
-	const TypePlancherHaut = enveloppe.plancherHaut.TypePlancherHaut;
-	switch (ctx.get("enveloppe . plancher haut . type", scope)) {
-		case TypePlancherHaut.enum.plafond_avec_ou_sans_remplissage:
-		case TypePlancherHaut.enum.plafond_entre_solives_metalliques:
-			return 1.45;
-		case TypePlancherHaut.enum.plafond_entre_solives_bois:
-		case TypePlancherHaut.enum.bardeaux_et_remplissage:
-			return 1.2;
-		case TypePlancherHaut.enum.plafond_bois_sur_solives_bois:
-			return 2;
-		case TypePlancherHaut.enum.plafond_bois_sous_solives_bois:
-			return 2.3;
-		case TypePlancherHaut.enum.toiture_chaume:
-			return 0.24;
-		default:
-			return 2.5;
-	}
-}
-
-function surface(ctx: Context, scope: Scope): number {
-	return scope.position.surface;
-}
-
-function mitoyennete(ctx: Context, scope: Scope): enveloppe.common.Mitoyennete {
-	return scope.position.mitoyennete;
-}
-
-function configuration(
-	ctx: Context,
-	scope: Scope,
-): enveloppe.plancherHaut.ConfigurationPlancherHaut {
-	return scope.configuration;
-}
-
-function type(
-	ctx: Context,
-	scope: Scope,
-): enveloppe.plancherHaut.TypePlancherHaut | null {
-	return scope.type;
-}
-
-function u0_saisi(ctx: Context, scope: Scope): number | null {
-	return scope.u0;
-}
-
-function u_saisi(ctx: Context, scope: Scope): number | null {
-	return scope.u;
-}
-
-function isolation(ctx: Context, scope: Scope): boolean | null {
-	return scope.isolation.etat;
-}
-
-function isolation_defaut(ctx: Context, scope: Scope): boolean {
-	return (
-		ctx.get("enveloppe . plancher haut . annee construction", scope) >= 1975
-	);
-}
-
-function annee_isolation(
-	ctx: Context,
-	scope: Scope,
-): number | null | NonApplicable {
-	return scope.isolation.etat
-		? scope.isolation.annee_installation
-		: NonApplicable;
-}
-
-function type_isolation(
-	ctx: Context,
-	scope: Scope,
-): enveloppe.common.TypeIsolation | null | NonApplicable {
-	return scope.isolation.etat ? scope.isolation.type : NonApplicable;
-}
-
-function epaisseur_isolation(
-	ctx: Context,
-	scope: Scope,
-): number | null | NonApplicable {
-	return scope.isolation.etat ? scope.isolation.epaisseur : NonApplicable;
-}
-
-function resistance_isolation(
-	ctx: Context,
-	scope: Scope,
-): number | null | NonApplicable {
-	return scope.isolation.etat
-		? scope.isolation.resistance_thermique
-		: NonApplicable;
-}
-
-function annee_renovation(ctx: Context, scope: Scope): number | null {
-	return scope.annee_renovation;
-}
-
-function annee_construction(ctx: Context, scope: Scope): number {
-	return (
-		scope.annee_renovation ??
-		scope.annee_construction ??
-		ctx.situation.batiment.annee_construction
-	);
-}
-
-function local_non_chauffe(
-	ctx: Context,
-	scope: Scope,
-): enveloppe.localNonChauffe.LocalNonChauffeAutre | NonApplicable {
-	if (
-		scope.position.mitoyennete !==
-		enveloppe.common.Mitoyennete.enum.local_non_chauffe
-	)
-		return NonApplicable;
-
-	const localNonChauffe = enveloppe.findLocalNonChauffe(
-		scope.position.local_non_chauffe_id,
-		ctx.situation.enveloppe,
-	);
-	switch (localNonChauffe.type) {
-		case enveloppe.localNonChauffe.TypeLocalNonChauffe.enum
-			.espace_tampon_solarise:
-			return NonApplicable;
-		default:
-			return localNonChauffe;
-	}
-}
-
-function espace_tampon_solarise(
-	ctx: Context,
-	scope: Scope,
-): enveloppe.localNonChauffe.EspaceTamponSolarise | NonApplicable {
-	if (
-		scope.position.mitoyennete !==
-		enveloppe.common.Mitoyennete.enum.local_non_chauffe
-	)
-		return NonApplicable;
-
-	const localNonChauffe = enveloppe.findLocalNonChauffe(
-		scope.position.local_non_chauffe_id,
-		ctx.situation.enveloppe,
-	);
-	switch (localNonChauffe.type) {
-		case enveloppe.localNonChauffe.TypeLocalNonChauffe.enum
-			.espace_tampon_solarise:
-			return localNonChauffe;
-		default:
-			return NonApplicable;
-	}
-}
+const annee_construction = defineRule({
+	titre: "Année de construction",
+	source: { texte: "3CL-DPE 2021", sections: ["§3.2"] },
+	export: false,
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/57" },
+	],
+	evaluate: ({ situation }: Context, { annee_construction }: Scope): number =>
+		annee_construction ?? situation.batiment.annee_construction,
+});
 
 export default {
+	"enveloppe . plancher haut": plancher_haut,
 	"enveloppe . plancher haut . dp": dp,
-	"enveloppe . plancher haut . sdep": sdep,
-	"enveloppe . plancher haut . b": b,
-	"enveloppe . plancher haut . bver": bver,
 	"enveloppe . plancher haut . u": u,
+	"enveloppe . plancher haut . utab": utab,
 	"enveloppe . plancher haut . u0": u0,
-	"enveloppe . plancher haut . u0 saisi": u0_saisi,
-	"enveloppe . plancher haut . u saisi": u_saisi,
-	"enveloppe . plancher haut . surface": surface,
-	"enveloppe . plancher haut . mitoyennete": mitoyennete,
-	"enveloppe . plancher haut . type": type,
-	"enveloppe . plancher haut . configuration": configuration,
-	"enveloppe . plancher haut . isolation": isolation,
-	"enveloppe . plancher haut . isolation . defaut": isolation_defaut,
-	"enveloppe . plancher haut . isolation . annee installation": annee_isolation,
-	"enveloppe . plancher haut . isolation . type": type_isolation,
-	"enveloppe . plancher haut . isolation . epaisseur": epaisseur_isolation,
-	"enveloppe . plancher haut . isolation . resistance": resistance_isolation,
-	"enveloppe . plancher haut . annee renovation": annee_renovation,
 	"enveloppe . plancher haut . annee construction": annee_construction,
-	"enveloppe . plancher haut . local non chauffe": local_non_chauffe,
-	"enveloppe . plancher haut . espace tampon solarise": espace_tampon_solarise,
 };

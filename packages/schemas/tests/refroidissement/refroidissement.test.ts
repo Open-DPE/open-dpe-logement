@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseDiagnostic } from "../../src/diagnostic/diagnostic.js";
 import { DIAGNOSTIC } from "../diagnostic/diagnostic.fixtures.js";
-import { GENERATEURS } from "../diagnostic/generateurs.fixtures.js";
+import { GENERATEURS } from "../generateur/generateurs.fixtures.js";
 import { expectIssue, expectStructureIssue, expectValid } from "../helpers.js";
 
 /** Diagnostic avec une installation de refroidissement sur le générateur donné. */

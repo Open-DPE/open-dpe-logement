@@ -1,60 +1,125 @@
-import { type Context } from "../../core.js";
-import { type NonApplicable, enveloppe } from "../common.js";
+import { type Context } from "../../context.js";
+import { defineRule } from "../rule.js";
+import tables from "../../tables/index.js";
+import { moyenne } from "../../mecanisms/index.js";
+
 import {
-	estApplicable,
-	moyenne,
-	valeurForfaitaire,
-} from "../../mecanisms/index.js";
+	type Paroi,
+	Mitoyennete,
+	TypeVitrage,
+	isBaie,
+	isMur,
+	isPlancherBas,
+	isPlancherHaut,
+} from "@open-dpe-logement/schemas/enveloppe/paroi";
 
-export function b(
-	context: Context,
-	props: {
-		mitoyennete: enveloppe.common.Mitoyennete;
-		bver: number | NonApplicable;
-		localNonChauffe:
-			enveloppe.localNonChauffe.LocalNonChauffeAutre | NonApplicable;
+import { isEspaceTamponSolarise } from "@open-dpe-logement/schemas/enveloppe/local-non-chauffe";
+
+const b = defineRule({
+	titre: "Coefficient de réduction des déperditions thermiques",
+	source: { texte: "3CL-DPE 2021", sections: ["§3.1"] },
+	evaluate: ({ get }: Context, scope: Paroi): number => {
+		switch (scope.position.mitoyennete) {
+			case Mitoyennete.local_non_residentiel:
+				return 0.2;
+			case Mitoyennete.local_non_accessible:
+				return 0.95;
+			case Mitoyennete.local_residentiel:
+				return 0;
+			case Mitoyennete.local_non_chauffe: {
+				const { local_non_chauffe } = scope.position;
+
+				// Espace tampon solarisé
+				if (isEspaceTamponSolarise(local_non_chauffe)) {
+					const zone_climatique = get("climat . zone climatique");
+					const isolation = get("enveloppe . paroi . isolation", scope);
+					return moyenne(
+						...get(
+							"enveloppe . local non chauffe . orientations",
+							local_non_chauffe,
+						).map((orientation) =>
+							tables["enveloppe . bver"].get({
+								zone_climatique,
+								orientation,
+								isolation_paroi: isolation,
+							}),
+						),
+					);
+				}
+				// Autre local non chauffé
+				return get("enveloppe . local non chauffe . b", local_non_chauffe);
+			}
+			default:
+				return 1;
+		}
 	},
-): number {
-	const { mitoyennete, bver, localNonChauffe } = props;
+});
 
-	if (estApplicable(bver)) return bver;
-
-	if (estApplicable(localNonChauffe))
-		return context.get("enveloppe . local non chauffe . b", localNonChauffe);
-
-	switch (mitoyennete) {
-		case enveloppe.common.Mitoyennete.enum.local_non_residentiel:
-			return 0.2;
-		case enveloppe.common.Mitoyennete.enum.local_non_accessible:
-			return 0.95;
-		case enveloppe.common.Mitoyennete.enum.local_residentiel:
-			return 0;
-		default:
-			return 1;
-	}
-}
-
-export function bver(
-	context: Context,
-	props: {
-		ets: enveloppe.localNonChauffe.EspaceTamponSolarise;
-		isolation: boolean;
+const aiu = defineRule({
+	titre: "Surface donnant sur un local non chauffé",
+	unite: "m²",
+	source: { texte: "3CL-DPE 2021", sections: ["§3.1"] },
+	evaluate: ({ get }: Context, scope: Paroi): number => {
+		if (isBaie(scope)) {
+			return get("enveloppe . baie . est double fenetre", scope)
+				? 0
+				: scope.position.local_non_chauffe
+					? scope.position.surface
+					: 0;
+		}
+		return scope.position.local_non_chauffe ? scope.position.surface : 0;
 	},
-): number {
-	return moyenne(
-		...context
-			.get("enveloppe . espace tampon solarise . orientations", props.ets)
-			.map((orientation) =>
-				valeurForfaitaire({
-					ctx: context,
-					table: "enveloppe . bver",
-					valeur: "bver",
-					criteres: {
-						zone_climatique: context.get("climat . zone climatique"),
-						orientation: orientation,
-						isolation_paroi: props.isolation,
-					},
-				}),
-			),
-	);
-}
+});
+
+const isolation = defineRule({
+	titre: "Isolation",
+	description: "Utilisée pour le calcul de b",
+	source: { texte: "3CL-DPE 2021", sections: ["§3.1"] },
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/61" },
+	],
+	evaluate: ({ get }: Context, scope: Paroi): boolean => {
+		switch (true) {
+			case isMur(scope):
+				return null !== scope.isolation.etat
+					? scope.isolation.etat
+					: get("enveloppe . mur . annee construction", scope) >= 1975;
+
+			case isPlancherHaut(scope):
+				return null !== scope.isolation.etat
+					? scope.isolation.etat
+					: get("enveloppe . plancher haut . annee construction", scope) >=
+							1975;
+
+			case isPlancherBas(scope): {
+				if (null !== scope.isolation.etat) return scope.isolation.etat;
+				switch (scope.position.mitoyennete) {
+					case Mitoyennete.terre_plein:
+						return (
+							get("enveloppe . plancher bas . annee construction", scope) >=
+							2001
+						);
+					default:
+						return false;
+				}
+			}
+
+			case isBaie(scope):
+				switch (scope.vitrage.type) {
+					case TypeVitrage.triple_vitrage:
+					case TypeVitrage.triple_vitrage_fe:
+						return true;
+					default:
+						return false;
+				}
+			default:
+				return false;
+		}
+	},
+});
+
+export default {
+	"enveloppe . paroi . b": b,
+	"enveloppe . paroi . aiu": aiu,
+	"enveloppe . paroi . isolation": isolation,
+};

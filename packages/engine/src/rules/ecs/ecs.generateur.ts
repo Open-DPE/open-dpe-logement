@@ -1,261 +1,257 @@
-import { type Context } from "../../core.js";
-import * as guards from "./ecs.generateur.types.js";
-import { type ParMois, NonApplicable, chauffage, ecs } from "../common.js";
+import * as s from "@open-dpe-logement/schemas";
+import { type Context } from "../../context.js";
+import { defineRule } from "../rule.js";
+import type { Totalise, ParMois } from "../../types.js";
+import tables from "../../tables/index.js";
+import type { Scope as ScopeSysteme } from "./ecs.systeme.js";
 
 import {
-	maximum,
-	pourChaqueMois,
-	sommeDeChaqueMois,
-	valeurForfaitaire,
+	totalise,
+	createParMois,
+	mergeParMois,
 } from "../../mecanisms/index.js";
+import { NonApplicable } from "../../types.js";
 
-import pac from "./ecs.generateur.pac.js";
-import combustion from "./ecs.generateur.combustion.js";
+export type Scope<T extends GenerateurEcs = GenerateurEcs> = T;
 
-function pn(ctx: Context, scope: guards.Generateur): number {
-	return (
-		ctx.get("ecs . generateur . pn saisi", scope) ||
-		ctx.get("ecs . generateur . pdim", scope)
-	);
-}
+type GenerateurEcs = s.generateur.GenerateurEcs;
 
-function pn_saisi(ctx: Context, scope: guards.Generateur): number | null {
-	return scope.signaletique.pn;
-}
+const generateur = defineRule({
+	titre: "Données calculées du générateur d'eau chaude sanitaire",
+	evaluate: (
+		{ get }: Context,
+		scope: Scope,
+	): {
+		becs: Totalise<ParMois<number>>;
+		pecs: number;
+		vs: number;
+		qgw: number;
+		qgw_rec: Totalise<ParMois<number>>;
+		cr: number;
+		rg: number;
+		rgs: number | NonApplicable;
+	} => ({
+		becs: get("ecs . generateur . becs", scope),
+		pecs: get("ecs . generateur . pecs", scope),
+		vs: get("ecs . generateur . vs", scope),
+		qgw: get("ecs . generateur . qgw", scope),
+		qgw_rec: get("ecs . generateur . qgw rec", scope),
+		cr: get("ecs . generateur . cr", scope),
+		rg: get("ecs . generateur . rg", scope),
+		rgs: !s.generateur.isReseauUrbain(scope)
+			? get("ecs . generateur . rgs", scope)
+			: NonApplicable,
+	}),
+});
 
-function pdim(ctx: Context, scope: guards.Generateur): number {
-	const generateur_mixte = ctx.get(
-		"ecs . generateur . generateur mixte",
-		scope,
-	);
-	return generateur_mixte
-		? maximum(
-				ctx.get("chauffage . generateur . pch", generateur_mixte),
-				ctx.get("ecs . generateur . pecs", scope),
-			)
-		: ctx.get("ecs . generateur . pdim", scope);
-}
+const becs = defineRule({
+	titre: "Besoins d'eau chaude sanitaire",
+	unite: "kWh",
+	source: { texte: "3CL-DPE 2021", sections: ["§11.1"] },
+	evaluate: ({ get }: Context, scope: Scope): Totalise<ParMois<number>> =>
+		totalise(
+			mergeParMois(
+				...get("ecs . generateur . systemes", scope).map((systeme) =>
+					get("ecs . systeme . becs", systeme),
+				),
+			),
+		),
+});
 
-function pecs(ctx: Context, scope: guards.Generateur): number {
-	const pn_saisi = ctx.get("ecs . generateur . pn saisi", scope);
-	if (pn_saisi) return pn_saisi;
+const pecs = defineRule({
+	titre: "Puissance d'eau chaude sanitaire",
+	unite: "kW",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.2.4"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		if (
+			!s.generateur.isReseauUrbain(scope) &&
+			!s.generateur.isGenerateurInconnu(scope) &&
+			scope.signaletique.pn
+		)
+			return scope.signaletique.pn;
 
-	const vs = ctx.get("ecs . generateur . vs", scope);
-	switch (true) {
-		case vs === 0:
-			return 21;
-		case vs <= 20:
-			return 21 - 0.8 * vs;
-		case vs <= 150:
-			return 5 - 1.751 * ((vs - 20) / 65);
-		default:
-			return (7.14 * vs + 428) / 1000;
-	}
-}
+		const vs = get("ecs . generateur . vs", scope);
+		if (vs === 0) return 21;
+		else if (vs <= 20) return 21 - 0.8 * vs;
+		else if (vs <= 150) return 5 - 1.751 * ((vs - 20) / 65);
+		else return (7.14 * vs + 428) / 1000;
+	},
+});
 
-function vs(ctx: Context, scope: guards.Generateur): number {
-	switch (scope.type) {
-		case null:
-			return ctx.get("batiment . logements") * 50;
-		default:
-			return scope.signaletique.volume_stockage ?? 0;
-	}
-}
-
-function paux(ctx: Context, scope: guards.Generateur): number {
-	if (ctx.get("ecs . generateur . multi batiment", scope)) return 0;
-	if (ctx.get("ecs . generateur . generateur mixte", scope)) return 0;
-
-	if (
-		guards.estChaudiereBois(scope) &&
-		ctx.get("ecs . generateur . ventouse", scope)
-	) {
-		const pn = ctx.get("ecs . generateur . pn", scope);
-		return 73.3 + 10.5 * (pn > 70 ? 70 : pn);
-	}
-
-	if (guards.estChaudiereCombustion(scope)) {
-		const pn = ctx.get("ecs . generateur . pn", scope);
-		return 20 + 1.6 * (pn > 400 ? 400 : pn);
-	}
-
-	return 0;
-}
-
-function qgw(ctx: Context, scope: guards.Generateur): number {
-	const vs = ctx.get("ecs . generateur . vs", scope);
-	if (vs === 0) return 0;
-
-	switch (ctx.get("ecs . generateur . energie", scope)) {
-		case ecs.generateur.EnergieEcs.enum.electricite: {
-			const cr = ctx.get("ecs . generateur . cr", scope);
-			return 8592 * (45 / 24) * vs * cr;
+const vs = defineRule({
+	titre: "Volume de stockage",
+	unite: "L",
+	evaluate: ({ situation }: Context, scope: Scope): number => {
+		switch (true) {
+			case s.generateur.isGenerateurInconnu(scope):
+				return scope.stockage?.volume ?? situation.batiment.logements * 50;
+			default:
+				return scope.stockage?.volume ?? 0;
 		}
-		default:
-			return 67662 * vs ** 0.55;
-	}
-}
+	},
+});
 
-function qgw_rec(ctx: Context, scope: guards.Generateur): number {
-	return sommeDeChaqueMois(ctx.get("ecs . generateur . qgw rec . j", scope));
-}
+const qgw = defineRule({
+	titre: "Pertes de stockage",
+	unite: "Wh/an",
+	source: {
+		texte: "3CL-DPE 2021",
+		sections: ["§9.1.1", "§9.1.4.3", "§11.6", "§12.4.1"],
+	},
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/65" },
+	],
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		const rp = scope.position.generateur_collectif ? get("diagnostic . rp") : 1;
+		const cr = get("ecs . generateur . cr", scope);
+		const vs = get("ecs . generateur . vs", scope);
+		switch (true) {
+			case s.generateur.isChauffeEauThermodynamique(scope):
+			case s.generateur.isPacClassique(scope):
+			case s.generateur.isPacHybride(scope) &&
+				!get("generateur . mixte", scope):
+				return 0;
+			case s.generateur.isChauffeEauElectrique(scope):
+			case s.generateur.isChaudiereElectrique(scope):
+				return 8592 * (45 / 24) * vs * cr * rp;
+			default:
+				return 67662 * vs ** 0.55 * rp;
+		}
+	},
+});
 
-function qgw_rec_j(ctx: Context, scope: guards.Generateur): ParMois<number> {
-	const nref = ctx.get("chauffage . nref");
-	const qgw = ctx.get("ecs . generateur . qgw", scope);
-	return pourChaqueMois((m) =>
-		ctx.get("ecs . generateur . volume chauffe", scope)
-			? 0.48 * nref[m] * (qgw / 8760)
-			: 0,
-	);
-}
+const qgw_rec = defineRule({
+	titre: "Pertes de stockage récupérables",
+	unite: "Wh",
+	source: { texte: "3CL-DPE 2021", sections: ["§9.1.1"] },
+	evaluate: ({ get }: Context, scope: Scope): Totalise<ParMois<number>> => {
+		const nref = get("chauffage . nref");
+		const qgw = get("ecs . generateur . qgw", scope);
+		return scope.stockage?.position_volume_chauffe
+			? totalise(createParMois((m) => 0.48 * nref[m] * (qgw / 8760)))
+			: totalise(createParMois(() => 0));
+	},
+});
 
-function qgen(ctx: Context, scope: guards.Generateur): number {
-	if (ctx.get("ecs . generateur . generateur mixte", scope)) return 0;
-	if (!guards.estGenerateurCombustion(scope)) return 0;
-	const cper = ctx.get("ecs . generateur . cper", scope);
-	const qp0 = ctx.get("ecs . generateur . qp0", scope) * 1000;
-	return 0.48 * cper * qp0;
-}
+const cr = defineRule({
+	titre: "Coefficient de perte du ballon de stockage",
+	unite: "Wh/l.°C.jour",
+	note: "Chaudière électrique modélisée comme un chauffe-eau électrique",
+	source: { texte: "3CL-DPE 2021", sections: ["§11.6.2", "§12.4.1"] },
+	evaluate: (ctx: Context, scope: Scope): number => {
+		switch (true) {
+			case null === scope.stockage:
+				return 0;
+			case s.generateur.isChauffeEauElectrique(scope):
+				return tables["ecs . cr"].get({
+					ballon_vertical: scope.stockage.ballon_vertical,
+					label: scope.signaletique.label ?? false,
+					volume: scope.stockage.volume,
+				});
+			case s.generateur.isChaudiereElectrique(scope): {
+				return tables["ecs . cr"].get({
+					ballon_vertical: true,
+					label: false,
+					volume: scope.stockage.volume,
+				});
+			}
+			default:
+				return 0;
+		}
+	},
+});
 
-function qgen_rec(ctx: Context, scope: guards.Generateur): number {
-	return sommeDeChaqueMois(ctx.get("ecs . generateur . qgen rec . j", scope));
-}
+const rg = defineRule({
+	titre: "Rendement de génération",
+	source: { texte: "3CL-DPE 2021", sections: ["§14", "§14.2"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		switch (true) {
+			case s.generateur.isChaudiereElectrique(scope):
+				return 0.97;
+			case s.generateur.isChauffeEauElectrique(scope):
+				return 1;
+			case s.generateur.isChauffeEauGaz(scope): {
+				if (get("ecs . generateur . vs", scope) > 0) return 1;
+				const becs = get("ecs . generateur . becs", scope).total * 1000;
+				const rpn = get("generateur . rpn", scope);
+				const qp0 = get("generateur . qp0", scope) * 1000;
+				const pveil = get("generateur . pveil", scope);
+				return 1 / (1 / rpn + 1790 * (qp0 / becs) + 6970 * (pveil / becs));
+			}
+			default:
+				return 1;
+		}
+	},
+});
 
-function qgen_rec_j(ctx: Context, scope: guards.Generateur): ParMois<number> {
-	const qgen = ctx.get("ecs . qgen");
-	const nref = ctx.get("chauffage . nref");
-	return pourChaqueMois((mois) => {
-		return ctx.get("ecs . generateur . volume chauffe", scope)
-			? qgen * (nref[mois] * (1790 / 8760))
-			: 0;
-	});
-}
+const rgs = defineRule({
+	titre: "Rendement de génération et de stockage",
+	source: { texte: "3CL-DPE 2021", sections: ["§14", "§14.2"] },
+	evaluate: (
+		{ get }: Context,
+		scope: Exclude<Scope, s.generateur.ReseauUrbain>,
+	): number => {
+		switch (true) {
+			case s.generateur.isChauffeEauThermodynamique(scope):
+			case s.generateur.isPacClassique(scope):
+			case s.generateur.isPacHybride(scope) &&
+				!get("generateur . mixte", scope):
+				return get("generateur . cop", scope);
 
-function cr(ctx: Context, scope: guards.Generateur): number {
-	const vs = ctx.get("ecs . generateur . vs", scope);
-	return vs
-		? valeurForfaitaire({
-				ctx: ctx,
-				table: "ecs . cr",
-				valeur: "cr",
-				criteres: {
-					type: ctx.get("ecs . generateur . type", scope),
-					energie: ctx.get("ecs . generateur . energie", scope),
-					ballon_vertical: ctx.get("ecs . generateur . ballon vertical", scope),
-					label: ctx.get("ecs . generateur . label", scope),
-					volume_stockage: vs,
-				},
-			})
-		: 0;
-}
+			case s.generateur.isChaudiereCombustion(scope):
+			case s.generateur.isGenerateurInconnu(scope):
+			case s.generateur.isPoeleBouilleur(scope):
+			case s.generateur.isPacHybride(scope): {
+				const becs = get("ecs . generateur . becs", scope).total * 1000;
+				const qgw = get("ecs . generateur . qgw", scope);
+				const rpn = get("generateur . rpn", scope);
+				const qp0 = get("generateur . qp0", scope) * 1000;
+				const pveil = get("generateur . pveil", scope);
+				return (
+					1 /
+					(1 / rpn + (1790 * qp0 + qgw) / becs + 6970 * ((0.5 * pveil) / becs))
+				);
+			}
 
-function type(ctx: Context, scope: guards.Generateur): ecs.generateur.Type {
-	return scope.type ?? ecs.generateur.Type.enum.chaudiere;
-}
+			case s.generateur.isChauffeEauGaz(scope): {
+				const vs = get("ecs . generateur . vs", scope);
+				if (vs === 0) return 1;
+				const becs = get("ecs . generateur . becs", scope).total * 1000;
+				const qgw = get("ecs . generateur . qgw", scope);
+				const rpn = get("generateur . rpn", scope);
+				const qp0 = get("generateur . qp0", scope) * 1000;
+				const pveil = get("generateur . pveil", scope);
+				return (
+					1 / (1 / rpn + (8592 * qp0 + qgw) / becs + 6970 * (pveil / becs))
+				);
+			}
 
-function energie(
-	ctx: Context,
-	scope: guards.Generateur,
-): ecs.generateur.EnergieEcs {
-	return scope.energie ?? ecs.generateur.EnergieEcs.enum.fioul;
-}
+			default:
+				return 1;
+		}
+	},
+});
 
-function bienergie(
-	ctx: Context,
-	scope: guards.Generateur,
-): ecs.generateur.Bienergie | null {
-	return scope.bienergie;
-}
-
-function annee_installation(ctx: Context, scope: guards.Generateur): number {
-	return scope.annee_installation ?? ctx.get("batiment . annee construction");
-}
-
-function collectif(ctx: Context, scope: guards.Generateur): boolean {
-	return scope.position.generateur_collectif;
-}
-
-function multi_batiment(ctx: Context, scope: guards.Generateur): boolean {
-	return scope.position.generateur_multi_batiment;
-}
-
-function volume_chauffe(ctx: Context, scope: guards.Generateur): boolean {
-	return scope.position.position_volume_chauffe;
-}
-
-function reseau_chaleur(
-	ctx: Context,
-	scope: guards.Generateur,
-): string | null | NonApplicable {
-	switch (scope.type) {
-		case ecs.generateur.Type.enum.reseau_chaleur:
-			return scope.position.reseau_chaleur_id;
-		default:
-			return NonApplicable;
-	}
-}
-
-function ballon_vertical(ctx: Context, scope: guards.Generateur): boolean {
-	return scope.signaletique.ballon_vertical ?? true;
-}
-
-function label(
-	ctx: Context,
-	scope: guards.Generateur,
-): ecs.generateur.Label | null {
-	return scope.signaletique.label;
-}
-
-function generateur_mixte(
-	ctx: Context,
-	scope: guards.Generateur,
-): chauffage.generateur.Generateur | null {
-	return scope.position.generateur_mixte_id
-		? chauffage.findGenerateur(
-				scope.position.generateur_mixte_id,
-				ctx.situation.chauffage,
-			)
-		: null;
-}
-
-function systemes(
-	ctx: Context,
-	scope: guards.Generateur,
-): Array<{
-	systeme: ecs.systeme.Systeme;
-	generateur: ecs.generateur.Generateur;
-	installation: ecs.installation.Installation;
-}> {
-	return ctx.get("ecs . systemes").filter((s) => s.generateur.id === scope.id);
-}
+const systemes = defineRule({
+	titre: "Liste des systèmes associés au générateur",
+	prive: true,
+	evaluate: ({ get, situation }: Context, scope: Scope): ScopeSysteme[] =>
+		situation.ecs.installations.flatMap((installation) =>
+			installation.systemes
+				.filter((item) => item.generateur.reference === scope.reference)
+				.map((systeme) => ({ ...systeme, installation })),
+		),
+});
 
 export default {
-	"ecs . generateur . pn": pn,
-	"ecs . generateur . pn saisi": pn_saisi,
-	"ecs . generateur . pdim": pdim,
+	"ecs . generateur": generateur,
+	"ecs . generateur . becs": becs,
 	"ecs . generateur . pecs": pecs,
-	"ecs . generateur . paux": paux,
+	"ecs . generateur . vs": vs,
 	"ecs . generateur . qgw": qgw,
 	"ecs . generateur . qgw rec": qgw_rec,
-	"ecs . generateur . qgw rec . j": qgw_rec_j,
-	"ecs . generateur . qgen": qgen,
-	"ecs . generateur . qgen rec": qgen_rec,
-	"ecs . generateur . qgen rec . j": qgen_rec_j,
 	"ecs . generateur . cr": cr,
-	"ecs . generateur . type": type,
-	"ecs . generateur . energie": energie,
-	"ecs . generateur . bienergie": bienergie,
-	"ecs . generateur . reseau chaleur": reseau_chaleur,
-	"ecs . generateur . annee installation": annee_installation,
-	"ecs . generateur . collectif": collectif,
-	"ecs . generateur . multi batiment": multi_batiment,
-	"ecs . generateur . volume chauffe": volume_chauffe,
-	"ecs . generateur . vs": vs,
-	"ecs . generateur . ballon vertical": ballon_vertical,
-	"ecs . generateur . label": label,
-	"ecs . generateur . generateur mixte": generateur_mixte,
+	"ecs . generateur . rg": rg,
+	"ecs . generateur . rgs": rgs,
 	"ecs . generateur . systemes": systemes,
-	...pac,
-	...combustion,
 };

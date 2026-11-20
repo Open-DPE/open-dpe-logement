@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isScopeError } from "@open-dpe-logement/common";
-import { parseXML, ParserError } from "../src/index.js";
+import { isScopeError } from "@open-dpe-logement/utils";
+import { parseXML, PackageError } from "../src/index.js";
 
 /**
  * Contrat d'erreur de `parseXML` :
@@ -15,11 +15,11 @@ import { parseXML, ParserError } from "../src/index.js";
  * forme de `Failure`.
  */
 
-function expectFailure(xml: string, code: ParserError["code"]) {
+function expectFailure(xml: string, code: PackageError["code"]) {
 	const result = parseXML(xml);
 	expect(result.success).toBe(false);
 	if (result.success) return;
-	expect(result.error).toBeInstanceOf(ParserError);
+	expect(result.error).toBeInstanceOf(PackageError);
 	expect(isScopeError(result.error)).toBe(true);
 	expect(result.error.code).toBe(code);
 	expect(result.error.message).not.toBe("");

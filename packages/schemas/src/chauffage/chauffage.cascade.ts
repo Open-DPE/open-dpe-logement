@@ -1,4 +1,7 @@
 import * as z from "zod";
+import type { Context } from "../context.js";
+import { reference, description } from "../common/common.js";
+
 import {
 	ISSUE_CODES,
 	ParseError,
@@ -6,41 +9,42 @@ import {
 	bind,
 	parseAll,
 } from "../issues.js";
-import type { Context } from "../context.js";
-import { reference, description } from "../utils.js";
 
 import {
 	type ChaudiereCombustion,
 	type PacHybride,
-	type GenerateurCollectifInconnu,
+	type GenerateurInconnu,
 	isChaudiereCombustion,
 	isPacHybride,
-	isGenerateurCollectifInconnu,
-} from "../diagnostic/diagnostic.generateur.js";
+	isGenerateurInconnu,
+} from "../generateur/index.js";
 
 export const CascadeSchema = z.object({
+	reference,
 	description,
 	priorite: z.boolean().nullable().meta({ title: "Priorité" }),
 	generateurs: z
 		.array(reference)
 		.min(2)
-		.meta({ title: "Générateurs" })
+		.meta({
+			title: "Générateurs",
+			description:
+				"Pour les cascades avec priorité et en l'absence d'information, le premier générateur de la liste le plus performant ou à défaut le plus puissant est considéré comme prioritaire",
+		})
 		.refine((val) => new Set(val).size === val.length),
 });
 
-type CascadeSchema = z.infer<typeof CascadeSchema>;
+export type CascadeSchema = z.infer<typeof CascadeSchema>;
 
 export type Cascade = Omit<CascadeSchema, "generateurs"> & {
-	generateurs: Array<
-		ChaudiereCombustion | PacHybride | GenerateurCollectifInconnu
-	>;
+	generateurs: Array<ChaudiereCombustion | PacHybride | GenerateurInconnu>;
 };
 
 /**
  * Règles :
- * 1. Une cascade doit référencer un générateur de chauffage existant
- * 2. Une cascade doit référencer une chaudière à combustion ou une PAC hybride ou un générateur collectif inconnu
- * 3. Une cascade doit référencer des générateurs exclusivement individuels OU exclusivement collectifs
+ * - Une cascade doit référencer un générateur de chauffage existant
+ * - Une cascade doit référencer une chaudière à combustion ou une PAC hybride ou un générateur collectif inconnu
+ * - Une cascade doit référencer des générateurs exclusivement individuels OU exclusivement collectifs
  *
  * @throws {ParseError}
  */
@@ -59,7 +63,7 @@ export const parseCascade = (val: CascadeSchema, ctx: Context): Cascade => {
 		if (
 			!isChaudiereCombustion(generateur) &&
 			!isPacHybride(generateur) &&
-			!isGenerateurCollectifInconnu(generateur)
+			!isGenerateurInconnu(generateur)
 		) {
 			addIssue({
 				issues,

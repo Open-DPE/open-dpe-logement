@@ -6,9 +6,6 @@ import { DIAGNOSTIC, patchAt } from "./diagnostic/diagnostic.fixtures.js";
 export type Result = ReturnType<typeof parseDiagnostic>;
 export type Path = (string | number)[];
 
-/** Préfixe des chemins d'issues produits par les règles métier. */
-export const ROOT: Path = ["diagnostic"];
-
 /** Normalise `DIAGNOSTIC` après application de `patch` sur l'élément situé à `path`. */
 export function parseWith(path: Path, patch: Record<string, unknown>): Result {
 	return parseDiagnostic(patchAt(DIAGNOSTIC, path, patch));
@@ -32,10 +29,10 @@ export function expectValid(result: Result) {
 	expect(result.success).toBe(true);
 }
 
-/** Vérifie une issue de règle métier (chemin préfixé par `ROOT`). */
+/** Vérifie une issue de règle métier sur le chemin donné. */
 export function expectIssue(result: Result, path: Path, code: IssueCode) {
 	expect(result.success).toBe(false);
-	expect(issuesOf(result)).toContain(`${code} ${[...ROOT, ...path].join(".")}`);
+	expect(issuesOf(result)).toContain(`${code} ${path.join(".")}`);
 }
 
 /** Vérifie une issue de structure (Zod) sur le chemin donné ou l'un de ses descendants. */
@@ -51,5 +48,5 @@ export function expectStructureIssue(result: Result, path: Path) {
 /** Vérifie qu'aucune issue de règle métier ne porte sur le chemin donné. */
 export function expectNoIssueAt(result: Result, path: Path) {
 	const paths = issuesOf(result).map((issue) => issue.split(" ")[1]);
-	expect(paths).not.toContain([...ROOT, ...path].join("."));
+	expect(paths).not.toContain(path.join("."));
 }

@@ -1,4 +1,4 @@
-import * as models from "@open-dpe-logement/schemas";
+import { Etiquette } from "@open-dpe-logement/schemas/diagnostic";
 import { define, DynamicIcon } from "../shared/components.js";
 
 const A = `<path d="M16.5907 22L15.1954 17.2571H8.69303L7.29768 22H3L9.41861 2H14.6651L21 22H16.5907ZM11.9861 5.98572H11.8465L9.69768 13.5571H14.1628L11.9861 5.98572Z" fill="white"/>`;
@@ -11,13 +11,13 @@ const G = `<path d="M16.8612 18.5947H16.7191C16.4348 20.5327 14.6154 22 11.6304 
 
 export class IconEtiquette extends DynamicIcon {
 	protected registry: Record<string, string> = {
-		[models.diagnostic.Etiquette.enum.A]: A,
-		[models.diagnostic.Etiquette.enum.B]: B,
-		[models.diagnostic.Etiquette.enum.C]: C,
-		[models.diagnostic.Etiquette.enum.D]: D,
-		[models.diagnostic.Etiquette.enum.E]: E,
-		[models.diagnostic.Etiquette.enum.F]: F,
-		[models.diagnostic.Etiquette.enum.G]: G,
+		[Etiquette.A]: A,
+		[Etiquette.B]: B,
+		[Etiquette.C]: C,
+		[Etiquette.D]: D,
+		[Etiquette.E]: E,
+		[Etiquette.F]: F,
+		[Etiquette.G]: G,
 	};
 }
 

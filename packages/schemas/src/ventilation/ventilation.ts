@@ -1,6 +1,6 @@
 import * as z from "zod";
-import { parseAll } from "../issues.js";
 import type { Context } from "../context.js";
+import { checkReferences, parseAll } from "../issues.js";
 
 import {
 	type Installation,
@@ -16,18 +16,31 @@ export const VentilationSchema = z
 	})
 	.meta({ title: "Ventilation" });
 
-type VentilationSchema = z.infer<typeof VentilationSchema>;
-
+export type VentilationSchema = z.infer<typeof VentilationSchema>;
 export type Ventilation = { installations: Installation[] };
 
+/**
+ * Règles :
+ * - Unicité des références des installations
+ */
 export const parseVentilation = (
 	val: VentilationSchema,
 	ctx: Context,
-): Ventilation => ({
-	installations: parseAll(val.installations, (installation, index) =>
-		parseInstallation(installation, {
-			...ctx,
-			path: [...ctx.path, "installations", index],
-		}),
-	),
-});
+): Ventilation => {
+	const { issues, path } = ctx;
+
+	checkReferences({
+		entities: val.installations,
+		issues,
+		path: [...path, "installations"],
+	});
+
+	return {
+		installations: parseAll(val.installations, (installation, index) =>
+			parseInstallation(installation, {
+				...ctx,
+				path: [...path, "installations", index],
+			}),
+		),
+	};
+};

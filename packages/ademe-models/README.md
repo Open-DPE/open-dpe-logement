@@ -163,3 +163,7 @@ ces propriétés sont déclarées optionnelles.
 
 - enum_type_generateur_ch_id: 113, 114, 115, 116, 117, 118, 143, 144
 - enum_type_generateur_ecs_id: 78, 79, 80, 81, 82, 83
+
+## Todo
+
+- [ ] Vérifier la transformation des installations de chauffage avec N émissions de surface chauffée différente.

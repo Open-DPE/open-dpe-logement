@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchDPEAudit } from "../src/index.js";
+import { fetchXML } from "../src/index.js";
 
 /**
- * Données retournées par `fetchDPEAudit` : le XML brut, sans aucun
+ * Données retournées par `fetchXML` : le XML brut, sans aucun
  * traitement (le parsing relève d'`ademe-parser`). La couche HTTP est testée
  * dans `api.test.ts`.
  */
@@ -20,13 +20,13 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-describe("fetchDPEAudit — succès", () => {
+describe("fetchXML — succès", () => {
 	it("retourne le corps XML tel quel", async () => {
 		const xml =
 			"<?xml version='1.0' encoding='UTF-8'?>\n<dpe>\n  <numero_dpe>2144E1049251N</numero_dpe>\n</dpe>";
 		stubFetch(xml, 200);
 
-		expect(await fetchDPEAudit("dpe", "2144E1049251N", options)).toEqual({
+		expect(await fetchXML("dpe", "2144E1049251N", options)).toEqual({
 			success: true,
 			data: xml,
 		});
@@ -41,7 +41,7 @@ describe("fetchDPEAudit — succès", () => {
 	])("%s : retourné tel quel", async (_, body) => {
 		stubFetch(body, 200);
 
-		expect(await fetchDPEAudit("dpe", "2144E1049251N", options)).toEqual({
+		expect(await fetchXML("dpe", "2144E1049251N", options)).toEqual({
 			success: true,
 			data: body,
 		});

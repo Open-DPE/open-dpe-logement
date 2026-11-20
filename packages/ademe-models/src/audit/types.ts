@@ -6,7 +6,7 @@ import * as v23 from "./v2.3.js";
 import * as v24 from "./v2.4.js";
 import * as v25 from "./v2.5.js";
 
-export { v20, v21, v22, v23, v24, v25 };
+export type { v20, v21, v22, v23, v24, v25 };
 
 export const Audit = z.union([
 	v20.Audit,

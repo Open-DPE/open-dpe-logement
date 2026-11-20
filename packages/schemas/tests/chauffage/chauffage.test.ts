@@ -1,13 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { parseDiagnostic } from "../../src/diagnostic/diagnostic.js";
 import {
-	isReseauAeraulique,
-	isReseauHydraulique,
+	isSystemeAeraulique,
 	isSystemeCentral,
 	isSystemeDivise,
+	isSystemeHydraulique,
 } from "../../src/chauffage/chauffage.systeme.js";
+import {
+	EmetteurSchema,
+	isAutreEmetteur,
+	isPlafondChauffant,
+	isPlancherChauffant,
+	isRadiateur,
+} from "../../src/chauffage/chauffage.emetteur.js";
+import {
+	TypeProgrammation,
+	TypeRegulation,
+} from "../../src/chauffage/chauffage.installation.js";
 import { DIAGNOSTIC, patchAt } from "../diagnostic/diagnostic.fixtures.js";
-import { GENERATEURS } from "../diagnostic/generateurs.fixtures.js";
+import { GENERATEURS } from "../generateur/generateurs.fixtures.js";
 import {
 	expectIssue,
 	expectStructureIssue,
@@ -47,7 +58,14 @@ const withCascade = (
 ) =>
 	parseDiagnostic(
 		patchAt(withGenerateurs(...generateurs), ["chauffage"], {
-			cascades: [{ description: "", priorite: null, generateurs: references }],
+			cascades: [
+				{
+					reference: "cascade",
+					description: "",
+					priorite: null,
+					generateurs: references,
+				},
+			],
 		}),
 	);
 
@@ -59,7 +77,7 @@ describe("Systèmes", () => {
 		const systeme = result.data.chauffage.installations[0]!.systemes[0]!;
 		expect(isSystemeCentral(systeme)).toBe(true);
 		expect(isSystemeDivise(systeme)).toBe(false);
-		if (systeme.reseau) expect(isReseauHydraulique(systeme.reseau)).toBe(true);
+		expect(isSystemeHydraulique(systeme)).toBe(true);
 	});
 
 	it("accepte un système central aéraulique", () => {
@@ -69,8 +87,8 @@ describe("Systèmes", () => {
 		);
 		expectValid(result);
 		if (!result.success) return;
-		const { reseau } = result.data.chauffage.installations[0]!.systemes[0]!;
-		expect(reseau && isReseauAeraulique(reseau)).toBe(true);
+		const systeme = result.data.chauffage.installations[0]!.systemes[0]!;
+		expect(isSystemeAeraulique(systeme)).toBe(true);
 	});
 
 	it.each([
@@ -86,6 +104,14 @@ describe("Systèmes", () => {
 			expect(
 				isSystemeDivise(result.data.chauffage.installations[0]!.systemes[0]!),
 			).toBe(true);
+	});
+
+	it("rejette un système aéraulique sur un générateur non aéraulique", () => {
+		expectIssue(
+			withSysteme({ reseau: RESEAU_AERAULIQUE }),
+			[...SYSTEME, "reference_generateur"],
+			"UNPROCESSABLE",
+		);
 	});
 
 	it("rejette un système central sur un générateur divisé", () => {
@@ -194,6 +220,29 @@ describe("Cascades", () => {
 });
 
 describe("Émetteurs et installations", () => {
+	const GARDES = [
+		isRadiateur,
+		isPlancherChauffant,
+		isPlafondChauffant,
+		isAutreEmetteur,
+	];
+
+	it.each([
+		["radiateur", isRadiateur],
+		["radiateur_monotube", isRadiateur],
+		["radiateur_bitube", isRadiateur],
+		["plancher_chauffant", isPlancherChauffant],
+		["plafond_chauffant", isPlafondChauffant],
+		["autres", isAutreEmetteur],
+	])("discrimine un émetteur %s", (type, attendue) => {
+		const emetteur = EmetteurSchema.parse({
+			...DIAGNOSTIC.chauffage.emetteurs[0],
+			type,
+		});
+		for (const garde of GARDES)
+			expect(garde(emetteur), garde.name).toBe(garde === attendue);
+	});
+
 	it("rejette une référence d'émetteur dupliquée", () => {
 		const value = structuredClone(DIAGNOSTIC);
 		value.chauffage.emetteurs.push({ ...value.chauffage.emetteurs[0]! });
@@ -224,6 +273,111 @@ describe("Émetteurs et installations", () => {
 				patchAt(DIAGNOSTIC, ["chauffage"], { installations: [] }),
 			),
 			["chauffage", "installations"],
+		);
+	});
+});
+
+describe("Intermittence", () => {
+	const INSTALLATION: Path = ["chauffage", "installations", 0];
+
+	const REGULATIONS = Object.values(TypeRegulation);
+	const PROGRAMMATIONS = Object.values(TypeProgrammation);
+
+	// Toutes les combinaisons sont valides : la correspondance avec le tableau
+	// I0 de la méthode 3CL-DPE relève du moteur de calcul, pas du schéma.
+	it.each(
+		REGULATIONS.flatMap((regulation) =>
+			PROGRAMMATIONS.map((programmation) => [regulation, programmation]),
+		),
+	)(
+		"accepte la régulation %s avec la programmation %s",
+		(regulation, programmation) => {
+			const result = parseDiagnostic(
+				patchAt(DIAGNOSTIC, INSTALLATION, { regulation, programmation }),
+			);
+			expectValid(result);
+			if (!result.success) return;
+			const installation = result.data.chauffage.installations[0]!;
+			expect(installation.regulation).toBe(regulation);
+			expect(installation.programmation).toBe(programmation);
+		},
+	);
+
+	it.each(["regulation", "programmation"])(
+		"rejette une installation sans %s",
+		(propriete) => {
+			expectStructureIssue(
+				parseDiagnostic(
+					patchAt(DIAGNOSTIC, INSTALLATION, { [propriete]: undefined }),
+				),
+				[...INSTALLATION, propriete],
+			);
+		},
+	);
+
+	// Anciennes valeurs 3CL-DPE : l'intermittence par pièce relève de
+	// `regulation`, l'intermittence centrale collective de `programmation`.
+	it.each([
+		["regulation", true],
+		["regulation", "minimum_temperature"],
+		["programmation", "central_collectif_avec_detection_presence"],
+		["programmation", "terminal_avec_minimum_temperature"],
+	])("rejette %s = %s", (propriete, valeur) => {
+		expectStructureIssue(
+			parseDiagnostic(
+				patchAt(DIAGNOSTIC, INSTALLATION, { [propriete]: valeur }),
+			),
+			[...INSTALLATION, propriete],
+		);
+	});
+
+	it("ne conserve pas d'intermittence au niveau du système", () => {
+		const result = withSysteme({
+			regulation: true,
+			programmation: "central_avec_minimum_temperature",
+		});
+		expectValid(result);
+		if (!result.success) return;
+		const systeme = result.data.chauffage.installations[0]!.systemes[0]!;
+		expect(systeme).not.toHaveProperty("regulation");
+		expect(systeme).not.toHaveProperty("programmation");
+	});
+});
+
+describe("Règles complémentaires", () => {
+	it("rejette un émetteur référencé deux fois par un réseau", () => {
+		const reseau = [...SYSTEME, "reseau"];
+		expectIssue(
+			parseDiagnostic(
+				patchAt(DIAGNOSTIC, reseau, {
+					emissions: [
+						{ reference_emetteur: "radiateurs" },
+						{ reference_emetteur: "radiateurs" },
+					],
+				}),
+			),
+			[...reseau, "emissions", 1, "reference_emetteur"],
+			"UNPROCESSABLE",
+		);
+	});
+
+	it.each([
+		["antérieure au bâtiment", 1989],
+		["postérieure au diagnostic", 2025],
+	])("rejette une année de solaire thermique %s", (_, annee) => {
+		const installation = ["chauffage", "installations", 0];
+		expectIssue(
+			parseDiagnostic(
+				patchAt(DIAGNOSTIC, installation, {
+					solaire_thermique: {
+						usage: "chauffage",
+						annee_installation: annee,
+						fch: null,
+					},
+				}),
+			),
+			[...installation, "solaire_thermique", "annee_installation"],
+			"UNPROCESSABLE",
 		);
 	});
 });

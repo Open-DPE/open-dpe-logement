@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseDiagnostic } from "../../src/diagnostic/diagnostic.js";
 import { DIAGNOSTIC, patchAt } from "../diagnostic/diagnostic.fixtures.js";
-import { GENERATEURS } from "../diagnostic/generateurs.fixtures.js";
+import { GENERATEURS } from "../generateur/generateurs.fixtures.js";
 import {
 	expectIssue,
 	expectStructureIssue,
@@ -28,6 +28,9 @@ describe("ECS", () => {
 		["un chauffe-eau gaz", GENERATEURS.chauffe_eau_gaz],
 		["un chauffe-eau thermodynamique", GENERATEURS.chauffe_eau_thermodynamique],
 		["une PAC", GENERATEURS.pac_classique],
+		["une PAC hybride gaz", GENERATEURS.pac_hybride_gaz],
+		["une PAC hybride fioul", GENERATEURS.pac_hybride_fioul],
+		["une PAC hybride bois", GENERATEURS.pac_hybride_bois],
 		["un réseau urbain", GENERATEURS.reseau_urbain],
 	])("accepte un système sur %s", (_, generateur) => {
 		const result = withGenerateur(generateur);
@@ -46,27 +49,20 @@ describe("ECS", () => {
 		);
 	});
 
-	it("accepte un stockage indépendant", () => {
-		expectValid(
-			parseDiagnostic(
-				patchAt(DIAGNOSTIC, SYSTEME, {
-					stockage: { volume: 300, volume_chauffe: true },
-				}),
-			),
-		);
-	});
-
 	it("accepte deux systèmes par installation", () => {
 		const value = structuredClone(DIAGNOSTIC);
 		const systemes = value.ecs.installations[0]!.systemes;
-		systemes.push({ ...systemes[0]! });
+		systemes.push({ ...systemes[0]!, reference: "appoint" });
 		expectValid(parseDiagnostic(value));
 	});
 
 	it("rejette plus de deux systèmes par installation", () => {
 		const value = structuredClone(DIAGNOSTIC);
 		const systemes = value.ecs.installations[0]!.systemes;
-		systemes.push({ ...systemes[0]! }, { ...systemes[0]! });
+		systemes.push(
+			{ ...systemes[0]!, reference: "appoint-1" },
+			{ ...systemes[0]!, reference: "appoint-2" },
+		);
 		expectStructureIssue(parseDiagnostic(value), [...INSTALLATION, "systemes"]);
 	});
 

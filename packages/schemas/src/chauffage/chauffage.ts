@@ -1,7 +1,14 @@
 import * as z from "zod";
-import { type Override } from "../utils.js";
-import { ParseError, capture, checkReferences, parseAll } from "../issues.js";
 import type { Context } from "../context.js";
+import type { Override, EnumValues } from "../utils.js";
+import {
+	ParseError,
+	capture,
+	checkNestedReferences,
+	checkReferences,
+	parseAll,
+} from "../issues.js";
+
 import { EmetteurSchema, parseEmetteur } from "./chauffage.emetteur.js";
 
 import {
@@ -17,6 +24,28 @@ import {
 	parseInstallation,
 } from "./chauffage.installation.js";
 
+export const TauxCharge = {
+	"5": 5,
+	"15": 15,
+	"25": 25,
+	"35": 35,
+	"45": 45,
+	"55": 55,
+	"65": 65,
+	"75": 75,
+	"85": 85,
+	"95": 95,
+} as const;
+
+export type TauxCharge = EnumValues<typeof TauxCharge>;
+
+export const TypeChauffage = {
+	central: "central",
+	divise: "divise",
+} as const;
+
+export type TypeChauffage = EnumValues<typeof TypeChauffage>;
+
 export const ChauffageSchema = z
 	.object({
 		emetteurs: z.array(EmetteurSchema).meta({ title: "Émetteurs" }),
@@ -28,7 +57,7 @@ export const ChauffageSchema = z
 	})
 	.meta({ title: "Chauffage" });
 
-type ChauffageSchema = z.infer<typeof ChauffageSchema>;
+export type ChauffageSchema = z.infer<typeof ChauffageSchema>;
 
 export type Chauffage = Override<
 	ChauffageSchema,
@@ -40,7 +69,7 @@ export type Chauffage = Override<
 
 /**
  * Règles :
- * - Unicité des références des émetteurs
+ * - Unicité des références des émetteurs, cascades, installations et systèmes
  *
  * @throws {ParseError}
  */
@@ -51,10 +80,15 @@ export const parseChauffage = (
 	const { issues, path } = ctx;
 
 	// Contrôlée avant les liaisons : `bind` retient la première entité trouvée.
-	checkReferences({
-		entities: val.emetteurs,
+	(["emetteurs", "cascades", "installations"] as const).forEach((nom) =>
+		checkReferences({ entities: val[nom], issues, path: [...path, nom] }),
+	);
+	checkNestedReferences({
+		collections: val.installations.map((installation, index) => ({
+			entities: installation.systemes,
+			path: [...path, "installations", index, "systemes"],
+		})),
 		issues,
-		path: [...path, "emetteurs"],
 	});
 
 	const emetteurs = parseAll(val.emetteurs, (emetteur, index) =>

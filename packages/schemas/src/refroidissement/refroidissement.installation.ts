@@ -1,7 +1,8 @@
 import * as z from "zod";
-import { type Override, reference, description } from "../utils.js";
-import { parseAll } from "../issues.js";
 import type { Context } from "../context.js";
+import { parseAll } from "../issues.js";
+import type { Override } from "../utils.js";
+import { reference, description } from "../common/common.js";
 
 import {
 	type Systeme,
@@ -25,8 +26,7 @@ export const InstallationSchema = z
 	})
 	.meta({ title: "Installation" });
 
-type InstallationSchema = z.infer<typeof InstallationSchema>;
-
+export type InstallationSchema = z.infer<typeof InstallationSchema>;
 export type Installation = Override<
 	InstallationSchema,
 	{ systemes: Systeme[] }

@@ -1,22 +1,23 @@
 import * as z from "zod";
-import { reference, description } from "../utils.js";
-import { ISSUE_CODES, ParseError, addIssue, bind } from "../issues.js";
 import type { Context } from "../context.js";
+import { ISSUE_CODES, ParseError, addIssue, bind } from "../issues.js";
+import type { EnumValues } from "../utils.js";
+import { reference, description } from "../common/common.js";
 
 import {
 	type GenerateurEcs,
 	isGenerateurEcs,
-} from "../diagnostic/diagnostic.generateur.js";
+} from "../generateur/generateur.js";
 
-export const Bouclage = z
-	.enum({
-		non_boucle: "non_boucle",
-		boucle: "boucle",
-		trace: "trace",
-	})
-	.meta({ title: "Bouclage" });
+export const Bouclage = {
+	non_boucle: "non_boucle",
+	boucle: "boucle",
+	trace: "trace",
+} as const;
 
-export type Bouclage = z.infer<typeof Bouclage>;
+export const BouclageSchema = z.enum(Bouclage).meta({ title: "Bouclage" });
+
+export type Bouclage = EnumValues<typeof Bouclage>;
 
 const ReseauSchema = z.object({
 	alimentation_contigue: z.boolean().meta({ title: "Alimentation contigüe" }),
@@ -26,31 +27,24 @@ const ReseauSchema = z.object({
 		.min(1)
 		.meta({ title: "Niveaux desservis" }),
 	isolation: z.boolean().nullable().meta({ title: "Isolation" }),
-	bouclage: Bouclage.nullable(),
+	bouclage: BouclageSchema.nullable(),
 });
 
-/**
- * Stockage indépendant du générateur (ballon tampon)
- */
-const StockageSchema = z.object({
-	volume: z.number().positive().meta({ title: "Volume", unit: "L" }),
-	volume_chauffe: z
-		.boolean()
-		.meta({ title: "Position à l'intérieur du volume chauffé" }),
-});
+export type ReseauSchema = z.infer<typeof ReseauSchema>;
+export type Reseau = ReseauSchema;
 
 export const SystemeSchema = z
 	.object({
+		reference,
 		description,
 		reference_generateur: reference.meta({
 			title: "Référence interne du générateur",
 		}),
 		reseau: ReseauSchema.meta({ title: "Réseau" }),
-		stockage: StockageSchema.nullable().meta({ title: "Stockage" }),
 	})
 	.meta({ title: "Système" });
 
-type SystemeSchema = z.infer<typeof SystemeSchema>;
+export type SystemeSchema = z.infer<typeof SystemeSchema>;
 
 export type Systeme = SystemeSchema & { generateur: GenerateurEcs };
 

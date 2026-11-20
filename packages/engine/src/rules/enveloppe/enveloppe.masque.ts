@@ -1,124 +1,170 @@
-import { type Context } from "../../core.js";
-import { NonApplicable, enveloppe } from "../common.js";
-import { valeurForfaitaire } from "../../mecanisms/index.js";
+import * as s from "@open-dpe-logement/schemas";
+import { type Context } from "../../context.js";
+import { defineRule } from "../rule.js";
 
-type Scope = {
-	baie: enveloppe.baie.Baie;
-	masque: enveloppe.masque.Masque;
+import { Orientation } from "@open-dpe-logement/schemas/enveloppe/paroi";
+
+import {
+	type MasqueProche,
+	type MasqueLointainHomogene,
+	type MasqueLointainNonHomogene,
+	TypeMasque,
+	SecteurOrientation,
+} from "@open-dpe-logement/schemas/enveloppe/masque";
+import { NonApplicable } from "../../types.js";
+
+export type Scope<T extends s.enveloppe.masque.Masque> = T & {
+	baie: s.enveloppe.baie.Baie;
 };
 
-function fe1(ctx: Context, scope: Scope): number | NonApplicable {
-	const type = ctx.get("enveloppe . masque . type", scope);
-	switch (type) {
-		case enveloppe.masque.TypeMasque.enum.fond_balcon:
-		case enveloppe.masque.TypeMasque.enum.fond_et_flanc_loggias:
-		case enveloppe.masque.TypeMasque.enum.balcon_ou_auvent:
-			return valeurForfaitaire({
-				ctx: ctx,
-				table: "enveloppe . masque . fe1",
-				valeur: "fe1",
-				criteres: {
-					type,
-					orientation: ctx.get(
-						"enveloppe . masque . baie . orientation",
-						scope,
-					),
-					profondeur: ctx.get("enveloppe . masque . profondeur", scope),
-				},
-			});
-		default:
-			return NonApplicable;
-	}
-}
+const masque = defineRule({
+	titre: "Données calculées du masque",
+	evaluate: (
+		{ get }: Context,
+		scope: Scope<s.enveloppe.masque.Masque>,
+	): {
+		fe1: number | NonApplicable;
+		fe2: number | NonApplicable;
+		omb: number | NonApplicable;
+	} => ({
+		fe1: s.enveloppe.masque.isMasqueProche(scope)
+			? get("enveloppe . masque . fe1", scope)
+			: NonApplicable,
+		fe2: s.enveloppe.masque.isMasqueLointainHomogene(scope)
+			? get("enveloppe . masque . fe2", scope)
+			: NonApplicable,
+		omb: s.enveloppe.masque.isMasqueLointainNonHomogene(scope)
+			? get("enveloppe . masque . omb", scope)
+			: NonApplicable,
+	}),
+});
 
-function fe2(ctx: Context, scope: Scope): number | NonApplicable {
-	const type = ctx.get("enveloppe . masque . type", scope);
-	return type === enveloppe.masque.TypeMasque.enum.homogene
-		? valeurForfaitaire({
-				ctx: ctx,
-				table: "enveloppe . masque . fe2",
-				valeur: "fe2",
-				criteres: {
-					orientation: ctx.get(
-						"enveloppe . masque . baie . orientation",
-						scope,
-					),
-					hauteur: ctx.get("enveloppe . masque . hauteur", scope),
-				},
-			})
-		: NonApplicable;
-}
+const fe1 = defineRule({
+	titre: "Facteur d'ensoleillement du masque proche",
+	source: { texte: "3CL-DPE 2021", sections: ["§6.2.2.1"] },
+	evaluate: (ctx: Context, scope: Scope<MasqueProche>): number => {
+		if (scope.baie.position.orientation === Orientation.horizontale) return 1;
 
-function omb(ctx: Context, scope: Scope): number | NonApplicable {
-	const type = ctx.get("enveloppe . masque . type", scope);
-	return type === enveloppe.masque.TypeMasque.enum.non_homogene
-		? valeurForfaitaire({
-				ctx: ctx,
-				table: "enveloppe . masque . omb",
-				valeur: "omb",
-				criteres: {
-					orientation: ctx.get(
-						"enveloppe . masque . baie . orientation",
-						scope,
-					),
-					secteur: ctx.get("enveloppe . masque . secteur", scope),
-					hauteur: ctx.get("enveloppe . masque . hauteur", scope),
-				},
-			})
-		: NonApplicable;
-}
+		switch (scope.type) {
+			case TypeMasque.fond_balcon:
+			case TypeMasque.fond_et_flanc_loggias: {
+				switch (scope.baie.position.orientation) {
+					case Orientation.nord:
+						if (scope.profondeur < 1) return 0.4;
+						if (scope.profondeur < 2) return 0.3;
+						if (scope.profondeur < 3) return 0.2;
+						return 0.1;
+					case Orientation.sud:
+						if (scope.profondeur < 1) return 0.5;
+						if (scope.profondeur < 2) return 0.4;
+						if (scope.profondeur < 3) return 0.3;
+						return 0.2;
+					case Orientation.est:
+					case Orientation.ouest:
+						if (scope.profondeur < 1) return 0.45;
+						if (scope.profondeur < 2) return 0.35;
+						if (scope.profondeur < 3) return 0.25;
+						return 0.15;
+				}
+			}
+			case TypeMasque.balcon_ou_auvent: {
+				if (scope.profondeur < 1) return 0.8;
+				if (scope.profondeur < 2) return 0.6;
+				if (scope.profondeur < 3) return 0.5;
+				return 0.4;
+			}
+			case TypeMasque.paroi_laterale_sans_obstacle_au_sud:
+				return 0.7;
+			case TypeMasque.paroi_laterale_avec_obstacle_au_sud:
+				return 0.5;
+		}
+	},
+});
 
-function type(ctx: Context, scope: Scope): enveloppe.masque.TypeMasque {
-	return scope.masque.type;
-}
+const fe2 = defineRule({
+	titre: "Facteur d'ensoleillement du masque lointain homogène",
+	source: { texte: "3CL-DPE 2021", sections: ["§6.2.2.2.1"] },
+	evaluate: (
+		ctx: Context,
+		{ baie, hauteur }: Scope<MasqueLointainHomogene>,
+	): number => {
+		switch (baie.position.orientation) {
+			case Orientation.nord:
+				if (hauteur < 15) return 1;
+				if (hauteur < 30) return 0.82;
+				if (hauteur < 60) return 0.5;
+				return 0.3;
+			case Orientation.sud:
+				if (hauteur < 15) return 1;
+				if (hauteur < 30) return 0.8;
+				if (hauteur < 60) return 0.3;
+				return 0.1;
+			case Orientation.est:
+			case Orientation.ouest:
+				if (hauteur < 15) return 1;
+				if (hauteur < 30) return 0.77;
+				if (hauteur < 60) return 0.4;
+				return 0.2;
+			default:
+				return 1;
+		}
+	},
+});
 
-function hauteur(ctx: Context, scope: Scope): number | NonApplicable {
-	switch (scope.masque.type) {
-		case enveloppe.masque.TypeMasque.enum.homogene:
-		case enveloppe.masque.TypeMasque.enum.non_homogene:
-			return scope.masque.hauteur;
-		default:
-			return NonApplicable;
-	}
-}
-
-function profondeur(ctx: Context, scope: Scope): number | NonApplicable {
-	switch (scope.masque.type) {
-		case enveloppe.masque.TypeMasque.enum.fond_balcon:
-		case enveloppe.masque.TypeMasque.enum.fond_et_flanc_loggias:
-		case enveloppe.masque.TypeMasque.enum.balcon_ou_auvent:
-			return scope.masque.profondeur;
-		default:
-			return NonApplicable;
-	}
-}
-
-function secteur(
-	ctx: Context,
-	scope: Scope,
-): enveloppe.masque.SecteurMasque | NonApplicable {
-	switch (scope.masque.type) {
-		case enveloppe.masque.TypeMasque.enum.non_homogene:
-			return scope.masque.secteur;
-		default:
-			return NonApplicable;
-	}
-}
-
-function orientation(
-	ctx: Context,
-	scope: Scope,
-): enveloppe.common.OrientationParoi {
-	return scope.baie.position.orientation;
-}
+const omb = defineRule({
+	titre: "Ombrage du masque lointain non homogène",
+	unite: "%",
+	source: { texte: "3CL-DPE 2021", sections: ["§6.2.2.2.2"] },
+	evaluate: (
+		ctx: Context,
+		{ hauteur, secteur, baie }: Scope<MasqueLointainNonHomogene>,
+	): number => {
+		switch (baie.position.orientation) {
+			case Orientation.nord:
+			case Orientation.sud:
+				switch (secteur) {
+					case SecteurOrientation.lateral:
+					case SecteurOrientation.lateral_sud:
+						if (hauteur < 15) return 0;
+						if (hauteur < 30) return 4;
+						if (hauteur < 60) return 13;
+						return 15;
+					case SecteurOrientation.central:
+					case SecteurOrientation.central_sud:
+						if (hauteur < 15) return 0;
+						if (hauteur < 30) return 14;
+						if (hauteur < 60) return 35;
+						return 40;
+				}
+			case Orientation.est:
+			case Orientation.ouest:
+				switch (secteur) {
+					case SecteurOrientation.lateral_sud:
+						if (hauteur < 15) return 0;
+						if (hauteur < 30) return 14;
+						if (hauteur < 60) return 27;
+						return 30;
+					case SecteurOrientation.central_sud:
+						if (hauteur < 15) return 0;
+						if (hauteur < 30) return 17;
+						if (hauteur < 60) return 40;
+						return 45;
+					case SecteurOrientation.lateral:
+					case SecteurOrientation.central:
+						if (hauteur < 15) return 0;
+						if (hauteur < 30) return 5;
+						if (hauteur < 60) return 17;
+						return 25;
+				}
+			default:
+				return 0;
+		}
+	},
+});
 
 export default {
+	"enveloppe . masque": masque,
 	"enveloppe . masque . fe1": fe1,
 	"enveloppe . masque . fe2": fe2,
 	"enveloppe . masque . omb": omb,
-	"enveloppe . masque . type": type,
-	"enveloppe . masque . hauteur": hauteur,
-	"enveloppe . masque . profondeur": profondeur,
-	"enveloppe . masque . secteur": secteur,
-	"enveloppe . masque . baie . orientation": orientation,
 };

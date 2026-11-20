@@ -1,54 +1,50 @@
-import type { Context } from "../../core.js";
-import { enveloppe } from "../common.js";
+import { type Context } from "../../context.js";
+import { defineRule } from "../rule.js";
 
-type Scope = enveloppe.niveau.Niveau;
+import { Inertie } from "@open-dpe-logement/schemas/enveloppe";
+import type { Niveau } from "@open-dpe-logement/schemas/enveloppe/niveau";
+import { Inertie as InertieParoi } from "@open-dpe-logement/schemas/enveloppe/paroi";
 
-function inertie(ctx: Context, scope: Scope): enveloppe.common.Inertie {
-	const values = [
-		ctx.get("enveloppe . niveau . inertie . parois verticales", scope),
-		ctx.get("enveloppe . niveau . inertie . planchers hauts", scope),
-		ctx.get("enveloppe . niveau . inertie . planchers bas", scope),
-	];
+export type Scope = Niveau;
 
-	const count = values.filter(
-		(value) => value === enveloppe.common.Inertie.enum.lourde,
-	).length;
+const niveau = defineRule({
+	titre: "Données calculées du niveau",
+	evaluate: (
+		{ get }: Context,
+		scope: Scope,
+	): {
+		inertie: Inertie;
+	} => ({
+		inertie: get("enveloppe . niveau . inertie", scope),
+	}),
+});
 
-	if (count === 3) return enveloppe.common.Inertie.enum.tres_lourde;
-	if (count === 2) return enveloppe.common.Inertie.enum.lourde;
-	if (count === 1) return enveloppe.common.Inertie.enum.moyenne;
-	return enveloppe.common.Inertie.enum.legere;
-}
+const inertie = defineRule({
+	titre: "Inertie",
+	sources: [
+		{ texte: "3CL-DPE 2021", sections: ["§7.4"] },
+		{
+			texte: "Guide à l'attention des diagnostiqueurs",
+			sections: ["XI Zoom sur l'inertie du bâtiment"],
+		},
+	],
+	evaluate: (ctx: Context, scope: Scope): Inertie => {
+		const values = [
+			scope.inertie_paroi_verticale ?? InertieParoi.legere,
+			scope.inertie_plancher_haut ?? InertieParoi.legere,
+			scope.inertie_plancher_bas ?? InertieParoi.lourde,
+		];
 
-function surface(ctx: Context, scope: Scope): number {
-	return scope.surface;
-}
+		const n = values.filter((item) => item === InertieParoi.lourde).length;
 
-function inertie_parois_verticales(
-	ctx: Context,
-	scope: Scope,
-): enveloppe.common.InertieParoi {
-	return scope.inertie_paroi_verticale || enveloppe.common.Inertie.enum.legere;
-}
-
-function inertie_planchers_hauts(
-	ctx: Context,
-	scope: Scope,
-): enveloppe.common.InertieParoi {
-	return scope.inertie_plancher_haut || enveloppe.common.Inertie.enum.legere;
-}
-
-function inertie_planchers_bas(
-	ctx: Context,
-	scope: Scope,
-): enveloppe.common.InertieParoi {
-	return scope.inertie_plancher_bas || enveloppe.common.Inertie.enum.legere;
-}
+		if (n === 3) return Inertie.tres_lourde;
+		else if (n === 2) return Inertie.lourde;
+		else if (n === 1) return Inertie.moyenne;
+		else return Inertie.legere;
+	},
+});
 
 export default {
+	"enveloppe . niveau": niveau,
 	"enveloppe . niveau . inertie": inertie,
-	"enveloppe . niveau . surface": surface,
-	"enveloppe . niveau . inertie . parois verticales": inertie_parois_verticales,
-	"enveloppe . niveau . inertie . planchers hauts": inertie_planchers_hauts,
-	"enveloppe . niveau . inertie . planchers bas": inertie_planchers_bas,
 };

@@ -1,13 +1,12 @@
 import * as z from "zod";
-import { reference, description } from "../utils.js";
-
-import { ISSUE_CODES, ParseError, addIssue, bind } from "../issues.js";
 import type { Context } from "../context.js";
+import { ISSUE_CODES, ParseError, addIssue, bind } from "../issues.js";
+import { reference, description } from "../common/common.js";
 
 import {
 	isGenerateurRefroidissement,
 	type GenerateurRefroidissement,
-} from "../diagnostic/diagnostic.generateur.js";
+} from "../generateur/generateur.js";
 
 export const SystemeSchema = z
 	.object({
@@ -19,8 +18,7 @@ export const SystemeSchema = z
 	})
 	.meta({ title: "Système" });
 
-type SystemeSchema = z.infer<typeof SystemeSchema>;
-
+export type SystemeSchema = z.infer<typeof SystemeSchema>;
 export type Systeme = SystemeSchema & { generateur: GenerateurRefroidissement };
 
 /**

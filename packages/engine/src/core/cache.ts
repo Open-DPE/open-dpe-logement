@@ -1,4 +1,4 @@
-import type { Scope } from "../core.js";
+import type { Scope } from "../rules/rule.js";
 
 /**
  * Identifiants attribués aux objets sans `id` (repli : identité de l'objet).

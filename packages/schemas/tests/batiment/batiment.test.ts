@@ -5,9 +5,11 @@ import { DIAGNOSTIC, patchAt } from "../diagnostic/diagnostic.fixtures.js";
 import { expectStructureIssue, expectValid, parseWith } from "../helpers.js";
 
 const APPARTEMENT = {
+	reference: "appartement-visite",
 	description: "Appartement visité",
 	surface_habitable: 60,
 	hauteur_sous_plafond: 2.5,
+	niveaux: 1,
 	position: "etage_intermediaire",
 	typologie: "T3",
 };
@@ -15,6 +17,7 @@ const APPARTEMENT = {
 const IMMEUBLE = {
 	type: "immeuble",
 	logements: 12,
+	niveaux: 4,
 	appartements_visites: [APPARTEMENT],
 };
 
@@ -64,6 +67,20 @@ describe("Bâtiment", () => {
 			"adresse",
 			"code_postal",
 		]);
+	});
+
+	it("déduit le code département du code INSEE", () => {
+		const result = parseWith(["batiment", "adresse"], { code_insee: "2A004" });
+		expectValid(result);
+		if (result.success)
+			expect(result.data.batiment.adresse.code_departement).toBe("2A");
+	});
+
+	it("rejette un code INSEE sans département connu", () => {
+		expectStructureIssue(
+			parseWith(["batiment", "adresse"], { code_insee: "00123" }),
+			["batiment", "adresse"],
+		);
 	});
 
 	it("rejette une typologie inconnue", () => {

@@ -1,30 +1,33 @@
 import * as z from "zod";
-import { reference, description } from "../utils.js";
-import { bind } from "../issues.js";
 import type { Context } from "../context.js";
+import { bind } from "../issues.js";
+import type { EnumValues } from "../utils.js";
+import { reference, description } from "../common/common.js";
 import { type Mur } from "./enveloppe.mur.js";
 import { type PlancherBas } from "./enveloppe.plancher-bas.js";
 import { type PlancherHaut } from "./enveloppe.plancher-haut.js";
 import { type Baie } from "./enveloppe.baie.js";
 import { type Porte } from "./enveloppe.porte.js";
 
-export const TypePontThermique = z
-	.enum({
-		plancher_bas_mur: "plancher_bas_mur",
-		plancher_haut_mur: "plancher_haut_mur",
-		refend_mur: "refend_mur",
-		plancher_intermediaire_mur: "plancher_intermediaire_mur",
-		porte_mur: "porte_mur",
-		baie_mur: "baie_mur",
-	})
+export const TypePontThermique = {
+	plancher_bas_mur: "plancher_bas_mur",
+	plancher_haut_mur: "plancher_haut_mur",
+	refend_mur: "refend_mur",
+	plancher_intermediaire_mur: "plancher_intermediaire_mur",
+	porte_mur: "porte_mur",
+	baie_mur: "baie_mur",
+} as const;
+
+export const TypePontThermiqueSchema = z
+	.enum(TypePontThermique)
 	.meta({ title: "Type de pont thermique" });
 
-export type TypePontThermique = z.infer<typeof TypePontThermique>;
+export type TypePontThermique = EnumValues<typeof TypePontThermique>;
 
 const _PontThermique = z.object({
 	reference,
 	description,
-	type: TypePontThermique,
+	type: TypePontThermiqueSchema,
 	longueur: z.number().positive().meta({ title: "Longueur", unit: "m" }),
 	kpt: z.number().positive().nullable().meta({
 		title: "Valeur du pont thermique connu et justifié",
@@ -38,38 +41,40 @@ const _PontThermique = z.object({
 const PontThermiquePlancherBasMurSchema = _PontThermique
 	.omit({ pont_thermique_partiel: true })
 	.extend({
-		type: TypePontThermique.extract([TypePontThermique.enum.plancher_bas_mur]),
+		type: TypePontThermiqueSchema.extract([TypePontThermique.plancher_bas_mur]),
 	});
 
 const PontThermiquePlancherHautMurSchema = _PontThermique
 	.omit({ pont_thermique_partiel: true })
 	.extend({
-		type: TypePontThermique.extract([TypePontThermique.enum.plancher_haut_mur]),
+		type: TypePontThermiqueSchema.extract([
+			TypePontThermique.plancher_haut_mur,
+		]),
 	});
 
 const PontThermiqueBaieMurSchema = _PontThermique
 	.omit({ pont_thermique_partiel: true })
 	.extend({
-		type: TypePontThermique.extract([TypePontThermique.enum.baie_mur]),
+		type: TypePontThermiqueSchema.extract([TypePontThermique.baie_mur]),
 	});
 
 const PontThermiquePorteMurSchema = _PontThermique
 	.omit({ pont_thermique_partiel: true })
 	.extend({
-		type: TypePontThermique.extract([TypePontThermique.enum.porte_mur]),
+		type: TypePontThermiqueSchema.extract([TypePontThermique.porte_mur]),
 	});
 
 const PontThermiqueRefendMurSchema = _PontThermique
 	.omit({ reference_paroi: true })
 	.extend({
-		type: TypePontThermique.extract([TypePontThermique.enum.refend_mur]),
+		type: TypePontThermiqueSchema.extract([TypePontThermique.refend_mur]),
 	});
 
 const PontThermiquePlancherIntermediaireMurSchema = _PontThermique
 	.omit({ reference_paroi: true })
 	.extend({
-		type: TypePontThermique.extract([
-			TypePontThermique.enum.plancher_intermediaire_mur,
+		type: TypePontThermiqueSchema.extract([
+			TypePontThermique.plancher_intermediaire_mur,
 		]),
 	});
 
@@ -81,6 +86,32 @@ export const PontThermiqueSchema = z.discriminatedUnion("type", [
 	PontThermiquePlancherIntermediaireMurSchema,
 	PontThermiqueRefendMurSchema,
 ]);
+
+export type PontThermiqueSchema = z.infer<typeof PontThermiqueSchema>;
+
+export type PontThermiquePlancherBasMurSchema = z.infer<
+	typeof PontThermiquePlancherBasMurSchema
+>;
+
+export type PontThermiquePlancherHautMurSchema = z.infer<
+	typeof PontThermiquePlancherHautMurSchema
+>;
+
+export type PontThermiqueBaieMurSchema = z.infer<
+	typeof PontThermiqueBaieMurSchema
+>;
+
+export type PontThermiquePorteMurSchema = z.infer<
+	typeof PontThermiquePorteMurSchema
+>;
+
+export type PontThermiqueRefendMurSchema = z.infer<
+	typeof PontThermiqueRefendMurSchema
+>;
+
+export type PontThermiquePlancherIntermediaireMurSchema = z.infer<
+	typeof PontThermiquePlancherIntermediaireMurSchema
+>;
 
 export type PontThermique =
 	| PontThermiquePlancherBasMur
@@ -116,62 +147,40 @@ export type PontThermiqueRefendMur = PontThermiqueRefendMurSchema & {
 export type PontThermiquePlancherIntermediaireMur =
 	PontThermiquePlancherIntermediaireMurSchema & { mur: Mur; paroi: null };
 
-type PontThermiqueSchema = z.infer<typeof PontThermiqueSchema>;
-
-type PontThermiquePlancherBasMurSchema = z.infer<
-	typeof PontThermiquePlancherBasMurSchema
->;
-
-type PontThermiquePlancherHautMurSchema = z.infer<
-	typeof PontThermiquePlancherHautMurSchema
->;
-
-type PontThermiqueBaieMurSchema = z.infer<typeof PontThermiqueBaieMurSchema>;
-
-type PontThermiquePorteMurSchema = z.infer<typeof PontThermiquePorteMurSchema>;
-
-type PontThermiqueRefendMurSchema = z.infer<
-	typeof PontThermiqueRefendMurSchema
->;
-
-type PontThermiquePlancherIntermediaireMurSchema = z.infer<
-	typeof PontThermiquePlancherIntermediaireMurSchema
->;
-
 export function isPontThermiquePlancherBasMur(
 	value: PontThermique,
 ): value is PontThermiquePlancherBasMur {
-	return value.type === TypePontThermique.enum.plancher_bas_mur;
+	return value.type === TypePontThermique.plancher_bas_mur;
 }
 
 export function isPontThermiquePlancherHautMur(
 	value: PontThermique,
 ): value is PontThermiquePlancherHautMur {
-	return value.type === TypePontThermique.enum.plancher_haut_mur;
+	return value.type === TypePontThermique.plancher_haut_mur;
 }
 
 export function isPontThermiqueBaieMur(
 	value: PontThermique,
 ): value is PontThermiqueBaieMur {
-	return value.type === TypePontThermique.enum.baie_mur;
+	return value.type === TypePontThermique.baie_mur;
 }
 
 export function isPontThermiquePorteMur(
 	value: PontThermique,
 ): value is PontThermiquePorteMur {
-	return value.type === TypePontThermique.enum.porte_mur;
+	return value.type === TypePontThermique.porte_mur;
 }
 
 export function isPontThermiquePlancherIntermediaireMur(
 	value: PontThermique,
 ): value is PontThermiquePlancherIntermediaireMur {
-	return value.type === TypePontThermique.enum.plancher_intermediaire_mur;
+	return value.type === TypePontThermique.plancher_intermediaire_mur;
 }
 
 export function isPontThermiqueRefendMur(
 	value: PontThermique,
 ): value is PontThermiqueRefendMur {
-	return value.type === TypePontThermique.enum.refend_mur;
+	return value.type === TypePontThermique.refend_mur;
 }
 
 /**
@@ -202,7 +211,7 @@ export const parsePontThermique = (
 	});
 
 	switch (val.type) {
-		case TypePontThermique.enum.plancher_bas_mur: {
+		case TypePontThermique.plancher_bas_mur: {
 			const paroi = bind({
 				entities: ctx.planchers_bas,
 				reference: val.reference_paroi,
@@ -212,7 +221,7 @@ export const parsePontThermique = (
 			});
 			return { ...val, mur, paroi };
 		}
-		case TypePontThermique.enum.plancher_haut_mur: {
+		case TypePontThermique.plancher_haut_mur: {
 			const paroi = bind({
 				entities: ctx.planchers_hauts,
 				reference: val.reference_paroi,
@@ -222,7 +231,7 @@ export const parsePontThermique = (
 			});
 			return { ...val, mur, paroi };
 		}
-		case TypePontThermique.enum.baie_mur: {
+		case TypePontThermique.baie_mur: {
 			const paroi = bind({
 				entities: ctx.baies,
 				reference: val.reference_paroi,
@@ -232,7 +241,7 @@ export const parsePontThermique = (
 			});
 			return { ...val, mur, paroi };
 		}
-		case TypePontThermique.enum.porte_mur: {
+		case TypePontThermique.porte_mur: {
 			const paroi = bind({
 				entities: ctx.portes,
 				reference: val.reference_paroi,
@@ -242,8 +251,8 @@ export const parsePontThermique = (
 			});
 			return { ...val, mur, paroi };
 		}
-		case TypePontThermique.enum.refend_mur:
-		case TypePontThermique.enum.plancher_intermediaire_mur:
+		case TypePontThermique.refend_mur:
+		case TypePontThermique.plancher_intermediaire_mur:
 			return { ...val, mur, paroi: null };
 	}
 };

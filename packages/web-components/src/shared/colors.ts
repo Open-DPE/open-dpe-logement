@@ -1,4 +1,5 @@
-import * as models from "@open-dpe-logement/schemas";
+import { Etiquette } from "@open-dpe-logement/schemas/diagnostic";
+import { ConfortEte } from "@open-dpe-logement/schemas/enveloppe";
 
 export const PERFORMANCE_COLORS = {
 	A: "#2CAF85",
@@ -8,27 +9,27 @@ export const PERFORMANCE_COLORS = {
 };
 
 export const CONFORT_ETE_COLORS: Record<string, string> = {
-	[models.diagnostic.ConfortEte.enum.bon]: "#2CAF85",
-	[models.diagnostic.ConfortEte.enum.moyen]: "#F49838",
-	[models.diagnostic.ConfortEte.enum.insuffisant]: "#E52322",
+	[ConfortEte.bon]: "#2CAF85",
+	[ConfortEte.moyen]: "#F49838",
+	[ConfortEte.insuffisant]: "#E52322",
 };
 
 export const ETIQUETTE_CLIMAT_COLORS: Record<string, string> = {
-	[models.diagnostic.Etiquette.enum.A]: "#A4DBF8",
-	[models.diagnostic.Etiquette.enum.B]: "#8CB4D3",
-	[models.diagnostic.Etiquette.enum.C]: "#7792B1",
-	[models.diagnostic.Etiquette.enum.D]: "#606F8F",
-	[models.diagnostic.Etiquette.enum.E]: "#4D5271",
-	[models.diagnostic.Etiquette.enum.F]: "#393551",
-	[models.diagnostic.Etiquette.enum.G]: "#281B35",
+	[Etiquette.A]: "#A4DBF8",
+	[Etiquette.B]: "#8CB4D3",
+	[Etiquette.C]: "#7792B1",
+	[Etiquette.D]: "#606F8F",
+	[Etiquette.E]: "#4D5271",
+	[Etiquette.F]: "#393551",
+	[Etiquette.G]: "#281B35",
 };
 
 export const ETIQUETTE_ENERGIE_COLORS: Record<string, string> = {
-	[models.diagnostic.Etiquette.enum.A]: "#00A06D",
-	[models.diagnostic.Etiquette.enum.B]: "#52B153",
-	[models.diagnostic.Etiquette.enum.C]: "#A5CC74",
-	[models.diagnostic.Etiquette.enum.D]: "#F4E70F",
-	[models.diagnostic.Etiquette.enum.E]: "#F0B40F",
-	[models.diagnostic.Etiquette.enum.F]: "#EB8235",
-	[models.diagnostic.Etiquette.enum.G]: "#D7221F",
+	[Etiquette.A]: "#00A06D",
+	[Etiquette.B]: "#52B153",
+	[Etiquette.C]: "#A5CC74",
+	[Etiquette.D]: "#F4E70F",
+	[Etiquette.E]: "#F0B40F",
+	[Etiquette.F]: "#EB8235",
+	[Etiquette.G]: "#D7221F",
 };

@@ -1,232 +1,376 @@
-import { type Context } from "../../core.js";
-
-import { estGenerateurCombustion } from "./chauffage.generateur.common.js";
-
-import {
-	estSystemeCentral,
-	estSystemeDivise,
-} from "./chauffage.systeme.common.js";
+import * as s from "@open-dpe-logement/schemas";
+import { type Context } from "../../context.js";
+import { defineRule } from "../rule.js";
+import type { Totalise, ParMois, Performance } from "../../types.js";
+import type { Scope as ScopeSysteme } from "./chauffage.systeme.js";
 
 import {
-	type ParMois,
-	NonApplicable,
-	common,
-	batiment,
-	chauffage,
-} from "../common.js";
-
-import {
-	estApplicable,
-	uneDeCesConditions,
-	pourChaqueMois,
-	sommeDeChaqueMois,
-	toutesCesConditions,
+	mergePerformances,
+	totalise,
+	createParMois,
 } from "../../mecanisms/index.js";
 
-type Scope = chauffage.installation.Installation;
+import { Energie, ZoneClimatique } from "@open-dpe-logement/schemas/common";
+import { TypeChauffage } from "@open-dpe-logement/schemas/chauffage";
 
-function bch(ctx: Context, scope: Scope): number {
-	return sommeDeChaqueMois(
-		ctx.get("chauffage . installation . bch . j", scope),
-	);
-}
+type Scope = s.chauffage.installation.Installation;
 
-function bch_j(ctx: Context, scope: Scope): ParMois<number> {
-	const becs = ctx.get("chauffage . bch . j");
-	const rdim = ctx.get("chauffage . installation . rdim", scope);
-	return pourChaqueMois((m) => becs[m] * rdim);
-}
-
-function rdim(ctx: Context, scope: Scope): number {
-	const surface_thermique = ctx.get("chauffage . surface thermique");
-	return surface_thermique > 0 ? scope.surface / surface_thermique : 0;
-}
-
-function pch(ctx: Context, scope: Scope): number {
-	const pch = ctx.get("chauffage . pch");
-	const rdim = ctx.get("chauffage . installation . rdim", scope);
-	return pch * rdim;
-}
-
-function fch(ctx: Context, scope: Scope): number {
-	if (
-		uneDeCesConditions(
-			ctx.get("chauffage . installation . solaire", scope) === false,
-			ctx.get("batiment . type") === batiment.TypeBatiment.enum.immeuble,
-		)
-	)
-		return 0;
-
-	const fch_saisi = ctx.get("chauffage . installation . fch saisi", scope);
-	if (estApplicable(fch_saisi) && fch_saisi) return fch_saisi;
-
-	switch (ctx.get("climat . zone climatique")) {
-		case common.ZoneClimatique.enum.H1a:
-			return 0.25;
-		case common.ZoneClimatique.enum.H1b:
-			return 0.22;
-		case common.ZoneClimatique.enum.H1c:
-			return 0.28;
-		case common.ZoneClimatique.enum.H2a:
-			return 0.34;
-		case common.ZoneClimatique.enum.H2b:
-			return 0.33;
-		case common.ZoneClimatique.enum.H2c:
-			return 0.38;
-		case common.ZoneClimatique.enum.H2d:
-			return 0.39;
-		case common.ZoneClimatique.enum.H3:
-			return 0.52;
-	}
-}
-
-function fch_saisi(ctx: Context, scope: Scope): number | null | NonApplicable {
-	return ctx.get("chauffage . installation . solaire", scope)
-		? (scope.solaire_thermique?.fch ?? null)
-		: NonApplicable;
-}
-
-/**
- * @see https://github.com/dpe-audit/dpe-logement/issues/46
- */
-function effet_joule(ctx: Context, scope: Scope): boolean {
-	switch (ctx.get("chauffage . installation . type", scope)) {
-		case chauffage.TypeChauffage.enum.central:
-			return ctx
-				.get("chauffage . installation . systemes . central", scope)
-				.some((s) => {
-					const energie = ctx.get(
-						"chauffage . generateur . energie",
-						s.generateur,
-					);
-					return energie === common.Energie.enum.electricite;
-				});
-		case chauffage.TypeChauffage.enum.divise: {
-			const systemes = ctx.get("chauffage . installation . systemes", scope);
-			const systemes_electrique = ctx
-				.get("chauffage . installation . systemes", scope)
-				.filter(
-					(s) =>
-						ctx.get("chauffage . generateur . energie", s.generateur) ===
-						common.Energie.enum.electricite,
-				);
-			return systemes_electrique.length > systemes.length / 2;
-		}
-	}
-}
-
-function mixte(ctx: Context, scope: Scope): boolean {
-	return toutesCesConditions(
-		ctx.get("chauffage . installation . systemes . central . collectif", scope)
-			.length > 0,
-		ctx.get("chauffage . installation . systemes . central . individuel", scope)
-			.length > 0,
-	);
-}
-
-function type(ctx: Context, scope: Scope): chauffage.TypeChauffage {
-	return ctx.get("chauffage . installation . systemes . central", scope)
-		.length > 0
-		? chauffage.TypeChauffage.enum.central
-		: chauffage.TypeChauffage.enum.divise;
-}
-
-function surface(ctx: Context, scope: Scope): number {
-	return scope.surface;
-}
-
-function solaire(ctx: Context, scope: Scope): boolean {
-	return scope.solaire_thermique !== null;
-}
-
-function comptage_individuel(ctx: Context, scope: Scope): boolean {
-	return scope.comptage_individuel ?? true;
-}
-
-function systemes(
-	ctx: Context,
-	scope: Scope,
-): Array<{
-	installation: chauffage.installation.Installation;
-	generateur: chauffage.generateur.Generateur;
-	systeme: chauffage.systeme.Systeme;
-}> {
-	return scope.systemes.map((s) => ({
-		installation: scope,
-		systeme: s,
-		generateur: chauffage.findGenerateur(
-			s.generateur_id,
-			ctx.situation.chauffage,
+const installation = defineRule({
+	titre: "Données calculées de l'installation de chauffage",
+	evaluate: (
+		{ get }: Context,
+		scope: Scope,
+	): {
+		cef: Performance;
+		cep: Performance;
+		eges: Performance;
+		bch: Totalise<ParMois<number>>;
+		cch: number;
+		cch_elec: number;
+		caux: number;
+		caux_dist: number;
+		caux_gen: number;
+		rdim: number;
+		fch: number;
+		effet_joule: boolean;
+		type: TypeChauffage;
+		regulation: boolean;
+		mixte: boolean;
+		configuration_individuelle: ConfigurationChauffage;
+		configuration_collective: ConfigurationChauffage;
+	} => ({
+		cef: get("chauffage . installation . cef", scope),
+		cep: get("chauffage . installation . cep", scope),
+		eges: get("chauffage . installation . eges", scope),
+		bch: get("chauffage . installation . bch", scope),
+		cch: get("chauffage . installation . cch", scope),
+		cch_elec: get("chauffage . installation . cch . elec", scope),
+		caux: get("chauffage . installation . caux", scope),
+		caux_dist: get("chauffage . installation . caux . dist", scope),
+		caux_gen: get("chauffage . installation . caux . gen", scope),
+		rdim: get("chauffage . installation . rdim", scope),
+		fch: get("chauffage . installation . fch", scope),
+		effet_joule: get("chauffage . installation . effet joule", scope),
+		type: get("chauffage . installation . type", scope),
+		regulation: get("chauffage . installation . regulation", scope),
+		mixte: get("chauffage . installation . mixte", scope),
+		configuration_individuelle: get(
+			"chauffage . installation . configuration individuelle",
+			scope,
 		),
-	}));
-}
+		configuration_collective: get(
+			"chauffage . installation . configuration collective",
+			scope,
+		),
+	}),
+});
 
-function systemes_combustion(
-	ctx: Context,
-	scope: Scope,
-): ReturnType<typeof systemes> {
-	return ctx
-		.get("chauffage . installation . systemes", scope)
-		.filter((s) => estGenerateurCombustion(s.generateur));
-}
+const cef = defineRule({
+	titre: "Consommations d'énergie finale",
+	unite: "kWh/an",
+	evaluate: ({ get }: Context, scope: Scope): Performance =>
+		mergePerformances(
+			...get("chauffage . installation . systemes", scope).map((item) =>
+				get("chauffage . systeme . cef", item),
+			),
+		),
+});
 
-function systemes_divise(
-	ctx: Context,
-	scope: Scope,
-): ReturnType<typeof systemes> {
-	return ctx
-		.get("chauffage . installation . systemes", scope)
-		.filter((s) => estSystemeDivise(s));
-}
+const cep = defineRule({
+	titre: "Consommations d'énergie primaire",
+	unite: "kWh/an",
+	evaluate: ({ get }: Context, scope: Scope): Performance =>
+		mergePerformances(
+			...get("chauffage . installation . systemes", scope).map((item) =>
+				get("chauffage . systeme . cep", item),
+			),
+		),
+});
 
-function systemes_central(
-	ctx: Context,
-	scope: Scope,
-): ReturnType<typeof systemes> {
-	return ctx
-		.get("chauffage . installation . systemes", scope)
-		.filter((s) => estSystemeCentral(s));
-}
+const eges = defineRule({
+	titre: "Émissions de gaz à effet de serre",
+	unite: "kgCO2e/an",
+	evaluate: ({ get }: Context, scope: Scope): Performance =>
+		mergePerformances(
+			...get("chauffage . installation . systemes", scope).map((item) =>
+				get("chauffage . systeme . eges", item),
+			),
+		),
+});
 
-function systemes_central_individuel(
-	ctx: Context,
-	scope: Scope,
-): ReturnType<typeof systemes> {
-	return ctx
-		.get("chauffage . installation . systemes . central", scope)
-		.filter(
-			(s) => !ctx.get("chauffage . generateur . collectif", s.generateur),
+const bch = defineRule({
+	titre: "Besoin de chauffage proratisé",
+	unite: "kWh",
+	source: { texte: "3CL-DPE 2021", sections: ["§9"] },
+	evaluate: ({ get }: Context, scope: Scope): Totalise<ParMois<number>> => {
+		const bch = get("chauffage . bch");
+		const rdim = get("chauffage . installation . rdim", scope);
+		return totalise(createParMois((m) => bch[m] * rdim));
+	},
+});
+
+const cch = defineRule({
+	titre: "Consommation de chauffage",
+	unite: "kWh/an",
+	evaluate: ({ get }: Context, scope: Scope): number =>
+		get("chauffage . installation . systemes", scope).reduce(
+			(acc, item) => acc + get("chauffage . systeme . cch", item),
+			0,
+		),
+});
+
+const cch_elec = defineRule({
+	titre: "Consommation électrique de chauffage",
+	unite: "kWh/an",
+	evaluate: ({ get }: Context, scope: Scope): number =>
+		get("chauffage . installation . systemes", scope).reduce(
+			(acc, item) => acc + get("chauffage . systeme . cch . elec", item),
+			0,
+		),
+});
+
+const caux = defineRule({
+	titre: "Consommation des auxiliaires",
+	unite: "kWh/an",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.1", "§15.2.3"] },
+	evaluate: ({ get }: Context, scope: Scope): number =>
+		get("chauffage . installation . systemes", scope).reduce(
+			(acc, item) => acc + get("chauffage . systeme . caux", item),
+			0,
+		),
+});
+
+const caux_dist = defineRule({
+	titre: "Consommation des auxiliaires de distribution",
+	unite: "kWh/an",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.2"] },
+	evaluate: ({ get }: Context, scope: Scope): number =>
+		get("chauffage . installation . systemes", scope).reduce(
+			(acc, item) => acc + get("chauffage . systeme . caux . dist", item),
+			0,
+		),
+});
+
+const caux_gen = defineRule({
+	titre: "Consommation des auxiliaires de génération",
+	unite: "kWh/an",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.1.1"] },
+	evaluate: ({ get }: Context, scope: Scope): number =>
+		get("chauffage . installation . systemes", scope).reduce(
+			(acc, item) => acc + get("chauffage . systeme . caux . gen", item),
+			0,
+		),
+});
+
+const rdim = defineRule({
+	titre: "Ratio de dimensionnement",
+	source: { texte: "3CL-DPE 2021", sections: ["§9.10"] },
+	evaluate: ({ get }: Context, { surface }: Scope): number =>
+		surface / get("chauffage . surface thermique"),
+});
+
+const fch = defineRule({
+	titre: "Facteur de couverture solaire",
+	source: { texte: "3CL-DPE 2021", sections: ["§9.2"] },
+	evaluate: (
+		{ get, situation }: Context,
+		{ solaire_thermique }: Scope,
+	): number => {
+		if (!solaire_thermique) return 0;
+		if (situation.batiment.type === s.batiment.TypeBatiment.immeuble) return 0;
+		if (solaire_thermique.fch) return solaire_thermique.fch;
+
+		switch (get("climat . zone climatique")) {
+			case ZoneClimatique.H1a:
+				return 0.25;
+			case ZoneClimatique.H1b:
+				return 0.22;
+			case ZoneClimatique.H1c:
+				return 0.28;
+			case ZoneClimatique.H2a:
+				return 0.34;
+			case ZoneClimatique.H2b:
+				return 0.33;
+			case ZoneClimatique.H2c:
+				return 0.38;
+			case ZoneClimatique.H2d:
+				return 0.39;
+			case ZoneClimatique.H3:
+				return 0.52;
+		}
+	},
+});
+
+const effet_joule = defineRule({
+	titre: "Installation chauffée par effet joule",
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/46" },
+	],
+	evaluate: ({ get }: Context, scope: Scope): boolean => {
+		switch (get("chauffage . installation . type", scope)) {
+			case TypeChauffage.central:
+				return scope.systemes
+					.filter((item) => s.chauffage.systeme.isSystemeCentral(item))
+					.some(({ generateur }) => generateur.energie === Energie.electricite);
+
+			case TypeChauffage.divise: {
+				const systemes_electrique = scope.systemes.filter(
+					({ generateur }) => generateur.energie === Energie.electricite,
+				);
+				return systemes_electrique.length > scope.systemes.length / 2;
+			}
+		}
+	},
+});
+
+const type = defineRule({
+	titre: "Type de chauffage",
+	evaluate: (ctx: Context, { systemes }: Scope): TypeChauffage =>
+		systemes.some((item) => s.chauffage.systeme.isSystemeCentral(item))
+			? TypeChauffage.central
+			: TypeChauffage.divise,
+});
+
+const regulation = defineRule({
+	titre: "Régulation pièce par pièce",
+	evaluate: (ctx: Context, scope: Scope): boolean => {
+		switch (scope.regulation) {
+			case s.chauffage.installation.TypeRegulation.avec_detection_presence:
+			case s.chauffage.installation.TypeRegulation.sans_detection_presence:
+				return true;
+			default:
+				return false;
+		}
+	},
+});
+
+const mixte = defineRule({
+	titre: "Installation mixte individuelle / collective",
+	evaluate: (ctx: Context, scope: Scope): boolean => {
+		return (
+			scope.systemes.some(
+				(item) =>
+					s.chauffage.systeme.isSystemeCentral(item) &&
+					item.generateur.position.generateur_collectif,
+			) &&
+			scope.systemes.some(
+				(item) =>
+					s.chauffage.systeme.isSystemeCentral(item) &&
+					!item.generateur.position.generateur_collectif,
+			)
 		);
-}
+	},
+});
 
-function systemes_central_collectif(
-	ctx: Context,
-	scope: Scope,
-): ReturnType<typeof systemes> {
-	return ctx
-		.get("chauffage . installation . systemes . central", scope)
-		.filter((s) => ctx.get("chauffage . generateur . collectif", s.generateur));
-}
+export type ConfigurationChauffage = {
+	pac_ou_chaudiere_releve_chaudiere_bois: boolean;
+	chaudiere_releve_pac: boolean;
+};
+
+const configuration_individuelle = defineRule({
+	titre: "Configuration individuelle",
+	source: { texte: "3CL-DPE 2021", sections: ["§9.1.4.1", "§9.1.4.2"] },
+	evaluate: ({ get }: Context, scope: Scope): ConfigurationChauffage =>
+		get("chauffage . installation . configuration", {
+			...scope,
+			collectif: false,
+		}),
+});
+
+const configuration_collective = defineRule({
+	titre: "Configuration collective",
+	source: { texte: "3CL-DPE 2021", sections: ["§9.1.4.1", "§9.1.4.2"] },
+	evaluate: ({ get }: Context, scope: Scope): ConfigurationChauffage =>
+		get("chauffage . installation . configuration", {
+			...scope,
+			collectif: true,
+		}),
+});
+
+const configuration = defineRule({
+	titre: "Configuration de chauffage",
+	prive: true,
+	source: { texte: "3CL-DPE 2021", sections: ["§9.1.4.1", "§9.1.4.2"] },
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/66" },
+	],
+	evaluate: (
+		{ get }: Context,
+		scope: Scope & { collectif: boolean },
+	): ConfigurationChauffage => {
+		let config = {
+			pac_ou_chaudiere_releve_chaudiere_bois: false,
+			chaudiere_releve_pac: false,
+		};
+
+		switch (get("chauffage . installation . type", scope)) {
+			case TypeChauffage.divise:
+				return config;
+			case TypeChauffage.central: {
+				const systemes = scope.systemes.filter(
+					(item) =>
+						s.chauffage.systeme.isSystemeCentral(item) &&
+						item.generateur.position.generateur_collectif === scope.collectif,
+				);
+				const pac = systemes.filter((item) =>
+					s.generateur.isPacGeothermique(item.generateur),
+				).length;
+				const chaudieres_bois = systemes.filter((item) =>
+					s.generateur.isChaudiereBois(item.generateur),
+				).length;
+				const chaudieres = systemes.filter(
+					(item) =>
+						s.generateur.isChaudiere(item.generateur) &&
+						!s.generateur.isChaudiereBois(item.generateur),
+				).length;
+
+				config.pac_ou_chaudiere_releve_chaudiere_bois =
+					systemes.length > 0 &&
+					pac + chaudieres_bois + chaudieres === systemes.length &&
+					chaudieres_bois > 0 &&
+					pac + chaudieres > 0;
+
+				config.chaudiere_releve_pac =
+					!config.pac_ou_chaudiere_releve_chaudiere_bois &&
+					systemes.length > 0 &&
+					pac + chaudieres === systemes.length &&
+					pac > 0 &&
+					chaudieres > 0;
+
+				return config;
+			}
+		}
+	},
+});
+
+const systems = defineRule({
+	titre: "Systèmes de chauffage",
+	prive: true,
+	evaluate: (ctx: Context, scope: Scope): ScopeSysteme[] =>
+		scope.systemes.map((item) => ({ ...item, installation: scope })),
+});
 
 export default {
+	"chauffage . installation": installation,
+	"chauffage . installation . cef": cef,
+	"chauffage . installation . cep": cep,
+	"chauffage . installation . eges": eges,
 	"chauffage . installation . bch": bch,
-	"chauffage . installation . bch . j": bch_j,
+	"chauffage . installation . cch": cch,
+	"chauffage . installation . cch . elec": cch_elec,
+	"chauffage . installation . caux": caux,
+	"chauffage . installation . caux . dist": caux_dist,
+	"chauffage . installation . caux . gen": caux_gen,
 	"chauffage . installation . rdim": rdim,
-	"chauffage . installation . pch": pch,
 	"chauffage . installation . fch": fch,
-	"chauffage . installation . fch saisi": fch_saisi,
 	"chauffage . installation . effet joule": effet_joule,
-	"chauffage . installation . mixte": mixte,
 	"chauffage . installation . type": type,
-	"chauffage . installation . surface": surface,
-	"chauffage . installation . solaire": solaire,
-	"chauffage . installation . comptage individuel": comptage_individuel,
-	"chauffage . installation . systemes": systemes,
-	"chauffage . installation . systemes . combustion": systemes_combustion,
-	"chauffage . installation . systemes . divise": systemes_divise,
-	"chauffage . installation . systemes . central": systemes_central,
-	"chauffage . installation . systemes . central . individuel":
-		systemes_central_individuel,
-	"chauffage . installation . systemes . central . collectif":
-		systemes_central_collectif,
+	"chauffage . installation . regulation": regulation,
+	"chauffage . installation . mixte": mixte,
+	"chauffage . installation . configuration individuelle":
+		configuration_individuelle,
+	"chauffage . installation . configuration collective":
+		configuration_collective,
+	"chauffage . installation . configuration": configuration,
+	"chauffage . installation . systemes": systems,
 };

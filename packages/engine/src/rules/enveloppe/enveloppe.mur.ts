@@ -1,312 +1,222 @@
-import { type Context } from "../../core.js";
-import { NonApplicable, enveloppe } from "../common.js";
-import * as paroi from "./enveloppe.paroi.js";
-import {
-	estApplicable,
-	somme,
-	valeurForfaitaire,
-} from "../../mecanisms/index.js";
+import * as s from "@open-dpe-logement/schemas";
+import { type Context } from "../../context.js";
+import { defineRule } from "../rule.js";
+import { interpolation } from "../../mecanisms/index.js";
+import tables from "../../tables/index.js";
+import { type Mur } from "@open-dpe-logement/schemas/enveloppe/mur";
 
-type Scope = enveloppe.mur.Mur;
+export type Scope = Mur;
 
-function dp(ctx: Context, scope: Scope): number {
-	const u = ctx.get("enveloppe . mur . u", scope);
-	const sdep = ctx.get("enveloppe . mur . sdep", scope);
-	const b = ctx.get("enveloppe . mur . b", scope);
-	return sdep * b * u;
-}
+const mur = defineRule({
+	titre: "Données calculées du mur",
+	evaluate: (
+		{ get }: Context,
+		scope: Scope,
+	): {
+		dp: number;
+		u: number;
+		u0: number;
+		r_enduit_isolant: number;
+		r_doublage: number;
+		b: number;
+		aiu: number;
+		isolation: boolean;
+	} => ({
+		dp: get("enveloppe . mur . dp", scope),
+		u: get("enveloppe . mur . u", scope),
+		u0: get("enveloppe . mur . u0", scope),
+		r_enduit_isolant: get(
+			"enveloppe . mur . u0 . resistance enduit isolant",
+			scope,
+		),
+		r_doublage: get("enveloppe . mur . u0 . resistance doublage", scope),
+		b: get("enveloppe . paroi . b", scope),
+		aiu: get("enveloppe . paroi . aiu", scope),
+		isolation: get("enveloppe . paroi . isolation", scope),
+	}),
+});
 
-function b(ctx: Context, scope: Scope): number {
-	return paroi.b(ctx, {
-		mitoyennete: scope.position.mitoyennete,
-		bver: ctx.get("enveloppe . mur . bver", scope),
-		localNonChauffe: ctx.get("enveloppe . mur . local non chauffe", scope),
-	});
-}
+const dp = defineRule({
+	titre: "Déperditions thermiques du mur",
+	unite: "W/K",
+	source: { texte: "3CL-DPE 2021", sections: ["§3"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		const u = get("enveloppe . mur . u", scope);
+		const b = get("enveloppe . paroi . b", scope);
+		const sdep = scope.position.surface;
+		return sdep * b * u;
+	},
+});
 
-function bver(ctx: Context, scope: Scope): number | NonApplicable {
-	const ets = ctx.get("enveloppe . mur . espace tampon solarise", scope);
-	return estApplicable(ets)
-		? paroi.bver(ctx, {
-				ets,
-				isolation: ctx.get("enveloppe . mur . isolation . defaut", scope),
-			})
-		: NonApplicable;
-}
+const u = defineRule({
+	titre: "Coefficient de transmission thermique du mur",
+	unite: "W/(m²·K)",
+	source: { texte: "3CL-DPE 2021", sections: ["§3.2.1"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		if (scope.u) return scope.u;
 
-function sdep(ctx: Context, scope: Scope): number {
-	switch (scope.position.mitoyennete) {
-		case enveloppe.common.Mitoyennete.enum.local_residentiel:
-			return 0;
-		default:
-			return scope.position.surface;
-	}
-}
+		const u0 = get("enveloppe . mur . u0", scope);
+		const { isolation } = scope;
+		if (false === isolation.etat) return u0;
+		if (isolation.etat && isolation.resistance_thermique)
+			return 1 / (1 / u0 + isolation.resistance_thermique);
+		if (isolation.etat && isolation.epaisseur)
+			return 1 / (1 / u0 + isolation.epaisseur / 1000 / 0.04);
 
-function u(ctx: Context, scope: Scope): number {
-	const u_saisi = ctx.get("enveloppe . mur . u saisi", scope);
-	if (u_saisi) return u_saisi;
+		return Math.min(u0, get("enveloppe . mur . utab", scope));
+	},
+});
 
-	const u0 = ctx.get("enveloppe . mur . u0", scope);
-	const isolation = ctx.get("enveloppe . mur . isolation", scope);
-	if (isolation === false) return u0;
+const utab = defineRule({
+	titre: "Coefficient de transmission thermique tabulé",
+	unite: "W/(m²·K)",
+	export: false,
+	source: { texte: "3CL-DPE 2021", sections: ["§3.2.1"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		let annee_construction_isolation = get(
+			"enveloppe . mur . annee construction",
+			scope,
+		);
 
-	const annee_construction = ctx.get(
-		"enveloppe . mur . annee construction",
-		scope,
-	);
-	const annee_isolation = ctx.get(
-		"enveloppe . mur . isolation . annee installation",
-		scope,
-	);
-	const epaisseur_isolation = ctx.get(
-		"enveloppe . mur . isolation . epaisseur",
-		scope,
-	);
-	const resistance_isolation = ctx.get(
-		"enveloppe . mur . isolation . resistance",
-		scope,
-	);
+		if (scope.isolation.etat) {
+			if (scope.isolation.annee_installation)
+				annee_construction_isolation = scope.isolation.annee_installation;
+			else if (annee_construction_isolation <= 1974)
+				annee_construction_isolation = 1976;
+		}
 
-	if (isolation && estApplicable(resistance_isolation) && resistance_isolation)
-		return 1 / (1 / u0 + resistance_isolation);
-	if (isolation && estApplicable(epaisseur_isolation) && epaisseur_isolation)
-		return 1 / (1 / u0 + epaisseur_isolation / 1000 / 0.04);
+		return tables["enveloppe . umur"].get({
+			zone_climatique: get("climat . zone climatique"),
+			effet_joule: get("chauffage . effet joule"),
+			annee_construction_isolation,
+		});
+	},
+});
 
-	return Math.min(
-		u0,
-		valeurForfaitaire({
-			ctx: ctx,
-			table: "enveloppe . mur . u",
-			valeur: "u",
-			criteres: {
-				zone_climatique: ctx.get("climat . zone climatique"),
-				effet_joule: ctx.get("chauffage . effet joule"),
-				annee_construction_isolation:
-					annee_isolation && estApplicable(annee_isolation)
-						? annee_isolation
-						: annee_construction <= 1974
-							? 1976
-							: annee_construction,
-			},
+const u0 = defineRule({
+	titre: "Coefficient de transmission thermique du mur sans isolation",
+	unite: "W/(m²·K)",
+	source: { texte: "3CL-DPE 2021", sections: ["§3.2.1"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		if (scope.u0) return scope.u0;
+
+		const r_composants = get("enveloppe . mur . u0 . composants", scope).reduce(
+			(acc, val) => acc + 1 / val,
+			0,
+		);
+		const r_enduit_isolant = get(
+			"enveloppe . mur . u0 . resistance enduit isolant",
+			scope,
+		);
+		const r_doublage = get("enveloppe . mur . u0 . resistance doublage", scope);
+
+		// Sans composant connu : type de mur inconnu, U = 2.5
+		const u0_composants = r_composants ? 1 / r_composants : 2.5;
+		const u0 = 1 / (1 / u0_composants + r_enduit_isolant + r_doublage);
+		return Math.min(u0, 2.5);
+	},
+});
+
+const u0_composants = defineRule({
+	titre: "Coefficient de transmission thermique des composants",
+	unite: "W/(m²·K)",
+	export: false,
+	source: { texte: "3CL-DPE 2021", sections: ["§3.2.1"] },
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/41" },
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/47" },
+	],
+	evaluate: ({ get }: Context, scope: Scope): number[] =>
+		scope.composants.map((composant) => {
+			if (composant.u0) return composant.u0;
+			switch (composant.materiau) {
+				case s.enveloppe.mur.Materiau.cloison_platre:
+					return 3.33;
+				case s.enveloppe.mur.Materiau.autres:
+					return 2.5;
+				default: {
+					const match = tables["enveloppe . umur0"].get({
+						epaisseur: composant.epaisseur,
+						materiau: composant.materiau,
+						annee_construction: get(
+							"enveloppe . mur . annee construction",
+							scope,
+						),
+					});
+					return Array.isArray(match)
+						? interpolation({
+								x: composant.epaisseur,
+								points: match.map(({ epaisseur, umur0 }) => ({
+									x: epaisseur,
+									y: umur0,
+								})),
+							})
+						: match;
+				}
+			}
 		}),
-	);
-}
+});
 
-function u0(ctx: Context, scope: Scope): number {
-	const u0_saisi = ctx.get("enveloppe . mur . u0 saisi", scope);
-	if (u0_saisi) return u0_saisi;
+const r_enduit_isolant = defineRule({
+	titre: "Résistance thermique additionnelle de l'enduit isolant",
+	unite: "m².K/W",
+	source: { texte: "3CL-DPE 2021", sections: ["§3.2.1"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		const materiau_ancien = get("enveloppe . mur . materiau ancien", scope);
+		const { enduit_isolant } = scope;
+		return materiau_ancien && enduit_isolant ? 0.7 : 0;
+	},
+});
 
-	const u0_composants = ctx.get("enveloppe . mur . u0 . composants", scope);
-	const r_enduit_isolant = ctx.get(
-		"enveloppe . mur . u0 . resistance enduit isolant",
-		scope,
-	);
-	const r_doublage = ctx.get(
-		"enveloppe . mur . u0 . resistance doublage",
-		scope,
-	);
+const r_doublage = defineRule({
+	titre: "Résistance thermique additionnelle du doublage",
+	unite: "m².K/W",
+	source: { texte: "3CL-DPE 2021", sections: ["§3.2.1"] },
+	evaluate: (ctx: Context, { doublage }: Scope): number => {
+		switch (doublage) {
+			case s.enveloppe.mur.Doublage.indetermine:
+			case s.enveloppe.mur.Doublage.lame_air_inferieur_15mm:
+				return 0.1;
+			case s.enveloppe.mur.Doublage.lame_air_superieur_15mm:
+			case s.enveloppe.mur.Doublage.materiaux_connu:
+				return 0.21;
+			default:
+				return 0;
+		}
+	},
+});
 
-	const u0 = 1 / (1 / u0_composants + r_enduit_isolant + r_doublage);
-	return Math.min(u0, 2.5);
-}
+const materiau_ancien = defineRule({
+	titre: "Mur composé de matériaux anciens",
+	source: { texte: "3CL-DPE 2021", sections: ["§3.2.1"] },
+	export: false,
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/47" },
+	],
+	evaluate: (ctx: Context, { composants }: Scope): boolean =>
+		composants.some((item) => item.materiau_ancien),
+});
 
-function u0_composants(ctx: Context, scope: Scope): number {
-	return (
-		somme(
-			...ctx
-				.get("enveloppe . mur . composants", scope)
-				.map((i) => 1 / ctx.get("enveloppe . mur . composant . u0", i)),
-		) || 2.5
-	);
-}
-
-function r_enduit_isolant(ctx: Context, scope: Scope): number {
-	const paroi_ancienne = ctx.get("enveloppe . mur . paroi ancienne", scope);
-	const enduit_isolant = ctx.get("enveloppe . mur . enduit isolant", scope);
-	return paroi_ancienne && enduit_isolant ? 0.7 : 0;
-}
-
-function r_doublage(ctx: Context, scope: Scope): number {
-	switch (ctx.get("enveloppe . mur . doublage", scope)) {
-		case enveloppe.mur.Doublage.enum.indetermine:
-		case enveloppe.mur.Doublage.enum.lame_air_inferieur_15mm:
-			return 0.1;
-		case enveloppe.mur.Doublage.enum.lame_air_superieur_15mm:
-		case enveloppe.mur.Doublage.enum.materiaux_connu:
-			return 0.21;
-		default:
-			return 0;
-	}
-}
-
-function paroi_ancienne(ctx: Context, scope: Scope): boolean {
-	return ctx
-		.get("enveloppe . mur . composants", scope)
-		.some((i) => ctx.get("enveloppe . mur . composant . materiau ancien", i));
-}
-
-function surface(ctx: Context, scope: Scope): number {
-	return scope.position.surface;
-}
-
-function mitoyennete(ctx: Context, scope: Scope): enveloppe.common.Mitoyennete {
-	return scope.position.mitoyennete;
-}
-
-function doublage(ctx: Context, scope: Scope): enveloppe.mur.Doublage | null {
-	return scope.doublage;
-}
-
-function enduit_isolant(ctx: Context, scope: Scope): boolean {
-	return scope.enduit_isolant ?? false;
-}
-
-function composants(
-	ctx: Context,
-	scope: Scope,
-): Array<{
-	mur: enveloppe.mur.Mur;
-	composant: enveloppe.mur.Composant;
-}> {
-	return scope.composants.map((composant) => ({
-		mur: scope,
-		composant: composant,
-	}));
-}
-
-function u0_saisi(ctx: Context, scope: Scope): number | null {
-	return scope.u0;
-}
-
-function u_saisi(ctx: Context, scope: Scope): number | null {
-	return scope.u;
-}
-
-function isolation(ctx: Context, scope: Scope): boolean | null {
-	return scope.isolation.etat;
-}
-
-function isolation_defaut(ctx: Context, scope: Scope): boolean {
-	return ctx.get("enveloppe . mur . annee construction", scope) >= 1975;
-}
-
-function annee_isolation(
-	ctx: Context,
-	scope: Scope,
-): number | null | NonApplicable {
-	return scope.isolation.etat
-		? scope.isolation.annee_installation
-		: NonApplicable;
-}
-
-function type_isolation(
-	ctx: Context,
-	scope: Scope,
-): enveloppe.common.TypeIsolation | null | NonApplicable {
-	return scope.isolation.etat ? scope.isolation.type : NonApplicable;
-}
-
-function epaisseur_isolation(
-	ctx: Context,
-	scope: Scope,
-): number | null | NonApplicable {
-	return scope.isolation.etat ? scope.isolation.epaisseur : NonApplicable;
-}
-
-function resistance_isolation(
-	ctx: Context,
-	scope: Scope,
-): number | null | NonApplicable {
-	return scope.isolation.etat
-		? scope.isolation.resistance_thermique
-		: NonApplicable;
-}
-
-function annee_renovation(ctx: Context, scope: Scope): number | null {
-	return scope.annee_renovation;
-}
-
-function annee_construction(ctx: Context, scope: Scope): number {
-	return (
-		scope.annee_renovation ??
-		scope.annee_construction ??
-		ctx.situation.batiment.annee_construction
-	);
-}
-
-function local_non_chauffe(
-	ctx: Context,
-	scope: Scope,
-): enveloppe.localNonChauffe.LocalNonChauffeAutre | NonApplicable {
-	if (
-		scope.position.mitoyennete !==
-		enveloppe.common.Mitoyennete.enum.local_non_chauffe
-	)
-		return NonApplicable;
-
-	const localNonChauffe = enveloppe.findLocalNonChauffe(
-		scope.position.local_non_chauffe_id,
-		ctx.situation.enveloppe,
-	);
-	switch (localNonChauffe.type) {
-		case enveloppe.localNonChauffe.TypeLocalNonChauffe.enum
-			.espace_tampon_solarise:
-			return NonApplicable;
-		default:
-			return localNonChauffe;
-	}
-}
-
-function espace_tampon_solarise(
-	ctx: Context,
-	scope: Scope,
-): enveloppe.localNonChauffe.EspaceTamponSolarise | NonApplicable {
-	if (
-		scope.position.mitoyennete !==
-		enveloppe.common.Mitoyennete.enum.local_non_chauffe
-	)
-		return NonApplicable;
-
-	const localNonChauffe = enveloppe.findLocalNonChauffe(
-		scope.position.local_non_chauffe_id,
-		ctx.situation.enveloppe,
-	);
-	switch (localNonChauffe.type) {
-		case enveloppe.localNonChauffe.TypeLocalNonChauffe.enum
-			.espace_tampon_solarise:
-			return localNonChauffe;
-		default:
-			return NonApplicable;
-	}
-}
+const annee_construction = defineRule({
+	titre: "Année de construction",
+	source: { texte: "3CL-DPE 2021", sections: ["§3.2"] },
+	export: false,
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/57" },
+	],
+	evaluate: ({ situation }: Context, { annee_construction }: Scope): number =>
+		annee_construction ?? situation.batiment.annee_construction,
+});
 
 export default {
+	"enveloppe . mur": mur,
 	"enveloppe . mur . dp": dp,
-	"enveloppe . mur . sdep": sdep,
-	"enveloppe . mur . b": b,
-	"enveloppe . mur . bver": bver,
 	"enveloppe . mur . u": u,
+	"enveloppe . mur . utab": utab,
 	"enveloppe . mur . u0": u0,
 	"enveloppe . mur . u0 . composants": u0_composants,
 	"enveloppe . mur . u0 . resistance enduit isolant": r_enduit_isolant,
 	"enveloppe . mur . u0 . resistance doublage": r_doublage,
-	"enveloppe . mur . paroi ancienne": paroi_ancienne,
-	"enveloppe . mur . u0 saisi": u0_saisi,
-	"enveloppe . mur . u saisi": u_saisi,
-	"enveloppe . mur . surface": surface,
-	"enveloppe . mur . mitoyennete": mitoyennete,
-	"enveloppe . mur . doublage": doublage,
-	"enveloppe . mur . enduit isolant": enduit_isolant,
-	"enveloppe . mur . composants": composants,
-	"enveloppe . mur . isolation": isolation,
-	"enveloppe . mur . isolation . defaut": isolation_defaut,
-	"enveloppe . mur . isolation . annee installation": annee_isolation,
-	"enveloppe . mur . isolation . type": type_isolation,
-	"enveloppe . mur . isolation . epaisseur": epaisseur_isolation,
-	"enveloppe . mur . isolation . resistance": resistance_isolation,
-	"enveloppe . mur . annee renovation": annee_renovation,
+	"enveloppe . mur . materiau ancien": materiau_ancien,
 	"enveloppe . mur . annee construction": annee_construction,
-	"enveloppe . mur . local non chauffe": local_non_chauffe,
-	"enveloppe . mur . espace tampon solarise": espace_tampon_solarise,
 };

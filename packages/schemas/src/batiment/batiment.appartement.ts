@@ -1,35 +1,33 @@
 import * as z from "zod";
-import { description } from "../utils.js";
+import type { EnumValues } from "../utils.js";
+import { reference, description } from "../common/common.js";
 
-export const Typologie = z
-	.enum({
-		T1: "T1",
-		T2: "T2",
-		T3: "T3",
-		T4: "T4",
-		T5: "T5",
-		T6: "T6",
-		T7: "T7",
-	})
-	.meta({ title: "Typologie" });
+export const Typologie = {
+	T1: "T1",
+	T2: "T2",
+	T3: "T3",
+	T4: "T4",
+	T5: "T5",
+	T6: "T6",
+	T7: "T7",
+} as const;
 
-export type Typologie = z.infer<typeof Typologie>;
+export type Typologie = EnumValues<typeof Typologie>;
 
-export const Position = z
-	.enum({
-		rdc: "rdc",
-		etage_intermediaire: "etage_intermediaire",
-		dernier_etage: "dernier_etage",
-	})
-	.meta({ title: "Position" });
+export const Position = {
+	rdc: "rdc",
+	etage_intermediaire: "etage_intermediaire",
+	dernier_etage: "dernier_etage",
+} as const;
 
-export type Position = z.infer<typeof Position>;
+export type Position = EnumValues<typeof Position>;
 
-export const Appartement = z
+export const AppartementSchema = z
 	.object({
+		reference,
 		description,
-		position: Position,
-		typologie: Typologie,
+		position: z.enum(Position).meta({ title: "Position" }),
+		typologie: z.enum(Typologie).meta({ title: "Typologie" }),
 		surface_habitable: z
 			.number()
 			.positive()
@@ -41,4 +39,6 @@ export const Appartement = z
 	})
 	.meta({ title: "Appartement" });
 
-export type Appartement = z.infer<typeof Appartement>;
+export type AppartementSchema = z.infer<typeof AppartementSchema>;
+
+export type Appartement = AppartementSchema;

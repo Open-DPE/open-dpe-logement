@@ -1,38 +1,7 @@
-import { NonApplicable } from "../rules/common.js";
-import { estApplicable } from "./condition.js";
-
-export function maximum(...values: Array<number>): number;
-
-export function maximum(...values: Array<NonApplicable>): NonApplicable;
-
-export function maximum<T extends Array<number | NonApplicable>>(
-	...values: T
-): Resultat<T>;
-
-export function maximum(
-	...values: Array<number | NonApplicable>
-): number | NonApplicable {
-	const applicables = values.filter((v) => estApplicable(v));
-	return applicables.length ? Math.max(...applicables) : NonApplicable;
-}
-
-export function minimum(...values: Array<number>): number;
-
-export function minimum(...values: Array<NonApplicable>): NonApplicable;
-
-export function minimum<T extends Array<number | NonApplicable>>(
-	...values: T
-): Resultat<T>;
-
-export function minimum(
-	...values: Array<number | NonApplicable>
-): number | NonApplicable {
-	const applicables = values.filter((v) => estApplicable(v));
-	return applicables.length ? Math.min(...applicables) : NonApplicable;
-}
+import { NonApplicable, isApplicable } from "../types.js";
 
 export function moyenne(...values: Array<number | NonApplicable>): number {
-	const applicables = values.filter((v) => estApplicable(v));
+	const applicables = values.filter((v) => isApplicable(v));
 	const total = applicables.reduce((acc, val) => acc + val, 0);
 	return applicables.length ? total / applicables.length : 0;
 }
@@ -41,26 +10,28 @@ export function moyennePonderee(props: {
 	values: Array<number | NonApplicable>;
 	weights: Array<number | NonApplicable>;
 }): number {
-	const values = props.values.filter((v) => estApplicable(v));
-	const weights = props.weights.filter((w) => estApplicable(w));
+	if (props.values.length !== props.weights.length)
+		throw new Error(
+			`Moyenne pondérée : ${props.values.length} valeurs pour ${props.weights.length} poids.`,
+		);
 
-	if (0 === values.length) return 0;
-	if (values.length !== weights.length) return 0;
+	// Les couples (valeur, poids) sont filtrés ensemble pour conserver leur
+	// correspondance : un couple est écarté si l'un de ses membres est non applicable
+	const couples = props.values
+		.map((value, index) => ({ value, weight: props.weights[index]! }))
+		.filter(
+			(couple): couple is { value: number; weight: number } =>
+				isApplicable(couple.value) && isApplicable(couple.weight),
+		);
 
-	const w = weights.reduce((sum, weight) => sum + weight, 0);
-	const s = values.reduce(
-		(sum, value, index) => sum + value * weights[index]!,
-		0,
-	);
+	if (0 === couples.length) return 0;
+
+	const w = couples.reduce((sum, { weight }) => sum + weight, 0);
+	if (0 === w)
+		throw new Error("Moyenne pondérée : la somme des poids est nulle.");
+
+	const s = couples.reduce((sum, { value, weight }) => sum + value * weight, 0);
 	return s / w;
-}
-
-export function somme(...values: Array<number | NonApplicable>): number {
-	return values.filter((v) => estApplicable(v)).reduce((s, v) => s + v, 0);
-}
-
-export function produit(...values: Array<number | NonApplicable>): number {
-	return values.filter((v) => estApplicable(v)).reduce((s, v) => s * v, 1);
 }
 
 type Interpolation = InterpolationLineaire | InterpolationBilineaire;
@@ -154,23 +125,3 @@ function interpolationBilineaire(
 	q += (((x - x1) * (y - y1)) / ((x2 - x1) * (y2 - y1))) * q22;
 	return q;
 }
-
-type ContientUnNombre<T extends ReadonlyArray<unknown>> = T extends readonly [
-	infer Tete,
-	...infer Reste,
-]
-	? [Tete] extends [number]
-		? true
-		: ContientUnNombre<Reste>
-	: T extends readonly [...infer Debut, infer Fin]
-		? [Fin] extends [number]
-			? true
-			: ContientUnNombre<Debut>
-		: false;
-
-type Resultat<T extends ReadonlyArray<number | NonApplicable>> =
-	ContientUnNombre<T> extends true
-		? number
-		: T[number] extends NonApplicable
-			? NonApplicable
-			: number | NonApplicable;

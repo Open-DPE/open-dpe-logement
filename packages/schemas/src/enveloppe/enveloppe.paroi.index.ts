@@ -1,0 +1,30 @@
+export {
+	TypeParoi,
+	Mitoyennete,
+	TypePose,
+	TypeIsolation,
+	Inertie,
+	Orientation,
+	MateriauMenuiserie,
+	TypeVitrage,
+	type IsolationInconnue,
+	type IsolationInconnueSchema,
+	type IsolationAbsente,
+	type IsolationAbsenteSchema,
+	type IsolationConnue,
+	type IsolationConnueSchema,
+	type Isolation,
+	type IsolationSchema,
+	type PositionSchema,
+	type PositionLocalNonChauffeSchema,
+	type PositionAutresSchema,
+} from "./enveloppe.paroi.common.js";
+
+export {
+	type Paroi,
+	isBaie,
+	isMur,
+	isPlancherBas,
+	isPlancherHaut,
+	isPorte,
+} from "./enveloppe.paroi.js";

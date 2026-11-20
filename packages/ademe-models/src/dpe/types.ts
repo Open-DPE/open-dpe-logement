@@ -6,9 +6,9 @@ import * as v24 from "./v2.4.js";
 import * as v25 from "./v2.5.js";
 import * as v26 from "./v2.6.js";
 
-export * as enums from "./enums.js";
+export type * as enums from "./enums.js";
 
-export { v2, v22, v23, v24, v25, v26 };
+export type { v2, v22, v23, v24, v25, v26 };
 
 export const DPE = z.union([
 	v2.DPE,

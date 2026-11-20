@@ -1,7 +1,7 @@
 import * as z from "zod";
-import { type Override } from "../utils.js";
-import { parseAll } from "../issues.js";
 import type { Context } from "../context.js";
+import { checkNestedReferences, checkReferences, parseAll } from "../issues.js";
+import { type Override } from "../utils.js";
 
 import {
 	type Installation,
@@ -22,14 +22,38 @@ export type Refroidissement = Override<
 	{ installations: Installation[] }
 >;
 
+/**
+ * Règles :
+ * - Unicité des références des installations et des systèmes
+ *
+ * @throws {ParseError}
+ */
 export const parseRefroidissement = (
 	val: RefroidissementSchema,
 	ctx: Context,
-): Refroidissement => ({
-	installations: parseAll(val.installations, (installation, index) =>
-		parseInstallation(installation, {
-			...ctx,
-			path: [...ctx.path, "installations", index],
-		}),
-	),
-});
+): Refroidissement => {
+	const { issues, path } = ctx;
+
+	// Contrôlée avant les liaisons : `bind` retient la première entité trouvée.
+	checkReferences({
+		entities: val.installations,
+		issues,
+		path: [...path, "installations"],
+	});
+	checkNestedReferences({
+		collections: val.installations.map((installation, index) => ({
+			entities: installation.systemes,
+			path: [...path, "installations", index, "systemes"],
+		})),
+		issues,
+	});
+
+	return {
+		installations: parseAll(val.installations, (installation, index) =>
+			parseInstallation(installation, {
+				...ctx,
+				path: [...path, "installations", index],
+			}),
+		),
+	};
+};

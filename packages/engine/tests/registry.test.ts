@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { domains, registry } from "../src/registry.js";
+import { domains, registry } from "../src/rules/index.js";
 
 describe("registry", () => {
 	it("aucune règle n'est déclarée dans deux domaines", () => {

@@ -1,274 +1,354 @@
-import { type Context } from "../../core.js";
-import { chauffage } from "../common.js";
-import { estApplicable, valeurForfaitaire } from "../../mecanisms/index.js";
+import { type Context } from "../../context.js";
+import { defineRule } from "../rule.js";
+import tables from "../../tables/index.js";
 
 import {
-	type ChaudiereCombustion,
-	type PoeleBouilleur,
-	type Pac,
-	type PacClassique,
-	type PacHybride,
-	estPacHybride,
-} from "./chauffage.generateur.common.js";
+	type Totalise,
+	type Consommation,
+	type ParMois,
+	type Performance,
+	NonApplicable,
+} from "../../types.js";
 
-import { type Systeme } from "./chauffage.systeme.common.js";
+import {
+	createParMois,
+	mergePerformances,
+	totalise,
+} from "../../mecanisms/index.js";
 
-type Scope = Systeme & {
-	emetteur: chauffage.emetteur.Emetteur | null;
+import { Usage, UsageElectricite } from "@open-dpe-logement/schemas/common";
+import { TypeChauffage } from "@open-dpe-logement/schemas/chauffage";
+import { type Installation } from "@open-dpe-logement/schemas/chauffage/installation";
+
+import {
+	TypeEmetteur,
+	isRadiateur,
+} from "@open-dpe-logement/schemas/chauffage/emetteur";
+
+import {
+	type SystemeHydraulique,
+	type Emission,
+	TypeEmission,
+} from "@open-dpe-logement/schemas/chauffage/systeme";
+
+import {
+	isPacHybride,
+	isReseauUrbain,
+} from "@open-dpe-logement/schemas/generateur";
+
+/**
+ * `_key` : référence du système et de l'émetteur.
+ */
+export type Scope = SystemeHydraulique & {
+	_key: string;
+	installation: Installation;
+	emission: Emission;
 };
 
-function int(ctx: Context, scope: Scope): number {
-	const gv = ctx.get("enveloppe . gv");
-	const sh = ctx.get("batiment . surface reference");
-	const hsp = ctx.get("batiment . hauteur sous plafond reference");
-	const i0 = ctx.get("chauffage . emission . i0", scope);
-	const G = gv / (sh * hsp);
-	return i0 / (1 + 0.1 * (G - 1));
-}
+const emission = defineRule({
+	titre: "Données calculées de l'émission",
+	evaluate: (
+		{ get }: Context,
+		scope: Scope,
+	): {
+		cef: Performance;
+		cep: Performance;
+		eges: Performance;
+		cch: number;
+		cch_1: number;
+		cch_2: number | NonApplicable;
+		bch: Totalise<ParMois<number>>;
+		rdim: number;
+		int: number;
+		i0: number;
+		ich: number;
+		ich_1: number;
+		ich_2: number | NonApplicable;
+		re: number;
+		rr: number;
+	} => ({
+		cef: get("chauffage . emission . cef", scope),
+		cep: get("chauffage . emission . cep", scope),
+		eges: get("chauffage . emission . eges", scope),
+		cch: get("chauffage . emission . cch", scope),
+		cch_1: get("chauffage . emission . cch 1", scope),
+		cch_2: get("chauffage . emission . cch 2", scope),
+		bch: get("chauffage . emission . bch", scope),
+		rdim: get("chauffage . emission . rdim", scope),
+		int: get("chauffage . emission . int", scope),
+		i0: get("chauffage . emission . i0", scope),
+		ich: get("chauffage . emission . ich", scope),
+		ich_1: get("chauffage . emission . ich 1", scope),
+		ich_2: get("chauffage . emission . ich 2", scope),
+		re: get("chauffage . emission . re", scope),
+		rr: get("chauffage . emission . rr", scope),
+	}),
+});
 
-function i0(ctx: Context, scope: Scope): number {
-	const table = "chauffage . i0";
-	const criteres = {
-		type_batiment: ctx.get("batiment . type"),
-		type_chauffage: ctx.get("chauffage . systeme . type", scope),
-		type_emission: ctx.get("chauffage . emission . type", scope),
-		inertie: ctx.get("enveloppe . inertie"),
-		installation_collective: ctx.get(
-			"chauffage . generateur . collectif",
-			scope.generateur,
-		),
-		comptage_individuel: ctx.get(
-			"chauffage . installation . comptage individuel",
-			scope.installation,
-		),
-		regulation_terminale: ctx.get("chauffage . systeme . regulation", scope),
-		type_programmation: ctx.get("chauffage . systeme . programmation", scope),
-		type_generateur: ctx.get("chauffage . generateur . type", scope.generateur),
-	};
-
-	switch (ctx.get("chauffage . generateur . type", scope.generateur)) {
-		case chauffage.generateur.Type.enum.convecteur_bi_jonction: {
-			const i0_1 = valeurForfaitaire({
-				ctx: ctx,
-				table,
-				valeur: "i0",
-				criteres: { ...criteres, installation_collective: true },
-			});
-			const i0_2 = valeurForfaitaire({
-				ctx: ctx,
-				table,
-				valeur: "i0",
-				criteres: { ...criteres, installation_collective: false },
-			});
-			return i0_1 * 0.6 + i0_2 * 0.4;
-		}
-
-		default:
-			return valeurForfaitaire({
-				ctx: ctx,
-				valeur: "i0",
-				table,
-				criteres,
-			});
-	}
-}
-
-function ich(ctx: Context, scope: Scope): number {
-	const ich1 = ctx.get("chauffage . emission . ich 1", scope);
-	const ich2 = ctx.get("chauffage . emission . ich 2", scope);
-	const fut = ctx.get("chauffage . fut pac hybride");
-	return estApplicable(ich2) ? ich1 * fut + ich2 * (1 - fut) : ich1;
-}
-
-function ich1(ctx: Context, scope: Scope): number {
-	const rd = ctx.get("chauffage . systeme . rd", scope);
-	const re = ctx.get("chauffage . emission . re", scope);
-	const rr = ctx.get("chauffage . emission . rr", scope);
-	const rg = ctx.get("chauffage . systeme . rg . 1", scope);
-	return 1 / (rd * re * rg * rr);
-}
-
-function ich2(ctx: Context, scope: Scope): number {
-	if (!estPacHybride(scope.generateur)) return 0;
-	const rg = ctx.get("chauffage . systeme . rg . 2", scope);
-	const rd = ctx.get("chauffage . systeme . rd", scope);
-	const re = ctx.get("chauffage . emission . re", scope);
-	const rr = ctx.get("chauffage . emission . rr", scope);
-	return 1 / (rd * re * rg * rr);
-}
-
-/**
- * @see https://github.com/dpe-audit/dpe-logement/issues/50
- */
-function re(ctx: Context, scope: Scope): number {
-	switch (ctx.get("chauffage . emission . type", scope)) {
-		case chauffage.TypeEmission.enum.radiateur: {
-			switch (ctx.get("chauffage . generateur . type", scope.generateur)) {
-				case chauffage.generateur.Type.enum.panneau_rayonnant_electrique:
-				case chauffage.generateur.Type.enum.radiateur_electrique:
-					return ctx.get("chauffage . generateur . label", scope.generateur) ===
-						chauffage.generateur.Label.enum.nf_performance
-						? 0.97
-						: 0.95;
-				default:
-					return 0.95;
-			}
-		}
-		case chauffage.TypeEmission.enum.air_souffle:
-			return 0.95;
-		case chauffage.TypeEmission.enum.plancher_chauffant:
-			return 1;
-		case chauffage.TypeEmission.enum.plafond_chauffant:
-			return 0.98;
-	}
-}
-
-/**
- * @see https://github.com/dpe-audit/dpe-logement/issues/50
- */
-function rr(ctx: Context, scope: Scope): number {
-	const emetteur = scope.emetteur;
-	return valeurForfaitaire({
-		ctx: ctx,
-		table: "chauffage . rr",
-		valeur: "rr",
-		criteres: {
-			type_emission: ctx.get("chauffage . emission . type", scope),
-			type_generateur: ctx.get(
-				"chauffage . generateur . type",
-				scope.generateur,
+const cef = defineRule({
+	titre: "Consommations d'énergie finale",
+	unite: "kWh/an",
+	source: { texte: "Arrêté du 31 mars 2021", sections: ["Article 4"] },
+	evaluate: ({ get }: Context, scope: Scope): Performance =>
+		mergePerformances(
+			...get("chauffage . emission . consommations", scope).map((c) =>
+				get("cef", c),
 			),
-			label: ctx.get("chauffage . generateur . label", scope.generateur),
-			reseau_collectif: ctx.get(
-				"chauffage . generateur . collectif",
-				scope.generateur,
-			),
-			regulation_terminale: ctx.get("chauffage . systeme . regulation", scope),
-			robinet_thermostatique: emetteur
-				? ctx.get("chauffage . emetteur . robinet thermostatique", emetteur)
-				: null,
-		},
-	});
-}
+		),
+});
 
-function scop(ctx: Context, scope: Scope & { generateur: Pac }): number {
-	const { generateur, emetteur } = scope;
-	return (
-		ctx.get("chauffage . generateur . scop saisi", generateur) ||
-		valeurForfaitaire({
-			ctx: ctx,
-			table: "chauffage . scop",
-			valeur: "scop",
-			criteres: {
-				zone_climatique: ctx.get("climat . zone climatique"),
-				type_generateur: ctx.get("chauffage . generateur . type", generateur),
-				annee_installation: ctx.get(
-					"chauffage . generateur . annee installation",
-					generateur,
-				),
-				type_emetteur: emetteur
-					? ctx.get("chauffage . emetteur . type", emetteur)
+const cep = defineRule({
+	titre: "Consommations d'énergie primaire",
+	unite: "kWh/an",
+	source: { texte: "Arrêté du 31 mars 2021", sections: ["Article 4"] },
+	evaluate: ({ get }: Context, scope: Scope): Performance =>
+		mergePerformances(
+			...get("chauffage . emission . consommations", scope).map((c) =>
+				get("cep", c),
+			),
+		),
+});
+
+const eges = defineRule({
+	titre: "Émissions de gaz à effet de serre",
+	unite: "kgCO2e/an",
+	source: { texte: "Arrêté du 31 mars 2021", sections: ["Article 4"] },
+	evaluate: ({ get }: Context, scope: Scope): Performance =>
+		mergePerformances(
+			...get("chauffage . emission . consommations", scope).map((c) =>
+				get("eges", c),
+			),
+		),
+});
+
+const consommations = defineRule({
+	titre: "Liste des consommations",
+	export: false,
+	evaluate: ({ get }: Context, scope: Scope): Consommation[] => {
+		const values: Consommation[] = [
+			{
+				usage: Usage.chauffage,
+				usage_enr: UsageElectricite.chauffage,
+				energie: get("generateur . energie", scope.generateur),
+				cef: get("chauffage . emission . cch 1", scope),
+				identifiant_reseau: isReseauUrbain(scope.generateur)
+					? scope.generateur.position.reseau_urbain_id
 					: null,
 			},
-		})
-	);
-}
+		];
 
-function tfonc30(
-	ctx: Context,
-	scope: Scope & {
-		generateur:
-			ChaudiereCombustion | PoeleBouilleur | PacClassique | PacHybride;
-	},
-): number {
-	const { generateur, emetteur } = scope;
-	const annee_installation_generateur = ctx.get(
-		"chauffage . generateur . annee installation",
-		generateur,
-	);
-	return (
-		ctx.get("chauffage . generateur . tfonc30 saisi", generateur) ||
-		valeurForfaitaire({
-			ctx: ctx,
-			table: "chauffage . tfonc30",
-			valeur: "tfonc30",
-			criteres: {
-				annee_installation_generateur,
-				temperature_distribution: ctx.get(
-					"chauffage . emission . temperature distribution",
-					scope,
-				),
-				annee_installation_emetteur: emetteur
-					? ctx.get("chauffage . emetteur . annee installation", emetteur)
-					: annee_installation_generateur,
-			},
-		})
-	);
-}
-
-function tfonc100(
-	ctx: Context,
-	scope: Scope & {
-		generateur:
-			ChaudiereCombustion | PoeleBouilleur | PacClassique | PacHybride;
-	},
-): number {
-	const { generateur, emetteur } = scope;
-
-	const tfonc100_saisi = ctx.get(
-		"chauffage . generateur . tfonc100 saisi",
-		generateur,
-	);
-	if (tfonc100_saisi) return tfonc100_saisi;
-
-	const annee_installation = emetteur
-		? ctx.get("chauffage . emetteur . annee installation", emetteur)
-		: ctx.get("chauffage . generateur . annee installation", generateur);
-
-	switch (ctx.get("chauffage . emission . temperature distribution", scope)) {
-		case chauffage.TemperatureDistribution.enum.haute:
-			return annee_installation < 1981 ? 60 : 35;
-		case chauffage.TemperatureDistribution.enum.moyenne: {
-			if (annee_installation < 1981) return 80;
-			else if (annee_installation <= 2000) return 70;
-			else return 60;
+		if (isPacHybride(scope.generateur)) {
+			values.push({
+				usage: Usage.chauffage,
+				usage_enr: UsageElectricite.chauffage,
+				energie: scope.generateur.bienergie,
+				cef: get("chauffage . emission . cch 2", scope),
+			});
 		}
-		case chauffage.TemperatureDistribution.enum.basse:
-			return annee_installation < 1981 ? 80 : 60;
-	}
-}
+		return values;
+	},
+});
 
-function type(ctx: Context, scope: Scope): chauffage.TypeEmission {
-	return valeurForfaitaire({
-		ctx: ctx,
-		table: "chauffage . emission",
-		valeur: "type_emission",
-		criteres: {
-			type_generateur: ctx.get(
-				"chauffage . generateur . type",
-				scope.generateur,
-			),
-			type_emetteur: scope.emetteur
-				? ctx.get("chauffage . emetteur . type", scope.emetteur)
-				: null,
-			type_distribution: ctx.get(
-				"chauffage . systeme . type distribution",
-				scope,
-			),
-		},
-	});
-}
+const cch = defineRule({
+	titre: "Consommation de chauffage",
+	unite: "kWh/an",
+	source: { texte: "3CL-DPE 2021", sections: ["§9.1.3", "§9.1.4.3", "§9.2"] },
+	evaluate: ({ get }: Context, scope: Scope): number =>
+		get("chauffage . emission . cch 1", scope) +
+		get("chauffage . emission . cch 2", scope),
+});
 
-function temperature_distribution(
-	ctx: Context,
-	scope: Scope,
-): chauffage.TemperatureDistribution {
-	return scope.emetteur
-		? ctx.get("chauffage . emetteur . temperature distribution", scope.emetteur)
-		: chauffage.TemperatureDistribution.enum.haute;
-}
+const cch1 = defineRule({
+	titre: "Consommation de chauffage - Partie principale",
+	unite: "kWh/an",
+	source: { texte: "3CL-DPE 2021", sections: ["§9.1.3", "§9.1.4.3", "§9.2"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		const fut = get("chauffage . fut pac hybride");
+		const fch = get("chauffage . systeme . fch", scope);
+		const bch = get("chauffage . emission . bch", scope).total;
+		const int = get("chauffage . emission . int", scope);
+		const ich = get("chauffage . emission . ich 1", scope);
+		return isPacHybride(scope.generateur)
+			? bch * (1 - fch) * ich * int * fut
+			: bch * (1 - fch) * ich * int;
+	},
+});
+
+const cch2 = defineRule({
+	titre: "Consommation de chauffage - Partie chaudière des PAC hybrides",
+	unite: "kWh/an",
+	source: { texte: "3CL-DPE 2021", sections: ["§9.1.3", "§9.1.4.3", "§9.2"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		if (!isPacHybride(scope.generateur)) return 0;
+		const bch = get("chauffage . emission . bch", scope).total;
+		const fch = get("chauffage . systeme . fch", scope);
+		const int = get("chauffage . emission . int", scope);
+		const ich = get("chauffage . emission . ich 2", scope);
+		const fut = get("chauffage . fut pac hybride");
+		return bch * (1 - fch) * ich * int * (1 - fut);
+	},
+});
+
+const bch = defineRule({
+	titre: "Besoins de chauffage",
+	unite: "kWh",
+	source: { texte: "3CL-DPE 2021", sections: ["§9.1.3", "§9.1.4.3", "§9.2"] },
+	evaluate: ({ get }: Context, scope: Scope): Totalise<ParMois<number>> => {
+		const bch = get("chauffage . systeme . bch", scope);
+		const rdim = get("chauffage . emission . rdim", scope);
+		return totalise(createParMois((m) => bch[m] * rdim));
+	},
+});
+
+const rdim = defineRule({
+	titre: "Ratio de dimensionnement",
+	source: {
+		texte: "3CL-DPE 2021",
+		sections: ["§9.1.3", "§9.1.4.3", "§9.2", "§9.10"],
+	},
+	evaluate: (ctx: Context, scope: Scope): number =>
+		1 / scope.reseau.emissions.length,
+});
+
+const int = defineRule({
+	titre: "Facteur d'intermittence",
+	source: { texte: "3CL-DPE 2021", sections: ["§8"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		const gv = get("enveloppe . gv");
+		const sh = get("diagnostic . sh");
+		const hsp = get("diagnostic . hsp");
+		const i0 = get("chauffage . emission . i0", scope);
+		const G = gv / (sh * hsp);
+		return i0 / (1 + 0.1 * (G - 1));
+	},
+});
+
+const i0 = defineRule({
+	titre: "Coefficient d'intermittence",
+	source: { texte: "3CL-DPE 2021", sections: ["§8"] },
+	evaluate: ({ get, situation }: Context, scope: Scope): number =>
+		tables["chauffage . i0"].get({
+			type_batiment: situation.batiment.type,
+			type_chauffage: TypeChauffage.central,
+			type_emission: get("chauffage . emission . type", scope),
+			inertie: get("enveloppe . inertie"),
+			chauffage_collectif: scope.generateur.position.generateur_collectif,
+			comptage_individuel: scope.installation.comptage_individuel,
+			type_regulation: scope.installation.regulation,
+			type_programmation: scope.installation.programmation,
+		}),
+});
+
+const ich = defineRule({
+	titre: "Inverse du rendement global",
+	source: { texte: "3CL-DPE 2021", sections: ["§9.1.3"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		const fut = get("chauffage . fut pac hybride");
+		const ich1 = get("chauffage . emission . ich 1", scope);
+		const ich2 = get("chauffage . emission . ich 2", scope);
+		return ich1 * fut + ich2 * (1 - fut);
+	},
+});
+
+const ich1 = defineRule({
+	titre: "Inverse du rendement global - Partie principale",
+	source: { texte: "3CL-DPE 2021", sections: ["§9.1.3"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		const rg = get("chauffage . systeme . rg . 1", scope);
+		const rd = get("chauffage . systeme . rd", scope);
+		const re = get("chauffage . emission . re", scope);
+		const rr = get("chauffage . emission . rr", scope);
+		return 1 / (rg * rd * re * rr);
+	},
+});
+
+const ich2 = defineRule({
+	titre: "Inverse du rendement global - Partie secondaire",
+	source: { texte: "3CL-DPE 2021", sections: ["§9.1.3"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		const { generateur } = scope;
+		if (!isPacHybride(generateur))
+			return get("chauffage . emission . ich 1", scope);
+
+		const rg = get("chauffage . systeme . rg . 2", { ...scope, generateur });
+		const rd = get("chauffage . systeme . rd", scope);
+		const re = get("chauffage . emission . re", scope);
+		const rr = get("chauffage . emission . rr", scope);
+		return 1 / (rg * rd * re * rr);
+	},
+});
+
+const re = defineRule({
+	titre: "Rendement d'émission",
+	source: { texte: "3CL-DPE 2021", sections: ["§12.1"] },
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/50" },
+	],
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		switch (get("chauffage . emission . type", scope)) {
+			case TypeEmission.plancher_chauffant:
+				return 1;
+			case TypeEmission.plafond_chauffant:
+				return 0.98;
+			default:
+				return 0.95;
+		}
+	},
+});
+
+const rr = defineRule({
+	titre: "Rendement de régulation",
+	source: { texte: "3CL-DPE 2021", sections: ["§12.3"] },
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/50" },
+	],
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		const { generateur } = scope;
+		switch (get("chauffage . emission . type", scope)) {
+			case TypeEmission.plancher_chauffant:
+			case TypeEmission.plafond_chauffant:
+				return generateur.position.generateur_collectif ? 0.9 : 0.95;
+			case TypeEmission.air_souffle:
+				return 0.96;
+			case TypeEmission.radiateur:
+				return isRadiateur(scope.emission.emetteur) &&
+					scope.emission.emetteur.robinet_thermostatique
+					? 0.95
+					: 0.9;
+		}
+	},
+});
+
+const type = defineRule({
+	titre: "Type d'émission",
+	source: { texte: "3CL-DPE 2021", sections: ["§8"] },
+	export: false,
+	evaluate: (ctx: Context, scope: Scope): TypeEmission => {
+		switch (scope.emission.emetteur.type) {
+			case TypeEmetteur.plancher_chauffant:
+				return TypeEmission.plancher_chauffant;
+			case TypeEmetteur.plafond_chauffant:
+				return TypeEmission.plafond_chauffant;
+			case TypeEmetteur.radiateur_monotube:
+			case TypeEmetteur.radiateur_bitube:
+			case TypeEmetteur.radiateur:
+			case TypeEmetteur.autres:
+				return TypeEmission.radiateur;
+		}
+	},
+});
 
 export default {
+	"chauffage . emission": emission,
+	"chauffage . emission . cef": cef,
+	"chauffage . emission . cep": cep,
+	"chauffage . emission . eges": eges,
+	"chauffage . emission . consommations": consommations,
+	"chauffage . emission . cch": cch,
+	"chauffage . emission . cch 1": cch1,
+	"chauffage . emission . cch 2": cch2,
+	"chauffage . emission . bch": bch,
+	"chauffage . emission . rdim": rdim,
 	"chauffage . emission . int": int,
 	"chauffage . emission . i0": i0,
 	"chauffage . emission . ich": ich,
@@ -276,9 +356,5 @@ export default {
 	"chauffage . emission . ich 2": ich2,
 	"chauffage . emission . re": re,
 	"chauffage . emission . rr": rr,
-	"chauffage . emission . scop": scop,
-	"chauffage . emission . tfonc30": tfonc30,
-	"chauffage . emission . tfonc100": tfonc100,
 	"chauffage . emission . type": type,
-	"chauffage . emission . temperature distribution": temperature_distribution,
 };

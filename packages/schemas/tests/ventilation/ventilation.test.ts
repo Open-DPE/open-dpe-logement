@@ -1,17 +1,13 @@
 import { describe, expect, it } from "vitest";
-import {
-	isVentilationMecanique,
-	isVentilationMecaniqueAutres,
-	isVentilationNaturelle,
-	isVentilationPuitsClimatique,
-	isVentilationVMCDoubleFlux,
-} from "../../src/ventilation/ventilation.installation.js";
+import { ventilation } from "../../src/index.js";
 import {
 	expectNoIssueAt,
 	expectStructureIssue,
 	expectValid,
 	parseWith,
 } from "../helpers.js";
+
+const { installation } = ventilation;
 
 const INSTALLATION = ["ventilation", "installations", 0];
 
@@ -26,22 +22,25 @@ describe("Ventilation", () => {
 		[
 			"naturelle",
 			{ type: "ventilation_ouverture_fenetres" },
-			[isVentilationNaturelle],
+			[installation.isVentilationNaturelle],
 		],
 		[
 			"VMC simple flux",
 			{ type: "vmc_simple_flux_hygroreglable_b" },
-			[isVentilationMecanique, isVentilationMecaniqueAutres],
+			[
+				installation.isVentilationMecanique,
+				installation.isAutreInstallationMecanique,
+			],
 		],
 		[
 			"VMC double flux",
 			{ ...MECANIQUE, type: "vmc_double_flux" },
-			[isVentilationMecanique, isVentilationVMCDoubleFlux],
+			[installation.isVentilationMecanique, installation.isVMCDoubleFlux],
 		],
 		[
 			"puits climatique",
 			{ ...MECANIQUE, type: "puits_climatique" },
-			[isVentilationMecanique, isVentilationPuitsClimatique],
+			[installation.isVentilationMecanique, installation.isPuitsClimatique],
 		],
 	])("accepte une ventilation %s", (_, patch, gardes) => {
 		const result = parseWith(INSTALLATION, patch);

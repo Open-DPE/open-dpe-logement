@@ -1,4 +1,4 @@
-import * as models from "@open-dpe-logement/schemas";
+import { Usage } from "@open-dpe-logement/schemas/common";
 import { define, DynamicIcon } from "../shared/components.js";
 
 const CHAUFFAGE = `
@@ -29,11 +29,11 @@ const AUXILIAIRES = `
 
 export class IconUsage extends DynamicIcon {
 	protected registry: Record<string, string> = {
-		[models.common.Usage.enum.chauffage]: CHAUFFAGE,
-		[models.common.Usage.enum.ecs]: ECS,
-		[models.common.Usage.enum.refroidissement]: REFROIDISSEMENT,
-		[models.common.Usage.enum.eclairage]: ECLAIRAGE,
-		[models.common.Usage.enum.auxiliaires]: AUXILIAIRES,
+		[Usage.chauffage]: CHAUFFAGE,
+		[Usage.ecs]: ECS,
+		[Usage.refroidissement]: REFROIDISSEMENT,
+		[Usage.eclairage]: ECLAIRAGE,
+		[Usage.auxiliaires]: AUXILIAIRES,
 	};
 }
 

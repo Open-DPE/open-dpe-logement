@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { diagnostic } from "@open-dpe-logement/schemas";
-import type { TableRepository } from "../../src/tables/index.js";
+
 
 /**
  * Registre simulé : le contexte est testé indépendamment des règles métier.
@@ -8,36 +8,53 @@ import type { TableRepository } from "../../src/tables/index.js";
  */
 const calls = vi.hoisted(() => new Map<string, number>());
 
-vi.mock("../../src/registry.js", () => {
+vi.mock("../../src/rules/index.js", () => {
 	const track = (name: string) => calls.set(name, (calls.get(name) ?? 0) + 1);
+	// Règle minimale au format `defineRule` : seul `evaluate` importe ici.
+	const rule = (evaluate: (ctx: any, scope?: any) => unknown) => ({
+		titre: "Règle de test",
+		evaluate,
+	});
 	return {
 		registry: {
-			surface: (ctx: any) => {
+			surface: rule((ctx) => {
 				track("surface");
 				return ctx.situation.batiment.surface_habitable;
-			},
-			double: (ctx: any) => {
+			}),
+			double: rule((ctx) => {
 				track("double");
 				return ctx.get("surface") * 2;
-			},
-			"mur . surface": (_ctx: any, scope: any) => {
+			}),
+			"mur . surface": rule((_ctx, scope) => {
 				track("mur . surface");
 				return scope.surface;
-			},
-			"systeme . cle": (_ctx: any, scope: any) => {
+			}),
+			"systeme . cle": rule((_ctx, scope) => {
 				track("systeme . cle");
 				return `${scope.systeme.id}/${scope.generateur.id}`;
-			},
-			scenario: (ctx: any) => ctx.scenario,
-			zero: () => {
+			}),
+			scenario: rule((ctx) => ctx.scenario),
+			zero: rule(() => {
 				track("zero");
 				return 0;
-			},
-			"cycle . a": (ctx: any) => ctx.get("cycle . b"),
-			"cycle . b": (ctx: any) => ctx.get("cycle . a"),
-			erreur: () => {
+			}),
+			"cycle . a": rule((ctx) => ctx.get("cycle . b")),
+			"cycle . b": rule((ctx) => ctx.get("cycle . a")),
+			erreur: rule(() => {
 				throw new Error("échec de la règle");
+			}),
+			// Règle privée : argument libre (ni `id`, ni `reference`, ni `_key`).
+			"prive . ajoute": {
+				titre: "Ajoute un terme à la surface",
+				prive: true,
+				evaluate: (ctx: any, args?: any) => {
+					track("prive . ajoute");
+					return ctx.get("surface") + (args?.terme ?? 0);
+				},
 			},
+			"utilise prive": rule((ctx) =>
+				ctx.get("prive . ajoute", { terme: 1 }),
+			),
 		},
 	};
 });
@@ -47,24 +64,23 @@ const { createContext } = await import("../../src/core/context.js");
 const situation = {
 	batiment: { surface_habitable: 100 },
 } as unknown as diagnostic.Diagnostic;
-const tableRepository = { get: () => [], search: () => [] } as TableRepository;
+
 
 // Le registre réel n'expose pas ces règles : on contourne le typage de `get`.
 type AnyContext = { get: (rule: string, scope?: object) => any };
 const build = (scenario?: "conventionnel" | "depensier") =>
 	createContext(
 		scenario
-			? { situation, tableRepository, scenario }
-			: { situation, tableRepository },
+			? { situation, scenario }
+			: { situation },
 	) as unknown as AnyContext & ReturnType<typeof createContext>;
 
 beforeEach(() => calls.clear());
 
 describe("createContext", () => {
-	it("expose la situation, le repository de tables et le scénario conventionnel par défaut", () => {
+	it("expose la situation et le scénario conventionnel par défaut", () => {
 		const context = build();
 		expect(context.situation).toBe(situation);
-		expect(context.tableRepository).toBe(tableRepository);
 		expect(context.scenario).toBe("conventionnel");
 		expect(context.get("scenario")).toBe("conventionnel");
 	});
@@ -133,6 +149,43 @@ describe("get", () => {
 		expect(() => context.get("erreur")).toThrow(/échec de la règle/);
 		// Une nouvelle évaluation ne doit pas être prise pour un cycle.
 		expect(() => context.get("erreur")).toThrow(/échec de la règle/);
+	});
+});
+
+describe("get : règle privée", () => {
+	it("évalue la règle à chaque appel, sans mise en cache", () => {
+		const context = build();
+		expect(context.get("prive . ajoute", { terme: 5 })).toBe(105);
+		expect(context.get("prive . ajoute", { terme: 5 })).toBe(105);
+		expect(calls.get("prive . ajoute")).toBe(2);
+		// Les règles publiques dont elle dépend restent en cache.
+		expect(calls.get("surface")).toBe(1);
+	});
+
+	it("accepte un appel sans argument", () => {
+		expect(build().get("prive . ajoute")).toBe(100);
+	});
+
+	it("accepte un argument quelconque, y compris null ou primitif", () => {
+		const context = build();
+		expect(context.get("prive . ajoute", null as never)).toBe(100);
+		expect(context.get("prive . ajoute", 42 as never)).toBe(100);
+	});
+
+	it("est évaluée depuis une règle publique", () => {
+		const context = build();
+		expect(context.get("utilise prive")).toBe(101);
+		context.get("utilise prive");
+		expect(calls.get("prive . ajoute")).toBe(1);
+	});
+
+	it("n'est pas journalisée", () => {
+		const context = build();
+		context.get("utilise prive");
+		expect(Object.fromEntries(context.log())).toEqual({
+			surface: 100,
+			"utilise prive": 101,
+		});
 	});
 });
 

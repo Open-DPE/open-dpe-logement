@@ -2,8 +2,8 @@ import {
 	buildFailure,
 	buildSuccess,
 	type Result,
-} from "@open-dpe-logement/common";
-import { type HTTP_ERROR_CODE, HttpError } from "./errors.js";
+} from "@open-dpe-logement/utils";
+import { ErrorCode, PackageError } from "./errors.js";
 
 export * from "./errors.js";
 
@@ -27,7 +27,7 @@ const BODY_PREVIEW_LENGTH = 500;
  * réseau) est retournée sous forme de `Failure` (`HttpError`). Le délai
  * `timeoutMs` couvre la réponse complète (en-têtes et corps).
  */
-export async function fetchDPEAudit(
+export async function fetchXML(
 	type: "dpe" | "audit",
 	id: string,
 	options: Options,
@@ -54,13 +54,15 @@ export async function fetchDPEAudit(
 		// délai dépassé : l'erreur levée varie selon l'étape interrompue.
 		return buildFailure(
 			controller.signal.aborted
-				? new HttpError(
-						"HTTP_TIMEOUT",
+				? new PackageError(
+						ErrorCode.HTTP_TIMEOUT,
 						`Délai de ${timeoutMs} ms dépassé`,
-						{ cause },
+						{
+							cause,
+						},
 					)
-				: new HttpError(
-						"HTTP_NETWORK_ERROR",
+				: new PackageError(
+						ErrorCode.HTTP_NETWORK_ERROR,
 						cause instanceof Error ? cause.message : String(cause),
 						{ cause },
 					),
@@ -71,23 +73,31 @@ export async function fetchDPEAudit(
 
 	return status === 200
 		? buildSuccess(body)
-		: buildFailure(toHttpError(status, body));
+		: buildFailure(toError(status, body));
 }
 
-function toCode(status: number): HTTP_ERROR_CODE {
-	if (status === 400) return "HTTP_BAD_REQUEST";
-	if (status === 401 || status === 403) return "HTTP_UNAUTHORIZED";
-	if (status === 404) return "HTTP_NOT_FOUND";
-	if (status === 429) return "HTTP_TOO_MANY_REQUESTS";
-	if (status >= 500 && status < 600) return "HTTP_SERVER_ERROR";
-	return "HTTP_ERROR";
-}
+const toErrorCode = (status: number): ErrorCode => {
+	switch (status) {
+		case 400:
+			return ErrorCode.HTTP_BAD_REQUEST;
+		case 401:
+		case 403:
+			return ErrorCode.HTTP_UNAUTHORIZED;
+		case 404:
+			return ErrorCode.HTTP_NOT_FOUND;
+		case 429:
+			return ErrorCode.HTTP_TOO_MANY_REQUESTS;
+		default:
+			if (status >= 500 && status < 600) return ErrorCode.HTTP_SERVER_ERROR;
+			return ErrorCode.HTTP_ERROR;
+	}
+};
 
 /**
  * Corps d'erreur de l'API : `errorDetails` si le corps est un JSON documenté,
  * statut HTTP et aperçu du corps sinon (corps vide, page HTML de passerelle).
  */
-function toHttpError(status: number, body: string): HttpError {
+const toError = (status: number, body: string): PackageError => {
 	let details: { reason?: string; message?: string } | undefined;
 	try {
 		details = JSON.parse(body)?.errorDetails;
@@ -95,17 +105,15 @@ function toHttpError(status: number, body: string): HttpError {
 		details = undefined;
 	}
 
-	const message =
-		details?.message || preview(body) || `Réponse HTTP ${status}`;
+	const message = details?.message || preview(body) || `Réponse HTTP ${status}`;
 
-	return new HttpError(toCode(status), message, {
+	return new PackageError(toErrorCode(status), message, {
 		status,
 		reason: details?.reason,
 	});
-}
+};
 
-function preview(body: string): string {
-	return body.length > BODY_PREVIEW_LENGTH
+const preview = (body: string): string =>
+	body.length > BODY_PREVIEW_LENGTH
 		? `${body.slice(0, BODY_PREVIEW_LENGTH)}...`
 		: body;
-}

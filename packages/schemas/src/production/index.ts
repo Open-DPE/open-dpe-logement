@@ -1,10 +1,3 @@
-import { Orientation } from "./production.panneau-photovoltaique.js";
+export type { ProductionSchema, Production } from "./production.js";
 
-export type { Production } from "./production.js";
-
-export type {
-	PanneauPhotovoltaique,
-	Orientation,
-} from "./production.panneau-photovoltaique.js";
-
-export const enums = { orientation: Orientation.enum };
+export * as panneauPhotovoltaique from "./production.panneau-photovoltaique.index.js";

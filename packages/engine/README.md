@@ -11,16 +11,53 @@ npm i @open-dpe-logement/engine
 ## Usage
 
 ```ts
-import { engine } from "@open-dpe-logement/engine"
+import { parse } from "@open-dpe-logement/schemas";
+import { createContext, rules, isApplicable } from "@open-dpe-logement/engine";
 
-// À appeler une seule fois (au démarrage de l'application
-await engine.init();
+const result = parse(data); // Diagnostic validé et normalisé
+if (!result.success) throw result.error;
+const diagnostic = result.data;
 
-const diagnostic = {...};
+const simulation = createContext({ situation: diagnostic }); // scenario: 'conventionnel'
+const depensier = createContext({
+	situation: diagnostic,
+	scenario: "depensier",
+});
 
-const { data, log } = engine.calcule(diagnostic) // scenario: 'conventionnel'
-const { data, log } = engine.calcule(diagnostic, 'depensier') // scenario: 'depensier'
+for (const installation of diagnostic.ventilation.installations) {
+	simulation.get("ventilation . installation", installation); // Données utiles de l'installation
+	simulation.get("ventilation . installation . cef", installation); // Une seule donnée
+	rules["ventilation . installation . cef"]; // Métadonnées : titre, unité, sources
+}
+
+simulation.log(); // Journal des valeurs calculées
 ```
+
+## API publique
+
+Le moteur est la source de vérité unique sur la manière de consulter les données calculées. Ces données ne sont pas persistées (diagnostic dynamique) : elles ne sont pas décrites par `@open-dpe-logement/schemas`, qui ne porte que les données d'entrée.
+
+| Export          | Rôle                                                                    |
+| --------------- | ----------------------------------------------------------------------- |
+| `createContext` | Crée une simulation pour une situation et un scénario                   |
+| `rules`         | Registre de l'ensemble des règles et de leurs métadonnées               |
+| `NonApplicable` | Valeur d'une donnée non applicable (`isApplicable` pour la discriminer) |
+| `Scenario`      | Scénarios de calcul (`conventionnel`, `depensier`)                      |
+
+### Règles
+
+- **Toutes les règles sont publiques** (principe de transparence) : leur nom fait partie de l'API. Renommer une règle ou modifier le type de sa valeur est un changement majeur.
+- Une règle `prive` n'est pas masquée : c'est une fonction anonyme, ni mise en cache ni journalisée.
+- **Règles de facilitation** : chaque entité expose une règle portant le nom de son espace de noms (ex. `ventilation . installation`). Elle regroupe les données utiles au consommateur et applique les gardes à sa place, sans exposer les règles intermédiaires.
+
+### Valeurs non applicables
+
+Une donnée non applicable à une variante vaut `NonApplicable`, jamais `null` : le consommateur distingue ainsi une règle non applicable d'une règle applicable qui retournerait `null`.
+
+### Simulations
+
+- Créer une simulation (`createContext`) par situation et par scénario : les valeurs calculées sont mises en cache pour la durée de la simulation.
+- Le `scope` passé à `get` doit être une entité de la situation de la simulation (même diagnostic normalisé). Le cache étant indexé par règle et par scope, une entité d'une autre situation produit des résultats incohérents. Cette cohérence relève du consommateur.
 
 ## Organisation
 
@@ -124,7 +161,6 @@ ma liste > 5: # [6, 7, 8, 9, 10]
   chaque: element
   dans: ma liste
   satisfait: element > 5
-
 ```
 
 #### `agrège`
@@ -152,7 +188,6 @@ taille de ma liste: # 2
 
 taille de ma liste: # 2
   valeur: ma liste . n
-
 ```
 
 #### `évalue`

@@ -1,69 +1,99 @@
-import { type Context } from "../../core.js";
-import { chauffage } from "../common.js";
+import * as s from "@open-dpe-logement/schemas";
+import { type Context } from "../../context.js";
+import { defineRule } from "../rule.js";
 
-type Scope = chauffage.emetteur.Emetteur;
+type Scope = s.chauffage.emetteur.Emetteur;
 
-function delta_pem(ctx: Context, scope: Scope): number {
-	switch (ctx.get("chauffage . emetteur . type", scope)) {
-		case chauffage.emetteur.Type.enum.radiateur_bitube:
-		case chauffage.emetteur.Type.enum.radiateur:
-			return 10;
-		case chauffage.emetteur.Type.enum.plancher_chauffant:
-		case chauffage.emetteur.Type.enum.plafond_chauffant:
-			return 15;
-		case chauffage.emetteur.Type.enum.radiateur_monotube:
-			return 30;
-		case chauffage.emetteur.Type.enum.autres:
-			return 35;
-	}
-}
+const emetteur = defineRule({
+	titre: "Données calculées de l'émetteur",
+	evaluate: (
+		{ get }: Context,
+		scope: Scope,
+	): {
+		delta_pem: number;
+		fcot: number;
+		dtheta_dim: number;
+	} => ({
+		delta_pem: get("chauffage . emetteur . delta pem", scope),
+		fcot: get("chauffage . emetteur . fcot", scope),
+		dtheta_dim: get("chauffage . emetteur . dtheta dim", scope),
+	}),
+});
 
-function fcot(ctx: Context, scope: Scope): number {
-	switch (ctx.get("chauffage . emetteur . type", scope)) {
-		case chauffage.emetteur.Type.enum.plancher_chauffant:
-			return 0.156;
-		default:
-			return 0.802;
-	}
-}
+const delta_pem = defineRule({
+	titre: "Perte de charge de l'émetteur",
+	unite: "kPa",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.2.1"] },
+	evaluate: (ctx: Context, { type }: Scope): number => {
+		switch (type) {
+			case s.chauffage.emetteur.TypeEmetteur.radiateur_bitube:
+			case s.chauffage.emetteur.TypeEmetteur.radiateur:
+				return 10;
+			case s.chauffage.emetteur.TypeEmetteur.plancher_chauffant:
+			case s.chauffage.emetteur.TypeEmetteur.plafond_chauffant:
+				return 15;
+			case s.chauffage.emetteur.TypeEmetteur.radiateur_monotube:
+				return 30;
+			case s.chauffage.emetteur.TypeEmetteur.autres:
+				return 35;
+		}
+	},
+});
 
-function dtheta_dim(ctx: Context, scope: Scope): number {
-	switch (ctx.get("chauffage . emetteur . temperature distribution", scope)) {
-		case chauffage.TemperatureDistribution.enum.haute:
-			return 15;
-		default:
-			return 7.5;
-	}
-}
+const fcot = defineRule({
+	titre: "Facteur de correction",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.2.1"] },
+	evaluate: (ctx: Context, { type }: Scope): number => {
+		switch (type) {
+			case s.chauffage.emetteur.TypeEmetteur.plancher_chauffant:
+				return 0.156;
+			default:
+				return 0.802;
+		}
+	},
+});
 
-function type(ctx: Context, scope: Scope): chauffage.emetteur.Type {
-	return scope.type;
-}
+const dtheta_dim = defineRule({
+	titre: "Chute nominale de température de dimensionnement",
+	unite: "°C",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.2.1"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		switch (get("chauffage . emetteur . temperature distribution", scope)) {
+			case s.chauffage.emetteur.TemperatureDistribution.haute:
+				return 15;
+			default:
+				return 7.5;
+		}
+	},
+});
 
-function robinet_thermostatique(ctx: Context, scope: Scope): boolean {
-	return scope.robinet_thermostatique;
-}
+const temperature_distribution = defineRule({
+	titre: "Température de distribution",
+	export: false,
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/55" },
+	],
+	evaluate: (
+		ctx: Context,
+		{ temperature_distribution }: Scope,
+	): s.chauffage.emetteur.TemperatureDistribution =>
+		temperature_distribution ??
+		s.chauffage.emetteur.TemperatureDistribution.haute,
+});
 
-function temperature_distribution(
-	ctx: Context,
-	scope: Scope,
-): chauffage.TemperatureDistribution {
-	return (
-		scope.temperature_distribution ??
-		chauffage.TemperatureDistribution.enum.haute
-	);
-}
-
-function annee_installation(ctx: Context, scope: Scope): number {
-	return scope.annee_installation ?? ctx.situation.batiment.annee_construction;
-}
+const annee_installation = defineRule({
+	titre: "Année d'installation",
+	export: false,
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1.5"] },
+	evaluate: ({ situation }: Context, { annee_installation }: Scope): number =>
+		annee_installation ?? situation.batiment.annee_construction,
+});
 
 export default {
+	"chauffage . emetteur": emetteur,
 	"chauffage . emetteur . delta pem": delta_pem,
 	"chauffage . emetteur . fcot": fcot,
 	"chauffage . emetteur . dtheta dim": dtheta_dim,
-	"chauffage . emetteur . type": type,
-	"chauffage . emetteur . robinet thermostatique": robinet_thermostatique,
 	"chauffage . emetteur . temperature distribution": temperature_distribution,
 	"chauffage . emetteur . annee installation": annee_installation,
 };

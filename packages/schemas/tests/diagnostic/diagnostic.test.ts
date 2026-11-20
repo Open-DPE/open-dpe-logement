@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { parseDiagnostic } from "../../src/diagnostic/diagnostic.js";
+import { isSystemeHydraulique } from "../../src/chauffage/chauffage.systeme.js";
 import {
 	ANNEE_CONSTRUCTION,
 	ANNEE_ETABLISSEMENT,
 	DIAGNOSTIC,
 	patchAt,
 } from "./diagnostic.fixtures.js";
+import { GENERATEURS } from "../generateur/generateurs.fixtures.js";
 import {
 	type Path,
 	expectIssue,
@@ -35,7 +37,9 @@ describe("Fixture valide", () => {
 
 		const systeme = chauffage.installations[0]!.systemes[0]!;
 		expect(systeme.generateur).toBe(generateurs[0]);
-		expect(systeme.reseau?.emissions[0]!.emetteur).toBe(chauffage.emetteurs[0]);
+		if (!isSystemeHydraulique(systeme))
+			throw new Error("Système hydraulique attendu");
+		expect(systeme.reseau.emissions[0]!.emetteur).toBe(chauffage.emetteurs[0]);
 		expect(ecs.installations[0]!.systemes[0]!.generateur).toBe(generateurs[1]);
 	});
 });
@@ -119,30 +123,52 @@ describe("Règles d'années", () => {
 		});
 	}
 
-	describe("enveloppe.murs.0.isolation", () => {
-		const path: Path = ["enveloppe", "murs", 0, "isolation"];
-		const target = [...path, "annee_installation"];
-
-		it("annee_installation antérieure au bâtiment", () => {
-			const value = patchAt(DIAGNOSTIC, path, {
-				annee_installation: ANNEE_CONSTRUCTION - 1,
-			});
-			expectIssue(parseDiagnostic(value), target, "UNPROCESSABLE");
-		});
-		it("annee_installation antérieure à la construction du mur", () => {
-			let value = patchAt(DIAGNOSTIC, ["enveloppe", "murs", 0], {
-				annee_construction: 2000,
-			});
-			value = patchAt(value, path, { annee_installation: 1999 });
-			expectIssue(parseDiagnostic(value), target, "UNPROCESSABLE");
-		});
-		it("annee_installation postérieure au diagnostic", () => {
-			const value = patchAt(DIAGNOSTIC, path, {
-				annee_installation: ANNEE_ETABLISSEMENT + 1,
-			});
-			expectIssue(parseDiagnostic(value), target, "UNPROCESSABLE");
-		});
+	/** Isolation connue, d'année d'installation donnée. */
+	const isolation = (annee_installation: number) => ({
+		isolation: {
+			etat: true,
+			type: "ite",
+			annee_installation,
+			epaisseur: null,
+			resistance_thermique: null,
+		},
 	});
+
+	for (const paroi of PAROIS) {
+		describe(`${paroi.join(".")}.isolation`, () => {
+			const target = [...paroi, "isolation", "annee_installation"];
+
+			it("annee_installation antérieure au bâtiment", () => {
+				const value = patchAt(
+					DIAGNOSTIC,
+					paroi,
+					isolation(ANNEE_CONSTRUCTION - 1),
+				);
+				expectIssue(parseDiagnostic(value), target, "UNPROCESSABLE");
+			});
+			it("annee_installation antérieure à la construction de la paroi", () => {
+				const value = patchAt(DIAGNOSTIC, paroi, {
+					annee_construction: 2000,
+					...isolation(1999),
+				});
+				expectIssue(parseDiagnostic(value), target, "UNPROCESSABLE");
+			});
+			it("annee_installation postérieure au diagnostic", () => {
+				const value = patchAt(
+					DIAGNOSTIC,
+					paroi,
+					isolation(ANNEE_ETABLISSEMENT + 1),
+				);
+				expectIssue(parseDiagnostic(value), target, "UNPROCESSABLE");
+			});
+			it("annee_installation aux bornes", () => {
+				for (const annee of [ANNEE_CONSTRUCTION, ANNEE_ETABLISSEMENT]) {
+					const value = patchAt(DIAGNOSTIC, paroi, isolation(annee));
+					expectNoIssueAt(parseDiagnostic(value), target);
+				}
+			});
+		});
+	}
 
 	/**
 	 * Équipements soumis aux règles sur `annee_installation` : chemin de
@@ -246,9 +272,16 @@ describe("Références", () => {
 
 	it("générateur de chauffage référencé par un système ECS", () => {
 		const path = ["ecs", "installations", 0, "systemes", 0];
-		const value = patchAt(DIAGNOSTIC, path, {
-			reference_generateur: "chaudiere",
-		});
+		// La chaudière assure aussi l'ECS (usage déduit du type) : un convecteur
+		// est un générateur de chauffage seul.
+		const value = patchAt(
+			{
+				...DIAGNOSTIC,
+				generateurs: [...DIAGNOSTIC.generateurs, GENERATEURS.convecteur],
+			} as typeof DIAGNOSTIC,
+			path,
+			{ reference_generateur: GENERATEURS.convecteur.reference },
+		);
 		expectIssue(
 			parseDiagnostic(value),
 			[...path, "reference_generateur"],
@@ -273,7 +306,7 @@ describe("Références", () => {
 		});
 		// Le pont `porte_mur` référence le mur en échec : aucune issue en double.
 		expect(issuesOf(parseDiagnostic(value))).toEqual([
-			"NOT_FOUND diagnostic.enveloppe.murs.1.position.reference_local_non_chauffe",
+			"NOT_FOUND enveloppe.murs.1.position.reference_local_non_chauffe",
 		]);
 	});
 });
@@ -291,10 +324,208 @@ describe("Collecte des issues", () => {
 		});
 		expect(issuesOf(parseDiagnostic(value)).sort()).toEqual(
 			[
-				"NOT_FOUND diagnostic.enveloppe.ponts_thermiques.4.reference_mur",
-				"UNPROCESSABLE diagnostic.chauffage.installations.0.systemes.0.reference_generateur",
-				"UNPROCESSABLE diagnostic.ventilation.installations.0.annee_installation",
+				"NOT_FOUND enveloppe.ponts_thermiques.4.reference_mur",
+				"UNPROCESSABLE chauffage.installations.0.systemes.0.reference_generateur",
+				"UNPROCESSABLE ventilation.installations.0.annee_installation",
 			].sort(),
 		);
 	});
+});
+
+describe("Diagnostic", () => {
+	it("rejette une date de visite postérieure à l'établissement", () => {
+		expectIssue(
+			parseDiagnostic({ ...DIAGNOSTIC, date_visite: "2024-06-02" }),
+			["date_visite"],
+			"UNPROCESSABLE",
+		);
+	});
+
+	it("accepte une date de visite égale à l'établissement", () => {
+		expect(
+			parseDiagnostic({ ...DIAGNOSTIC, date_visite: "2024-06-01" }).success,
+		).toBe(true);
+	});
+
+	it("ne borne pas les années par l'année en cours", () => {
+		// Diagnostic établi dans le futur : seules les règles métier bornent les années.
+		let value = patchAt(DIAGNOSTIC, [], {
+			date_visite: "2100-01-01",
+			date_etablissement: "2100-01-01",
+		});
+		value = patchAt(value, ["batiment"], { annee_construction: 2099 });
+		value = patchAt(value, ["chauffage", "emetteurs", 0], {
+			annee_installation: 2099,
+		});
+		value = patchAt(value, ["enveloppe", "murs", 0, "isolation"], {
+			annee_installation: 2099,
+		});
+		value = patchAt(value, ["enveloppe", "baies", 0], {
+			annee_installation: 2099,
+		});
+		value = patchAt(value, ["ventilation", "installations", 0], {
+			annee_installation: 2099,
+		});
+		value = patchAt(value, ["generateurs", 0], { annee_installation: 2099 });
+		value = patchAt(value, ["generateurs", 1], { annee_installation: 2099 });
+		expect(issuesOf(parseDiagnostic(value))).toEqual([]);
+	});
+});
+
+describe("Générateurs", () => {
+	it("conserve un générateur non référencé", () => {
+		const orphelin = { ...DIAGNOSTIC.generateurs[0]!, reference: "orphelin" };
+		const result = parseDiagnostic({
+			...DIAGNOSTIC,
+			generateurs: [...DIAGNOSTIC.generateurs, orphelin],
+		});
+		expect(result.success).toBe(true);
+		if (result.success)
+			expect(result.data.generateurs.map((g) => g.reference)).toContain(
+				"orphelin",
+			);
+	});
+
+	it("rejette une référence de générateur dupliquée", () => {
+		const doublon = { ...DIAGNOSTIC.generateurs[0]! };
+		expectIssue(
+			parseDiagnostic({
+				...DIAGNOSTIC,
+				generateurs: [...DIAGNOSTIC.generateurs, doublon],
+			}),
+			["generateurs", 2, "reference"],
+			"UNPROCESSABLE",
+		);
+	});
+
+	const target = ["generateurs", 0, "annee_installation"];
+
+	it("rejette une année d'installation antérieure au bâtiment", () => {
+		expectIssue(
+			parseDiagnostic(
+				patchAt(DIAGNOSTIC, ["generateurs", 0], {
+					annee_installation: ANNEE_CONSTRUCTION - 1,
+				}),
+			),
+			target,
+			"UNPROCESSABLE",
+		);
+	});
+
+	it("rejette une année d'installation postérieure au diagnostic", () => {
+		expectIssue(
+			parseDiagnostic(
+				patchAt(DIAGNOSTIC, ["generateurs", 0], {
+					annee_installation: ANNEE_ETABLISSEMENT + 1,
+				}),
+			),
+			target,
+			"UNPROCESSABLE",
+		);
+	});
+});
+
+describe("Rénovation des parois", () => {
+	for (const path of [
+		["enveloppe", "murs", 0],
+		["enveloppe", "planchers_bas", 0],
+		["enveloppe", "planchers_hauts", 0],
+	] as Path[]) {
+		it(`${path.join(".")}.annee_renovation postérieure au diagnostic`, () => {
+			expectIssue(
+				parseDiagnostic(
+					patchAt(DIAGNOSTIC, path, {
+						annee_renovation: ANNEE_ETABLISSEMENT + 1,
+					}),
+				),
+				[...path, "annee_renovation"],
+				"UNPROCESSABLE",
+			);
+		});
+	}
+});
+
+describe("Unicité des références", () => {
+	/** Modification produisant un doublon, et chemin de l'issue attendue. */
+	const DOUBLONS: {
+		nom: string;
+		modifier: (value: typeof DIAGNOSTIC) => void;
+		path: Path;
+	}[] = [
+		{
+			nom: "installations de chauffage",
+			modifier: (v) =>
+				v.chauffage.installations.push({ ...v.chauffage.installations[0]! }),
+			path: ["chauffage", "installations", 1, "reference"],
+		},
+		{
+			nom: "systèmes de chauffage de deux installations",
+			modifier: (v) =>
+				v.chauffage.installations.push({
+					...v.chauffage.installations[0]!,
+					reference: "installation-2",
+				}),
+			path: ["chauffage", "installations", 1, "systemes", 0, "reference"],
+		},
+		{
+			nom: "cascades",
+			modifier: (v) => {
+				const cascade = {
+					reference: "cascade",
+					description: "",
+					priorite: null,
+					generateurs: ["chaudiere", "chaudiere-2"],
+				};
+				v.generateurs.push({ ...v.generateurs[0]!, reference: "chaudiere-2" });
+				v.chauffage.cascades.push(cascade, { ...cascade });
+			},
+			path: ["chauffage", "cascades", 1, "reference"],
+		},
+		{
+			nom: "installations ECS",
+			modifier: (v) => v.ecs.installations.push({ ...v.ecs.installations[0]! }),
+			path: ["ecs", "installations", 1, "reference"],
+		},
+		{
+			nom: "systèmes ECS de deux installations",
+			modifier: (v) =>
+				v.ecs.installations.push({
+					...v.ecs.installations[0]!,
+					reference: "installation-ecs-2",
+				}),
+			path: ["ecs", "installations", 1, "systemes", 0, "reference"],
+		},
+		{
+			nom: "installations de ventilation",
+			modifier: (v) =>
+				v.ventilation.installations.push({
+					...v.ventilation.installations[0]!,
+				}),
+			path: ["ventilation", "installations", 1, "reference"],
+		},
+		{
+			nom: "panneaux photovoltaïques",
+			modifier: (v) => {
+				const panneau = {
+					reference: "pv",
+					description: "",
+					inclinaison: 30,
+					orientation: "sud" as const,
+					modules: 10,
+					surface: null,
+					installation_collective: false,
+				};
+				v.production.panneaux_photovoltaiques.push(panneau, { ...panneau });
+			},
+			path: ["production", "panneaux_photovoltaiques", 1, "reference"],
+		},
+	];
+
+	for (const { nom, modifier, path } of DOUBLONS) {
+		it(`rejette des ${nom} de même référence`, () => {
+			const value = structuredClone(DIAGNOSTIC);
+			modifier(value);
+			expectIssue(parseDiagnostic(value), path, "UNPROCESSABLE");
+		});
+	}
 });

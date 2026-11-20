@@ -1,3 +1,7 @@
-export type { Refroidissement } from "./refroidissement.js";
-export type { Installation } from "./refroidissement.installation.js";
-export type { Systeme } from "./refroidissement.systeme.js";
+export type {
+	RefroidissementSchema,
+	Refroidissement,
+} from "./refroidissement.js";
+
+export * as installation from "./refroidissement.installation.index.js";
+export * as systeme from "./refroidissement.systeme.index.js";

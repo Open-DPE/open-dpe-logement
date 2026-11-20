@@ -1,10 +1,10 @@
+import { XMLValidator } from "fast-xml-parser";
 import {
 	buildFailure,
 	buildSuccess,
 	type Result,
-} from "@open-dpe-logement/common";
-import { XMLValidator } from "fast-xml-parser";
-import { ParserError } from "./errors.js";
+} from "@open-dpe-logement/utils";
+import { ErrorCode, PackageError } from "./errors.js";
 import { isPlainObject, normalizeNode, parseTree } from "./parser.js";
 
 export * from "./errors.js";
@@ -65,10 +65,8 @@ export function parseXML(data: string): Result<Record<string, unknown>> {
 	return buildSuccess(normalizeNode(root));
 }
 
-function failure(
-	code: ParserError["code"],
+const failure = (
+	code: ErrorCode,
 	message: string,
 	cause?: unknown,
-): Result<never> {
-	return buildFailure(new ParserError(code, message, { cause }));
-}
+): Result<never> => buildFailure(new PackageError(code, message, { cause }));

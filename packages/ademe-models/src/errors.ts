@@ -1,8 +1,8 @@
-import { ScopeError } from "@open-dpe-logement/common";
+import { ScopeError } from "@open-dpe-logement/utils";
 import { ZodError } from "zod";
 
-export class ValidationError extends ScopeError {
+export class PackageError extends ScopeError {
 	constructor(cause: ZodError) {
-		super("VALIDATION_ERROR", "Validation failed", { cause });
+		super("UNPROCESSABLE", "Validation failed", { cause });
 	}
 }

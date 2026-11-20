@@ -1,35 +1,46 @@
 import * as z from "zod";
-import { description, inclinaison } from "../utils.js";
+import { reference, description, inclinaison } from "../common/common.js";
 
 import {
 	Mitoyennete,
 	Orientation,
 	TypeVitrage,
 	MateriauMenuiserie,
-} from "./enveloppe.paroi.js";
+} from "./enveloppe.paroi.common.js";
 
 const _PositionSchema = z.object({
 	surface: z.number().positive().meta({ title: "Surface", unit: "m²" }),
-	mitoyennete: Mitoyennete,
-	orientation: Orientation,
+	mitoyennete: z.enum(Mitoyennete).meta({ title: "Mitoyenneté" }),
+	orientation: z.enum(Orientation).meta({ title: "Orientation" }),
 	inclinaison,
 });
 
 const PositionSchema = z.discriminatedUnion("orientation", [
 	_PositionSchema.extend({
 		inclinaison: inclinaison.min(1),
-		orientation: Orientation.exclude([Orientation.enum.horizontale]),
+		orientation: _PositionSchema.shape.orientation.exclude([
+			Orientation.horizontale,
+		]),
 	}),
 	_PositionSchema.extend({
 		inclinaison: z.literal(0),
-		orientation: Orientation.extract([Orientation.enum.horizontale]),
+		orientation: _PositionSchema.shape.orientation.extract([
+			Orientation.horizontale,
+		]),
 	}),
 ]);
 
+export type PositionSchema = z.infer<typeof PositionSchema>;
+export type Position = PositionSchema;
+
 const _BaieSchema = z.object({
+	reference,
 	description,
-	type_vitrage: TypeVitrage.nullable(),
-	materiau_menuiserie: MateriauMenuiserie.nullable(),
+	type_vitrage: z.enum(TypeVitrage).meta({ title: "Type de vitrage" }),
+	materiau_menuiserie: z
+		.enum(MateriauMenuiserie)
+		.nullable()
+		.meta({ title: "Matériau de menuiserie" }),
 	rupteur_pont_thermique: z
 		.boolean()
 		.nullable()
@@ -40,46 +51,57 @@ const _BaieSchema = z.object({
 const BriqueVerreSchema = _BaieSchema
 	.omit({ materiau_menuiserie: true })
 	.extend({
-		type_vitrage: TypeVitrage.extract([TypeVitrage.enum.brique_verre]),
+		type_vitrage: _BaieSchema.shape.type_vitrage.extract([
+			TypeVitrage.brique_verre,
+		]),
 	});
+
+export type BriqueVerreSchema = z.infer<typeof BriqueVerreSchema>;
+export type BriqueVerre = BriqueVerreSchema;
 
 const PolycarbonateSchema = _BaieSchema
 	.omit({ materiau_menuiserie: true })
 	.extend({
-		type_vitrage: TypeVitrage.extract([TypeVitrage.enum.polycarbonate]),
+		type_vitrage: _BaieSchema.shape.type_vitrage.extract([
+			TypeVitrage.polycarbonate,
+		]),
 	});
 
-const AutresSchema = _BaieSchema.extend({
-	type_vitrage: TypeVitrage.extract([
-		TypeVitrage.enum.simple_vitrage,
-		TypeVitrage.enum.double_vitrage,
-		TypeVitrage.enum.double_vitrage_fe,
-		TypeVitrage.enum.triple_vitrage,
-		TypeVitrage.enum.triple_vitrage_fe,
-	]).nullable(),
+export type PolycarbonateSchema = z.infer<typeof PolycarbonateSchema>;
+export type Polycarbonate = PolycarbonateSchema;
+
+const AutreBaieSchema = _BaieSchema.extend({
+	type_vitrage: _BaieSchema.shape.type_vitrage.extract([
+		TypeVitrage.simple_vitrage,
+		TypeVitrage.double_vitrage,
+		TypeVitrage.double_vitrage_fe,
+		TypeVitrage.triple_vitrage,
+		TypeVitrage.triple_vitrage_fe,
+	]),
 });
+
+export type AutreBaieSchema = z.infer<typeof AutreBaieSchema>;
+export type AutreBaie = AutreBaieSchema;
 
 export const BaieSchema = z
 	.discriminatedUnion("type_vitrage", [
 		BriqueVerreSchema,
 		PolycarbonateSchema,
-		AutresSchema,
+		AutreBaieSchema,
 	])
 	.meta({ title: "Baie" });
 
-export type Baie = z.infer<typeof BaieSchema>;
-export type BriqueVerre = z.infer<typeof BriqueVerreSchema>;
-export type Polycarbonate = z.infer<typeof PolycarbonateSchema>;
-export type Autres = z.infer<typeof AutresSchema>;
+export type BaieSchema = z.infer<typeof BaieSchema>;
+export type Baie = BaieSchema;
 
 export const isBriqueVerre = (value: Baie): value is BriqueVerre => {
-	return value.type_vitrage === TypeVitrage.enum.brique_verre;
+	return value.type_vitrage === TypeVitrage.brique_verre;
 };
 
 export const isPolycarbonate = (value: Baie): value is Polycarbonate => {
-	return value.type_vitrage === TypeVitrage.enum.polycarbonate;
+	return value.type_vitrage === TypeVitrage.polycarbonate;
 };
 
-export const isAutres = (value: Baie): value is Autres => {
+export const isAutreBaie = (value: Baie): value is AutreBaie => {
 	return !isBriqueVerre(value) && !isPolycarbonate(value);
 };

@@ -30,6 +30,7 @@ export const DIAGNOSTIC: DiagnosticSchema = {
 		annee_renovation: null,
 		altitude: 100,
 		logements: 1,
+		niveaux: 1,
 		surface_habitable: 120,
 		hauteur_sous_plafond: 2.5,
 		materiaux_anciens: false,
@@ -40,6 +41,7 @@ export const DIAGNOSTIC: DiagnosticSchema = {
 			code_postal: "75001",
 			code_insee: "75056",
 			commune: "Paris",
+			code_departement: "75",
 		},
 		appartements_visites: [],
 	},
@@ -50,6 +52,7 @@ export const DIAGNOSTIC: DiagnosticSchema = {
 		brasseurs_air: false,
 		niveaux: [
 			{
+				reference: "rdc",
 				description: "Rez-de-chaussée",
 				surface: 120,
 				inertie_paroi_verticale: "lourde",
@@ -64,6 +67,7 @@ export const DIAGNOSTIC: DiagnosticSchema = {
 				type: "garage",
 				parois: [
 					{
+						reference: "garage-mur-exterieur",
 						description: "Mur extérieur du garage",
 						isolation: false,
 						position: { mitoyennete: "exterieur", surface: 20 },
@@ -155,7 +159,7 @@ export const DIAGNOSTIC: DiagnosticSchema = {
 				reference: "plancher-haut",
 				description: "Plafond sous combles perdus",
 				configuration: "plancher",
-				type: "plafond_avec_ou_sans_remplissage",
+				type: "plafond_bois_sur_solives_bois",
 				inertie: "legere",
 				annee_construction: null,
 				annee_renovation: null,
@@ -166,7 +170,13 @@ export const DIAGNOSTIC: DiagnosticSchema = {
 					reference_local_non_chauffe: null,
 					surface: 120,
 				},
-				isolation: { etat: true, type: null },
+				isolation: {
+					etat: true,
+					type: null,
+					annee_installation: null,
+					epaisseur: null,
+					resistance_thermique: null,
+				},
 			},
 		],
 		baies: [
@@ -333,16 +343,17 @@ export const DIAGNOSTIC: DiagnosticSchema = {
 		cascades: [],
 		installations: [
 			{
+				reference: "installation-chauffage",
 				description: "Installation de chauffage",
 				surface: 120,
+				regulation: "absent",
+				programmation: "central_avec_minimum_temperature",
 				comptage_individuel: false,
 				solaire_thermique: null,
 				systemes: [
 					{
 						reference: "systeme-chaudiere",
 						description: "Chaudière et radiateurs",
-						regulation: true,
-						programmation: "central_avec_minimum_temperature",
 						reference_generateur: "chaudiere",
 						reseau: {
 							type_distribution: "hydraulique",
@@ -361,11 +372,13 @@ export const DIAGNOSTIC: DiagnosticSchema = {
 	ecs: {
 		installations: [
 			{
+				reference: "installation-ecs",
 				description: "Installation ECS",
 				surface: 120,
 				solaire_thermique: null,
 				systemes: [
 					{
+						reference: "systeme-ecs",
 						description: "Chauffe-eau électrique",
 						reference_generateur: "chauffe-eau",
 						reseau: {
@@ -374,7 +387,6 @@ export const DIAGNOSTIC: DiagnosticSchema = {
 							isolation: null,
 							bouclage: null,
 						},
-						stockage: null,
 					},
 				],
 			},
@@ -384,6 +396,7 @@ export const DIAGNOSTIC: DiagnosticSchema = {
 	ventilation: {
 		installations: [
 			{
+				reference: "vmc",
 				description: "VMC simple flux",
 				type: "vmc_simple_flux_autoreglable",
 				annee_installation: 2005,
@@ -397,7 +410,6 @@ export const DIAGNOSTIC: DiagnosticSchema = {
 		{
 			reference: "chaudiere",
 			description: "Chaudière gaz à condensation",
-			usages: ["chauffage"],
 			annee_installation: 2015,
 			type: "chaudiere",
 			energie: "gaz_naturel",
@@ -408,7 +420,6 @@ export const DIAGNOSTIC: DiagnosticSchema = {
 			},
 			signaletique: {
 				pn: 24,
-				chaudiere_murale: true,
 				mode_combustion: "condensation",
 				ventouse: true,
 				regulation: null,
@@ -419,11 +430,11 @@ export const DIAGNOSTIC: DiagnosticSchema = {
 				tfonc30: null,
 				tfonc100: null,
 			},
+			stockage: null,
 		},
 		{
 			reference: "chauffe-eau",
 			description: "Chauffe-eau électrique 200 L",
-			usages: ["ecs"],
 			annee_installation: 2018,
 			type: "chauffe_eau",
 			energie: "electricite",
@@ -434,9 +445,12 @@ export const DIAGNOSTIC: DiagnosticSchema = {
 			},
 			signaletique: {
 				pn: null,
-				volume_stockage: 200,
-				ballon_vertical: true,
 				label: null,
+			},
+			stockage: {
+				volume: 200,
+				ballon_vertical: true,
+				position_volume_chauffe: true,
 			},
 		},
 	],

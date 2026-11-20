@@ -1,2 +1,2 @@
-export * from "./enums.js";
-export * from "./types.js";
+export type * from "./enums.js";
+export type * from "./types.js";

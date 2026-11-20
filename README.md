@@ -25,7 +25,7 @@ apps/                           # Applications
 packages/
 ├── ademe-client/               # Client HTTP pour l'API publique de l'observatoire DPE-Audit
 ├── ademe-fixtures/             # Fixtures XML réelles de l'observatoire DPE-Audit
-├── ademe-mapper/               # Couversion schéma Observatoire DPE-Audit -> Open DPE Logement
+├── ademe-mapper/               # Conversion schéma Observatoire DPE-Audit -> Open DPE Logement
 ├── ademe-models/               # Modèles TypeScript pour les exports XML de l'observatoire DPE-Audit (ADEME)
 ├── engine/                     # Moteur de calcul 3CL-DPE
 ├── engine-abaques/             # Tables de valeurs forfaitaires 3CL-DPE 2021
@@ -73,6 +73,8 @@ Voir [`LICENSE`](./LICENSE)
 
 ## Todo
 
+- [ ] ESLint / Prettier
+
 ### packages/ademe-client
 
 - [ ] Tests - Samples audit
@@ -85,10 +87,14 @@ Voir [`LICENSE`](./LICENSE)
 
 - [ ] Tests des modèles Audit
 
+### packages/schema
+
+- [ ] Script de génération de la documentation JSON Schema
+
 ### packages/engine
 
+- [ ] Métadonnées règles de calcul
 - [ ] Validation du modèle
 - [ ] Validation des abaques
 - [ ] Validation de l'implémentation
 - [ ] Tests
-- [ ] Suppression de engine-abaques

@@ -1,201 +1,385 @@
-import { type Context } from "../../core.js";
-import { estApplicable, valeurForfaitaire } from "../../mecanisms/index.js";
+import { type Context } from "../../context.js";
+import { defineRule } from "../rule.js";
+import { mergePerformances } from "../../mecanisms/index.js";
 
 import {
+	type Consommation,
+	type Performance,
 	NonApplicable,
-	_consommation,
-	batiment,
-	common,
-	production,
-	ventilation,
-} from "../common.js";
+} from "../../types.js";
 
-type Scope = ventilation.installation.Installation;
+import {
+	Energie,
+	Usage,
+	UsageElectricite,
+} from "@open-dpe-logement/schemas/common";
 
-const enums = {
-	type: ventilation.installation.TypeVentilation.enum,
-};
+import {
+	type Installation,
+	type InstallationMecanique,
+	type PuitsClimatique,
+	type VMCDoubleFlux,
+	TypeVentilation,
+	isVentilationMecanique,
+} from "@open-dpe-logement/schemas/ventilation/installation";
 
-function consommations(ctx: Context, scope: Scope): Array<common.Consommation> {
-	return [
-		_consommation(ctx, {
-			usage: common.Usage.enum.auxiliaires,
-			usage_enr: production.Usage.enum.auxiliaires_ventilation,
-			energie: common.Energie.enum.electricite,
-			cef: ctx.get("ventilation . installation . caux", scope),
-		}),
-	];
-}
+export type Scope<T extends Installation = Installation> = T;
 
-function caux(ctx: Context, scope: Scope): number {
-	const rdim = ctx.get("ventilation . installation . rdim", scope);
-	const pvent_moy = ctx.get("ventilation . installation . pvent moy", scope);
-	return 8760 * (pvent_moy / 1000) * rdim;
-}
+const installation = defineRule({
+	titre: "Données calculées de l'installation de ventilation",
+	evaluate: (
+		{ get }: Context,
+		scope: Scope,
+	): {
+		cef: Performance;
+		cep: Performance;
+		eges: Performance;
+		caux: number;
+		rdim: number;
+		smea_conv: number;
+		qvarep_conv: number;
+		qvasouf_conv: number;
+		rut: number | NonApplicable;
+		pvent: number | NonApplicable;
+		pvent_moy: number | NonApplicable;
+	} => ({
+		cef: get("ventilation . installation . cef", scope),
+		cep: get("ventilation . installation . cep", scope),
+		eges: get("ventilation . installation . eges", scope),
+		caux: get("ventilation . installation . caux", scope),
+		rdim: get("ventilation . installation . rdim", scope),
+		smea_conv: get("ventilation . installation . smea conv", scope),
+		qvarep_conv: get("ventilation . installation . qvarep conv", scope),
+		qvasouf_conv: get("ventilation . installation . qvasouf conv", scope),
+		rut: isVentilationMecanique(scope)
+			? get("ventilation . installation . rut", scope)
+			: NonApplicable,
+		pvent: isVentilationMecanique(scope)
+			? get("ventilation . installation . pvent", scope)
+			: NonApplicable,
+		pvent_moy: isVentilationMecanique(scope)
+			? get("ventilation . installation . pvent moy", scope)
+			: NonApplicable,
+	}),
+});
 
-function hvent(ctx: Context, scope: Scope): number {
-	const surface = ctx.get("ventilation . installation . surface", scope);
-	const rdim = ctx.get("ventilation . installation . rdim", scope);
-	const qvarep_conv = ctx.get(
-		"ventilation . installation . qvarep conv",
-		scope,
-	);
-	return surface * qvarep_conv * rdim;
-}
+const cef = defineRule({
+	titre: "Consommations d'énergie finale",
+	unite: "kWh/an",
+	source: { texte: "Arrêté du 31 mars 2021", sections: ["Article 4"] },
+	evaluate: ({ get }: Context, scope: Scope): Performance =>
+		mergePerformances(
+			...get("ventilation . installation . consommations", scope).map((c) =>
+				get("cef", c),
+			),
+		),
+});
 
-function rut(ctx: Context, scope: Scope): number {
-	switch (ctx.get("ventilation . installation . type", scope)) {
-		case enums.type.ventilation_ouverture_fenetres:
-		case enums.type.ventilation_entrees_air_hautes_basses:
-		case enums.type.ventilation_naturelle_conduit_entrees_air_hygroreglables:
-		case enums.type.ventilation_naturelle_conduit:
-			return 0;
+const cep = defineRule({
+	titre: "Consommations d'énergie primaire",
+	unite: "kWh/an",
+	source: { texte: "Arrêté du 31 mars 2021", sections: ["Article 4"] },
+	evaluate: ({ get }: Context, scope: Scope): Performance =>
+		mergePerformances(
+			...get("ventilation . installation . consommations", scope).map((c) =>
+				get("cep", c),
+			),
+		),
+});
 
-		case enums.type.ventilation_hybride:
-		case enums.type.ventilation_hybride_entrees_air_hygroreglables:
-			return ctx.get("ventilation . installation . collective", scope)
-				? 0.167
-				: 0.083;
+const eges = defineRule({
+	titre: "Émissions de gaz à effet de serre",
+	unite: "kgCO2e/an",
+	source: { texte: "Arrêté du 31 mars 2021", sections: ["Article 4"] },
+	evaluate: ({ get }: Context, scope: Scope): Performance =>
+		mergePerformances(
+			...get("ventilation . installation . consommations", scope).map((c) =>
+				get("eges", c),
+			),
+		),
+});
 
-		default:
-			return 1;
-	}
-}
+const consommations = defineRule({
+	titre: "Liste des consommations",
+	export: false,
+	evaluate: ({ get }: Context, scope: Scope): Consommation[] => [
+		{
+			usage: Usage.auxiliaires,
+			usage_enr: UsageElectricite.auxiliaires_ventilation,
+			energie: Energie.electricite,
+			cef: get("ventilation . installation . caux", scope),
+		},
+	],
+});
 
-function pvent_moy(ctx: Context, scope: Scope): number {
-	const rut = ctx.get("ventilation . installation . rut", scope);
-	const pvent = ctx.get("ventilation . installation . pvent", scope);
-	if (estApplicable(pvent)) {
-		const surface = ctx.get("ventilation . installation . surface", scope);
-		const qvarep_conv = ctx.get(
-			"ventilation . installation . qvarep conv",
+const caux = defineRule({
+	titre: "Consommation de l'auxiliaire de ventilation",
+	unite: "kWh/an",
+	source: { texte: "3CL-DPE 2021", sections: ["§5"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		if (!isVentilationMecanique(scope)) return 0;
+		const pvent_moy = get("ventilation . installation . pvent moy", scope);
+		return 8760 * (pvent_moy / 1000);
+	},
+});
+
+const pvent_moy = defineRule({
+	titre: "Puissance moyenne de l'auxiliaire de ventilation",
+	unite: "W",
+	source: { texte: "3CL-DPE 2021", sections: ["§5", "§17.2.1.2"] },
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/53" },
+	],
+	evaluate: ({ get }: Context, scope: Scope<InstallationMecanique>): number => {
+		const { type, installation_collective } = scope;
+		if (installation_collective) {
+			const rdim = get("ventilation . installation . rdim", scope);
+			const sh = get("diagnostic . sh");
+			const rut = get("ventilation . installation . rut", scope);
+			const pvent = get("ventilation . installation . pvent", scope);
+			const qvarep_conv = get(
+				"ventilation . installation . qvarep conv",
+				scope,
+			);
+			return pvent * qvarep_conv * (sh * rdim) * rut;
+		}
+		const annee_installation = get(
+			"ventilation . installation . annee installation",
 			scope,
 		);
-		return pvent * qvarep_conv * surface * rut;
-	}
+		switch (type) {
+			case TypeVentilation.vmc_simple_flux_autoreglable:
+			case TypeVentilation.vmc_basse_pression_autoreglable:
+			case TypeVentilation.ventilation_mecanique_insufflation:
+				return annee_installation <= 2012 ? 65 : 35;
+			case TypeVentilation.vmc_simple_flux_hygroreglable_a:
+			case TypeVentilation.vmc_simple_flux_hygroreglable_gaz:
+			case TypeVentilation.vmc_simple_flux_hygroreglable_b:
+			case TypeVentilation.vmc_basse_pression_hygroreglable_a:
+			case TypeVentilation.vmc_basse_pression_hygroreglable_b:
+				return annee_installation <= 2012 ? 50 : 15;
+			case TypeVentilation.vmc_double_flux:
+			case TypeVentilation.puits_climatique:
+				return annee_installation <= 2012 ? 80 : 35;
+			case TypeVentilation.ventilation_hybride:
+			case TypeVentilation.ventilation_hybride_entrees_air_hygroreglables: {
+				const rut = get("ventilation . installation . rut", scope);
+				return 65 * rut;
+			}
+			case TypeVentilation.ventilation_mecanique_conduit:
+				return 0;
+		}
+	},
+});
 
-	return (
-		valeurForfaitaire({
-			ctx: ctx,
-			table: "ventilation . pvent moy",
-			valeur: "pvent_moy",
-			criteres: {
-				type: ctx.get("ventilation . installation . type", scope),
-				annee_installation: ctx.get(
-					"ventilation . installation . annee installation",
-					scope,
-				),
-			},
-		}) * rut
-	);
-}
+const pvent = defineRule({
+	titre: "Puissance de l'auxiliaire de ventilation",
+	unite: "W",
+	source: { texte: "3CL-DPE 2021", sections: ["§5"] },
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/53" },
+	],
+	evaluate: ({ get }: Context, scope: Scope<InstallationMecanique>): number => {
+		const annee_installation = get(
+			"ventilation . installation . annee installation",
+			scope,
+		);
 
-function pvent(ctx: Context, scope: Scope): number | NonApplicable {
-	if (ctx.get("batiment . type") !== batiment.TypeBatiment.enum.immeuble)
-		return NonApplicable;
+		switch (scope.type) {
+			case TypeVentilation.vmc_simple_flux_autoreglable:
+			case TypeVentilation.vmc_simple_flux_hygroreglable_a:
+			case TypeVentilation.vmc_simple_flux_hygroreglable_gaz:
+			case TypeVentilation.vmc_simple_flux_hygroreglable_b:
+			case TypeVentilation.vmc_basse_pression_autoreglable:
+			case TypeVentilation.vmc_basse_pression_hygroreglable_a:
+			case TypeVentilation.vmc_basse_pression_hygroreglable_b:
+			case TypeVentilation.ventilation_mecanique_insufflation:
+				return annee_installation <= 2012 ? 0.46 : 0.25;
+			case TypeVentilation.vmc_double_flux:
+			case TypeVentilation.puits_climatique:
+				return annee_installation <= 2012 ? 1.1 : 0.6;
+			case TypeVentilation.ventilation_hybride:
+			case TypeVentilation.ventilation_hybride_entrees_air_hygroreglables:
+				return 0.46;
+			case TypeVentilation.ventilation_mecanique_conduit:
+				return 0;
+		}
+	},
+});
 
-	return valeurForfaitaire({
-		ctx: ctx,
-		table: "ventilation . pvent",
-		valeur: "pvent",
-		criteres: {
-			type: ctx.get("ventilation . installation . type", scope),
-			annee_installation: ctx.get(
-				"ventilation . installation . annee installation",
-				scope,
-			),
-		},
-	});
-}
+const rut = defineRule({
+	titre: "Ratio du temps d'utilisation du mode mécanique",
+	source: { texte: "3CL-DPE 2021", sections: ["§5"] },
+	evaluate: (ctx: Context, scope: Scope<InstallationMecanique>): number => {
+		switch (scope.type) {
+			case TypeVentilation.ventilation_hybride:
+			case TypeVentilation.ventilation_hybride_entrees_air_hygroreglables:
+				return scope.installation_collective ? 0.167 : 0.083;
+			default:
+				return 1;
+		}
+	},
+});
 
-function debits(
-	ctx: Context,
-	scope: Scope,
-): {
-	qvarep_conv: number;
-	qvasouf_conv: number;
-	smea_conv: number;
-} {
-	return valeurForfaitaire({
-		ctx: ctx,
-		table: "ventilation . debits",
-		criteres: {
-			type: ctx.get("ventilation . installation . type", scope),
-			installation_collective: ctx.get(
-				"ventilation . installation . collective",
-				scope,
-			),
-			annee_installation: ctx.get(
-				"ventilation . installation . annee installation",
-				scope,
-			),
-			echangeur_thermique: ctx.get(
-				"ventilation . installation . echangeur thermique",
-				scope,
-			),
-		},
-	});
-}
+const smea_conv = defineRule({
+	titre: "Somme des modules d'entrée d'air sous 20 Pa",
+	unite: "m³/(h.m²)",
+	source: { texte: "3CL-DPE 2021", sections: ["§4"] },
+	evaluate: (ctx: Context, scope: Scope): number => {
+		switch (scope.type) {
+			case TypeVentilation.vmc_simple_flux_hygroreglable_b:
+			case TypeVentilation.vmc_basse_pression_hygroreglable_b:
+				return 1.5;
+			case TypeVentilation.vmc_simple_flux_autoreglable:
+			case TypeVentilation.ventilation_mecanique_insufflation:
+			case TypeVentilation.vmc_simple_flux_hygroreglable_a:
+			case TypeVentilation.vmc_simple_flux_hygroreglable_gaz:
+			case TypeVentilation.vmc_basse_pression_autoreglable:
+			case TypeVentilation.vmc_basse_pression_hygroreglable_a:
+			case TypeVentilation.ventilation_hybride_entrees_air_hygroreglables:
+				return 2;
+			case TypeVentilation.ventilation_hybride:
+			case TypeVentilation.ventilation_naturelle_conduit_entrees_air_hygroreglables:
+				return 3;
+			case TypeVentilation.ventilation_mecanique_conduit:
+			case TypeVentilation.ventilation_entrees_air_hautes_basses:
+			case TypeVentilation.ventilation_naturelle_conduit:
+				return 4;
+			default:
+				return 0;
+		}
+	},
+});
 
-function smea_conv(ctx: Context, scope: Scope): number {
-	return ctx.get("ventilation . installation . debits", scope)["smea_conv"];
-}
+const qvarep_conv = defineRule({
+	titre: "Débit volumique conventionnel à reprendre",
+	unite: "m³/(h.m²)",
+	source: { texte: "3CL-DPE 2021", sections: ["§4"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		switch (scope.type) {
+			case TypeVentilation.ventilation_ouverture_fenetres:
+				return 1.2;
+			case TypeVentilation.ventilation_entrees_air_hautes_basses:
+			case TypeVentilation.ventilation_naturelle_conduit:
+			case TypeVentilation.ventilation_naturelle_conduit_entrees_air_hygroreglables:
+				return 2.23;
+		}
 
-function qvarep_conv(ctx: Context, scope: Scope): number {
-	return ctx.get("ventilation . installation . debits", scope)["qvarep_conv"];
-}
+		const annee_installation = get(
+			"ventilation . installation . annee installation",
+			scope,
+		);
 
-function qvasouf_conv(ctx: Context, scope: Scope): number {
-	return ctx.get("ventilation . installation . debits", scope)["qvasouf_conv"];
-}
+		switch (scope.type) {
+			case TypeVentilation.vmc_simple_flux_autoreglable:
+			case TypeVentilation.ventilation_mecanique_insufflation:
+				if (annee_installation < 1982) return 1.97;
+				else if (annee_installation <= 2000) return 1.65;
+				else if (annee_installation <= 2012) return 1.5;
+				else return 1.32;
+			case TypeVentilation.vmc_simple_flux_hygroreglable_a:
+				if (annee_installation <= 2000) return 1.5;
+				else if (annee_installation <= 2012) return 1.44;
+				else return 1.16;
+			case TypeVentilation.vmc_simple_flux_hygroreglable_gaz:
+				if (annee_installation <= 2000) return 1.59;
+				else if (annee_installation <= 2012) return 1.53;
+				else return 1.22;
+			case TypeVentilation.vmc_simple_flux_hygroreglable_b:
+				if (annee_installation <= 2000) return 1.36;
+				else if (annee_installation <= 2012) return 1.24;
+				else return 1.09;
+			case TypeVentilation.vmc_basse_pression_autoreglable:
+				return 1.97;
+			case TypeVentilation.vmc_basse_pression_hygroreglable_a:
+				return 1.3;
+			case TypeVentilation.vmc_basse_pression_hygroreglable_b:
+				return 1.24;
+			case TypeVentilation.vmc_double_flux:
+				if (!get("ventilation . installation . echangeur thermique", scope))
+					return annee_installation <= 2012 ? 1.65 : 1.32;
+				else if (scope.installation_collective)
+					return annee_installation <= 2012 ? 0.75 : 0.46;
+				else return annee_installation <= 2012 ? 0.6 : 0.26;
+			case TypeVentilation.ventilation_hybride:
+			case TypeVentilation.ventilation_hybride_entrees_air_hygroreglables:
+				if (annee_installation <= 2000) return 1.52;
+				else if (annee_installation <= 2012) return 1.33;
+				else return 1.17;
+			case TypeVentilation.ventilation_mecanique_conduit:
+				return annee_installation <= 2012 ? 2.24 : 1.97;
+			case TypeVentilation.puits_climatique:
+				return get("ventilation . installation . echangeur thermique", scope)
+					? annee_installation <= 2012
+						? 0.36
+						: 0.16
+					: annee_installation <= 2012
+						? 0.99
+						: 0.79;
+		}
+	},
+});
 
-function rdim(ctx: Context, scope: Scope): number {
-	const surface = ctx.get("ventilation . installation . surface", scope);
-	const surface_totale = ctx.get("ventilation . surface");
-	return surface_totale ? surface / surface_totale : 0;
-}
+const qvasouf_conv = defineRule({
+	titre: "Débit volumique conventionnel à souffler",
+	unite: "m³/(h.m²)",
+	source: { texte: "3CL-DPE 2021", sections: ["§4"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		switch (scope.type) {
+			case TypeVentilation.ventilation_ouverture_fenetres:
+			case TypeVentilation.vmc_double_flux:
+			case TypeVentilation.puits_climatique:
+				return get("ventilation . installation . qvarep conv", scope);
+			default:
+				return 0;
+		}
+	},
+});
 
-function type(
-	ctx: Context,
-	scope: Scope,
-): ventilation.installation.TypeVentilation {
-	return scope.type;
-}
+const rdim = defineRule({
+	titre: "Ratio de dimensionnement",
+	source: { texte: "3CL-DPE 2021", sections: ["§4"] },
+	evaluate: ({ get }: Context, { surface }: Scope): number =>
+		surface / get("ventilation . surface"),
+});
 
-function surface(ctx: Context, scope: Scope): number {
-	return scope.surface;
-}
+const annee_installation = defineRule({
+	titre: "Année d'installation",
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/55" },
+	],
+	evaluate: (
+		{ situation }: Context,
+		scope: Scope<InstallationMecanique>,
+	): number =>
+		scope.annee_installation ?? situation.batiment.annee_construction,
+});
 
-function annee_installation(
-	ctx: Context,
-	scope: Scope,
-): number | NonApplicable {
-	return scope.annee_installation ?? ctx.get("batiment . annee construction");
-}
-
-function echangeur_thermique(ctx: Context, scope: Scope): boolean {
-	return scope.echangeur_thermique ?? false;
-}
-
-function collective(ctx: Context, scope: Scope): boolean {
-	return scope.installation_collective ?? false;
-}
+const echangeur_thermique = defineRule({
+	titre: "Présence d'un échangeur thermique",
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/55" },
+	],
+	evaluate: (
+		ctx: Context,
+		scope: Scope<PuitsClimatique | VMCDoubleFlux>,
+	): boolean => scope.echangeur_thermique ?? false,
+});
 
 export default {
+	"ventilation . installation": installation,
+	"ventilation . installation . cef": cef,
+	"ventilation . installation . cep": cep,
+	"ventilation . installation . eges": eges,
 	"ventilation . installation . consommations": consommations,
 	"ventilation . installation . caux": caux,
-	"ventilation . installation . hvent": hvent,
 	"ventilation . installation . rut": rut,
 	"ventilation . installation . pvent": pvent,
 	"ventilation . installation . pvent moy": pvent_moy,
-	"ventilation . installation . debits": debits,
 	"ventilation . installation . smea conv": smea_conv,
 	"ventilation . installation . qvarep conv": qvarep_conv,
 	"ventilation . installation . qvasouf conv": qvasouf_conv,
 	"ventilation . installation . rdim": rdim,
-	"ventilation . installation . type": type,
-	"ventilation . installation . surface": surface,
 	"ventilation . installation . annee installation": annee_installation,
 	"ventilation . installation . echangeur thermique": echangeur_thermique,
-	"ventilation . installation . collective": collective,
 };

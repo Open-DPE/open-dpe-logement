@@ -3,6 +3,7 @@
 // Ne pas modifier manuellement — relancer scripts/generate-enums.mjs
 
 import * as z from "zod";
+
 /**
  * "0.1": "version de développement"
  * "1.0": "version initiale audit"

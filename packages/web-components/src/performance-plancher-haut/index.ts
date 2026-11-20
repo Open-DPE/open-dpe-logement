@@ -1,20 +1,14 @@
-import { enveloppe } from "@open-dpe-logement/schemas";
+import { Configuration } from "@open-dpe-logement/schemas/enveloppe/plancher-haut";
 import { PERFORMANCE_COLORS } from "../shared/colors";
 import { define, BasePerformance } from "../shared/components.js";
 
-type ConfigurationPlancherHaut =
-	enveloppe.plancherHaut.ConfigurationPlancherHaut;
-const ConfigurationPlancherHaut =
-	enveloppe.plancherHaut.ConfigurationPlancherHaut;
+const THRESHOLDS: Record<Configuration, [number, number, number]> = {
+	[Configuration.plancher]: [0.15, 0.2, 0.3],
+	[Configuration.rampants]: [0.18, 0.25, 0.35],
+	[Configuration.terrasse]: [0.25, 0.45, 0.65],
+};
 
-const THRESHOLDS: Record<ConfigurationPlancherHaut, [number, number, number]> =
-	{
-		[ConfigurationPlancherHaut.enum.plancher]: [0.15, 0.2, 0.3],
-		[ConfigurationPlancherHaut.enum.rampants]: [0.18, 0.25, 0.35],
-		[ConfigurationPlancherHaut.enum.terrasse]: [0.25, 0.45, 0.65],
-	};
-
-function getColor(configuration: ConfigurationPlancherHaut, u: number): string {
+function getColor(configuration: Configuration, u: number): string {
 	const [t1, t2, t3] = THRESHOLDS[configuration];
 	if (u <= t1) return PERFORMANCE_COLORS["A"];
 	if (u <= t2) return PERFORMANCE_COLORS["B"];
@@ -29,7 +23,7 @@ export class PerformancePlancherHaut extends BasePerformance {
 		const u = Number(this.getAttribute("u"));
 		const configuration = this.getAttribute(
 			"configuration",
-		) as ConfigurationPlancherHaut | null;
+		) as Configuration | null;
 
 		if (Number.isNaN(u)) {
 			console.warn(`PerformancePlancherHaut: Invalid u value: ${u}`);
@@ -37,7 +31,7 @@ export class PerformancePlancherHaut extends BasePerformance {
 		}
 		if (
 			configuration === null ||
-			!ConfigurationPlancherHaut.options.includes(configuration)
+			!Object.values(Configuration).includes(configuration)
 		) {
 			console.warn(`PerformancePlancherHaut: Invalid configuration attribute`);
 			return null;

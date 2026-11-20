@@ -1,318 +1,372 @@
-import { type Context } from "../../core.js";
-import { NonApplicable, enveloppe } from "../common.js";
-import {
-	estApplicable,
-	maximum,
-	valeurForfaitaire,
-} from "../../mecanisms/index.js";
+import * as s from "@open-dpe-logement/schemas/enveloppe";
+import { type Context } from "../../context.js";
+import { defineRule } from "../rule.js";
+import { Methode } from "@open-dpe-logement/schemas/diagnostic";
+import tables from "../../tables/index.js";
+import { NonApplicable } from "../../types.js";
 
-type Scope = enveloppe.pontThermique.PontThermique;
+export type Scope<T extends PontThermique = PontThermique> = T;
 
-function pt(ctx: Context, scope: Scope): number {
-	const kpt = ctx.get("enveloppe . pont thermique . kpt", scope);
-	const c = ctx.get("enveloppe . pont thermique . c", scope);
-	const l = ctx.get("enveloppe . pont thermique . longueur", scope);
-	return kpt * l + c;
-}
+type PontThermique = s.pontThermique.PontThermique;
+type PontThermiquePlancherBasMur = s.pontThermique.PontThermiquePlancherBasMur;
+type PontThermiquePlancherHautMur =
+	s.pontThermique.PontThermiquePlancherHautMur;
+type PontThermiqueBaieMur = s.pontThermique.PontThermiqueBaieMur;
+type PontThermiquePorteMur = s.pontThermique.PontThermiquePorteMur;
 
-function c(ctx: Context, scope: Scope): number {
-	return scope.liaison.pont_thermique_partiel ? 0.5 : 1;
-}
+type Paroi =
+	| s.mur.Mur
+	| s.plancherBas.PlancherBas
+	| s.plancherHaut.PlancherHaut
+	| s.baie.Baie
+	| s.porte.Porte;
 
-function kpt(ctx: Context, scope: Scope): number {
-	const baie = ctx.get("enveloppe . pont thermique . baie", scope);
+const typesLnc = s.localNonChauffe.TypeLocalNonChauffe;
 
-	if (estApplicable(baie)) {
-		switch (ctx.get("enveloppe . baie . type", baie)) {
-			case enveloppe.baie.TypeBaie.enum.brique_verre_creuse:
-			case enveloppe.baie.TypeBaie.enum.brique_verre_pleine:
-			case enveloppe.baie.TypeBaie.enum.polycarbonate:
-				return 0;
-		}
-	}
+const pont_thermique = defineRule({
+	titre: "Données calculées du pont thermique",
+	evaluate: (
+		{ get }: Context,
+		scope: Scope,
+	): {
+		pt: number;
+		c: number;
+		kpt: number;
+		lpt: number;
+		negligeable: boolean;
+		isolation_mur: Isolation;
+		isolation_plancher_haut: Isolation | NonApplicable;
+		isolation_plancher_bas: Isolation | NonApplicable;
+		largeur_dormant: 5 | 10 | NonApplicable;
+		retour_isolant: boolean | NonApplicable;
+	} => ({
+		pt: get("enveloppe . pont thermique . pt", scope),
+		c: get("enveloppe . pont thermique . c", scope),
+		kpt: get("enveloppe . pont thermique . kpt", scope),
+		lpt: get("enveloppe . pont thermique . lpt", scope),
+		negligeable: get("enveloppe . pont thermique . negligeable", scope),
+		isolation_mur: get("enveloppe . pont thermique . isolation mur", scope),
+		isolation_plancher_haut: s.pontThermique.isPontThermiquePlancherHautMur(
+			scope,
+		)
+			? get("enveloppe . pont thermique . isolation plancher haut", scope)
+			: NonApplicable,
+		isolation_plancher_bas: s.pontThermique.isPontThermiquePlancherBasMur(scope)
+			? get("enveloppe . pont thermique . isolation plancher bas", scope)
+			: NonApplicable,
+		largeur_dormant:
+			s.pontThermique.isPontThermiqueBaieMur(scope) ||
+			s.pontThermique.isPontThermiquePorteMur(scope)
+				? get("enveloppe . pont thermique . largeur dormant", scope)
+				: NonApplicable,
+		retour_isolant:
+			s.pontThermique.isPontThermiqueBaieMur(scope) ||
+			s.pontThermique.isPontThermiquePorteMur(scope)
+				? get("enveloppe . pont thermique . retour isolant", scope)
+				: NonApplicable,
+	}),
+});
 
-	return (
-		ctx.get("enveloppe . pont thermique . kpt saisi", scope) ||
-		valeurForfaitaire({
-			ctx: ctx,
-			table: "enveloppe . pont thermique . kpt",
-			valeur: "kpt",
-			criteres: {
-				type: ctx.get("enveloppe . pont thermique . type", scope),
-				isolation_mur: ctx.get(
-					"enveloppe . pont thermique . isolation mur",
-					scope,
-				),
-				type_isolation_mur: ctx.get(
-					"enveloppe . pont thermique . type isolation mur",
-					scope,
-				),
-				isolation_plancher: ctx.get(
-					"enveloppe . pont thermique . isolation plancher",
-					scope,
-				),
-				type_isolation_plancher: ctx.get(
-					"enveloppe . pont thermique . type isolation plancher",
-					scope,
-				),
-				retour_isolation: ctx.get(
-					"enveloppe . pont thermique . retour isolation",
-					scope,
-				),
-				largeur_dormant: ctx.get(
-					"enveloppe . pont thermique . largeur dormant",
-					scope,
-				),
-				type_pose_menuiserie: ctx.get(
-					"enveloppe . pont thermique . type pose menuiserie",
-					scope,
-				),
-			},
-		})
-	);
-}
+const pt = defineRule({
+	titre: "Déperditions thermiques du pont thermique",
+	unite: "W/K",
+	source: { texte: "3CL-DPE 2021", sections: ["§3"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		if (get("enveloppe . pont thermique . negligeable", scope)) return 0;
+		const l = get("enveloppe . pont thermique . lpt", scope);
+		const k = get("enveloppe . pont thermique . kpt", scope);
+		const c = get("enveloppe . pont thermique . c", scope);
+		return k * l * c;
+	},
+});
 
-function type(ctx: Context, scope: Scope): enveloppe.pontThermique.TypeLiaison {
-	return scope.liaison.type;
-}
+const negligeable = defineRule({
+	titre: "Pont thermique négligeable",
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/62" },
+	],
+	evaluate: ({ get }: Context, scope: Scope): boolean => {
+		const circulationNegligeable = (paroi: Paroi): boolean => {
+			switch (paroi.position.local_non_chauffe?.type) {
+				case typesLnc.circulation_avec_bouche_ou_gaine_desenfumage_ouverte:
+				case typesLnc.circulation_avec_ouverture_exterieure:
+				case typesLnc.circulation_sans_ouverture_exterieure:
+					return true;
+			}
+			return false;
+		};
 
-function longueur(ctx: Context, scope: Scope): number {
-	return scope.longueur;
-}
+		switch (scope.type) {
+			case s.pontThermique.TypePontThermique.refend_mur:
+			case s.pontThermique.TypePontThermique.plancher_intermediaire_mur:
+				return circulationNegligeable(scope.mur);
 
-function kpt_saisi(ctx: Context, scope: Scope): number | null {
-	return scope.kpt;
-}
-
-function isolation_mur(ctx: Context, scope: Scope): boolean {
-	const mur = ctx.get("enveloppe . pont thermique . mur", scope);
-	return (
-		ctx.get("enveloppe . mur . isolation", mur) ??
-		ctx.get("enveloppe . mur . annee construction", mur) >= 1975
-	);
-}
-
-function type_isolation_mur(
-	ctx: Context,
-	scope: Scope,
-): enveloppe.common.TypeIsolation | NonApplicable {
-	if (!ctx.get("enveloppe . pont thermique . isolation mur", scope))
-		return NonApplicable;
-
-	const type_isolation = ctx.get(
-		"enveloppe . mur . isolation . type",
-		ctx.get("enveloppe . pont thermique . mur", scope),
-	);
-	return estApplicable(type_isolation) && type_isolation
-		? type_isolation
-		: enveloppe.common.TypeIsolation.enum.iti;
-}
-
-function isolation_plancher(
-	ctx: Context,
-	scope: Scope,
-): boolean | NonApplicable {
-	let plancher:
-		| enveloppe.plancherBas.PlancherBas
-		| enveloppe.plancherHaut.PlancherHaut
-		| NonApplicable;
-
-	plancher = ctx.get("enveloppe . pont thermique . plancher bas", scope);
-
-	if (estApplicable(plancher)) {
-		const isolation = ctx.get("enveloppe . plancher bas . isolation", plancher);
-
-		if (null !== isolation) return isolation;
-
-		switch (ctx.get("enveloppe . plancher bas . mitoyennete", plancher)) {
-			case enveloppe.common.Mitoyennete.enum.terre_plein:
+			case s.pontThermique.TypePontThermique.plancher_bas_mur:
+			case s.pontThermique.TypePontThermique.plancher_haut_mur:
+			case s.pontThermique.TypePontThermique.porte_mur:
 				return (
-					ctx.get("enveloppe . plancher bas . annee construction", plancher) >=
-					2001
+					circulationNegligeable(scope.mur) ||
+					circulationNegligeable(scope.paroi)
 				);
+
+			case s.pontThermique.TypePontThermique.baie_mur: {
+				return (
+					circulationNegligeable(scope.mur) ||
+					circulationNegligeable(scope.paroi) ||
+					s.baie.isBriqueVerre(scope.paroi)
+				);
+			}
+		}
+	},
+});
+
+const c = defineRule({
+	titre: "Coefficient de prise en compte des ponts thermiques partiels",
+	source: { texte: "3CL-DPE 2021", sections: ["§3.4.2", "§3.4.4"] },
+	evaluate: (ctx: Context, scope: Scope): number => {
+		switch (scope.type) {
+			case s.pontThermique.TypePontThermique.plancher_intermediaire_mur:
+			case s.pontThermique.TypePontThermique.refend_mur:
+				return scope.pont_thermique_partiel ? 0.5 : 1;
 			default:
-				return false;
+				return 1;
 		}
-	}
+	},
+});
 
-	plancher = ctx.get("enveloppe . pont thermique . plancher haut", scope);
+const kpt = defineRule({
+	titre: "Valeur du pont thermique",
+	unite: "W/(m·K)",
+	source: { texte: "3CL-DPE 2021", sections: ["§3.4"] },
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/63" },
+	],
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		if (scope.kpt) return scope.kpt;
 
-	if (estApplicable(plancher)) {
-		const isolation = ctx.get(
-			"enveloppe . plancher haut . isolation",
-			plancher,
+		const type_liaison = scope.type;
+		const isolation_mur = get(
+			"enveloppe . pont thermique . isolation mur",
+			scope,
 		);
-		if (null !== isolation) return isolation;
-		return (
-			ctx.get("enveloppe . plancher haut . annee construction", plancher) >=
-			1975
+		switch (type_liaison) {
+			case s.pontThermique.TypePontThermique.plancher_bas_mur:
+				return tables["enveloppe . kpt"].get({
+					type_liaison,
+					isolation_mur,
+					isolation_plancher: get(
+						"enveloppe . pont thermique . isolation plancher bas",
+						scope,
+					),
+				});
+			case s.pontThermique.TypePontThermique.plancher_haut_mur:
+				return tables["enveloppe . kpt"].get({
+					type_liaison,
+					isolation_mur,
+					isolation_plancher: get(
+						"enveloppe . pont thermique . isolation plancher haut",
+						scope,
+					),
+				});
+			case s.pontThermique.TypePontThermique.refend_mur:
+			case s.pontThermique.TypePontThermique.plancher_intermediaire_mur:
+				return tables["enveloppe . kpt"].get({ type_liaison, isolation_mur });
+
+			case s.pontThermique.TypePontThermique.baie_mur:
+			case s.pontThermique.TypePontThermique.porte_mur:
+				return tables["enveloppe . kpt"].get({
+					type_liaison,
+					isolation_mur,
+					type_pose: scope.paroi.position.type_pose,
+					largeur_dormant: get(
+						"enveloppe . pont thermique . largeur dormant",
+						scope,
+					),
+					retour_isolant: get(
+						"enveloppe . pont thermique . retour isolant",
+						scope,
+					),
+				});
+		}
+	},
+});
+
+const lpt = defineRule({
+	titre: "Longueur du pont thermique",
+	unite: "m",
+	source: { texte: "3CL-DPE 2021", sections: ["§3.4"] },
+	evaluate: ({ get, situation }: Context, scope: Scope): number => {
+		if (!s.pontThermique.isPontThermiqueRefendMur(scope)) return scope.longueur;
+
+		switch (get("diagnostic . methode")) {
+			case Methode.maison:
+			case Methode.appartement:
+				return scope.longueur;
+			case Methode.immeuble: {
+				const hsp = get("diagnostic . hsp");
+				const nblgt = situation.batiment.logements;
+				const niv = situation.batiment.niveaux;
+				const ldefaut = 2 * hsp * (nblgt - niv);
+				const somme = situation.enveloppe.ponts_thermiques
+					.filter((item) => s.pontThermique.isPontThermiqueRefendMur(item))
+					.reduce((acc, item) => acc + item.longueur, 0);
+
+				return scope.longueur * (ldefaut / somme);
+			}
+		}
+	},
+});
+
+type Isolation = s.paroi.TypeIsolation | false;
+
+const isolation_mur = defineRule({
+	titre: "Type d'isolation du mur",
+	source: { texte: "3CL-DPE 2021", sections: ["§3.4"] },
+	evaluate: ({ get }: Context, { mur }: PontThermique): Isolation => {
+		const itr = mur.composants.some((composant) => {
+			switch (composant.materiau) {
+				case s.mur.Materiau.ossature_bois_avec_remplissage_isolant:
+				case s.mur.Materiau.ossature_bois_avec_remplissage_tout_venant:
+				case s.mur.Materiau.ossature_bois_sans_remplissage:
+					return true;
+				default:
+					return false;
+			}
+		})
+			? s.paroi.TypeIsolation.itr
+			: false;
+
+		if (false === mur.isolation.etat) return itr;
+
+		if (mur.isolation.etat) {
+			if (null === mur.isolation.type)
+				return itr ? s.paroi.TypeIsolation.itr_iti : s.paroi.TypeIsolation.iti;
+
+			switch (mur.isolation.type) {
+				case s.paroi.TypeIsolation.iti:
+					return itr ? s.paroi.TypeIsolation.itr_iti : mur.isolation.type;
+				case s.paroi.TypeIsolation.ite:
+					return itr ? s.paroi.TypeIsolation.itr_ite : mur.isolation.type;
+				case s.paroi.TypeIsolation.iti_ite:
+					return itr ? s.paroi.TypeIsolation.itr_iti_ite : mur.isolation.type;
+				default:
+					return mur.isolation.type;
+			}
+		}
+
+		if (get("enveloppe . mur . annee construction", mur) < 1975) return itr;
+
+		return itr ? s.paroi.TypeIsolation.itr_iti : s.paroi.TypeIsolation.iti;
+	},
+});
+
+const isolation_ph = defineRule({
+	titre: "Isolation du plancher haut",
+	source: { texte: "3CL-DPE 2021", sections: ["§3.4"] },
+	evaluate: (
+		{ get }: Context,
+		{ paroi }: PontThermiquePlancherHautMur,
+	): Isolation => {
+		if (false === paroi.isolation.etat) return false;
+		if (paroi.isolation.etat)
+			return paroi.isolation.type ?? s.paroi.TypeIsolation.ite;
+
+		return get("enveloppe . plancher haut . annee construction", paroi) >= 1975
+			? s.paroi.TypeIsolation.ite
+			: false;
+	},
+});
+
+const isolation_pb = defineRule({
+	titre: "Isolation du plancher bas",
+	source: { texte: "3CL-DPE 2021", sections: ["§3.4"] },
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/61" },
+	],
+	evaluate: (
+		{ get }: Context,
+		{ paroi }: Scope<PontThermiquePlancherBasMur>,
+	): Isolation => {
+		if (false === paroi.isolation.etat) return false;
+		if (paroi.isolation.etat)
+			return paroi.isolation.type ?? s.paroi.TypeIsolation.ite;
+
+		switch (paroi.position.mitoyennete) {
+			case s.paroi.Mitoyennete.terre_plein:
+				return get("enveloppe . plancher bas . annee construction", paroi) >=
+					2001
+					? s.paroi.TypeIsolation.ite
+					: false;
+			default:
+				return get("enveloppe . plancher bas . annee construction", paroi) >=
+					1975
+					? s.paroi.TypeIsolation.ite
+					: false;
+		}
+	},
+});
+
+const largeur_dormant = defineRule({
+	titre: "Largeur du dormant",
+	unite: "cm",
+	source: { texte: "3CL-DPE 2021", sections: ["§3.4.5"] },
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/55" },
+	],
+	evaluate: (
+		{ get }: Context,
+		scope: Scope<PontThermiqueBaieMur | PontThermiquePorteMur>,
+	): 5 | 10 => {
+		const fn = (val: number | null): 5 | 10 => (val && val > 7.5 ? 10 : 5);
+
+		if (s.pontThermique.isPontThermiquePorteMur(scope)) {
+			return fn(scope.paroi.menuiserie.largeur_dormant);
+		}
+
+		const { paroi } = scope;
+		const lp = fn(
+			"menuiserie" in paroi ? paroi.menuiserie.largeur_dormant : null,
 		);
-	}
-	return NonApplicable;
-}
 
-function type_isolation_plancher(
-	ctx: Context,
-	scope: Scope,
-): enveloppe.common.TypeIsolation | NonApplicable {
-	if (!ctx.get("enveloppe . pont thermique . isolation plancher", scope))
-		return NonApplicable;
+		const double_fenetre = get("enveloppe . baie . double fenetre", paroi);
 
-	let plancher:
-		| enveloppe.plancherBas.PlancherBas
-		| enveloppe.plancherHaut.PlancherHaut
-		| NonApplicable;
-
-	let type_isolation: enveloppe.common.TypeIsolation | null | NonApplicable =
-		null;
-
-	plancher = ctx.get("enveloppe . pont thermique . plancher bas", scope);
-	if (estApplicable(plancher))
-		type_isolation = ctx.get(
-			"enveloppe . plancher bas . isolation . type",
-			plancher,
-		);
-
-	plancher = ctx.get("enveloppe . pont thermique . plancher haut", scope);
-	if (estApplicable(plancher))
-		type_isolation = ctx.get(
-			"enveloppe . plancher haut . isolation . type",
-			plancher,
-		);
-
-	return type_isolation && estApplicable(type_isolation)
-		? type_isolation
-		: enveloppe.common.TypeIsolation.enum.ite;
-}
-
-function type_pose_menuiserie(
-	ctx: Context,
-	scope: Scope,
-): enveloppe.common.TypePose | NonApplicable {
-	const baie = ctx.get("enveloppe . pont thermique . baie", scope);
-	const porte = ctx.get("enveloppe . pont thermique . porte", scope);
-
-	if (estApplicable(baie)) return ctx.get("enveloppe . baie . type pose", baie);
-	if (estApplicable(porte))
-		return ctx.get("enveloppe . porte . type pose", porte);
-
-	return NonApplicable;
-}
-
-function largeur_dormant(ctx: Context, scope: Scope): number | NonApplicable {
-	const baie = ctx.get("enveloppe . pont thermique . baie", scope);
-	const porte = ctx.get("enveloppe . pont thermique . porte", scope);
-
-	if (estApplicable(baie)) {
-		const double_fenetre = ctx.get("enveloppe . baie . double fenetre", baie);
-		return double_fenetre
-			? maximum(
-					ctx.get("enveloppe . baie . largeur dormant", baie),
-					ctx.get("enveloppe . baie . largeur dormant", double_fenetre),
-				)
-			: ctx.get("enveloppe . baie . largeur dormant", baie);
-	}
-	if (estApplicable(porte))
-		return ctx.get("enveloppe . porte . largeur dormant", porte);
-
-	return NonApplicable;
-}
-
-function retour_isolation(ctx: Context, scope: Scope): boolean | NonApplicable {
-	const baie = ctx.get("enveloppe . pont thermique . baie", scope);
-	const porte = ctx.get("enveloppe . pont thermique . porte", scope);
-
-	if (estApplicable(baie))
-		return ctx.get("enveloppe . baie . retour isolation", baie);
-	if (estApplicable(porte))
-		return ctx.get("enveloppe . porte . retour isolation", porte);
-
-	return NonApplicable;
-}
-
-function mur(ctx: Context, scope: Scope): enveloppe.mur.Mur {
-	return enveloppe.findMur(scope.liaison.mur_id, ctx.situation.enveloppe);
-}
-
-function plancher_bas(
-	ctx: Context,
-	scope: Scope,
-): enveloppe.plancherBas.PlancherBas | NonApplicable {
-	switch (scope.liaison.type) {
-		case enveloppe.pontThermique.TypeLiaison.enum.plancher_bas_mur: {
-			return enveloppe.findPlancherBas(
-				scope.liaison.plancher_id,
-				ctx.situation.enveloppe,
+		if (double_fenetre) {
+			const lp_double_fenetre = fn(
+				"menuiserie" in double_fenetre
+					? double_fenetre.menuiserie.largeur_dormant
+					: null,
 			);
+			return lp_double_fenetre > lp ? lp_double_fenetre : lp;
 		}
-		default:
-			return NonApplicable;
-	}
-}
+		return lp;
+	},
+});
 
-function plancher_haut(
-	ctx: Context,
-	scope: Scope,
-): enveloppe.plancherHaut.PlancherHaut | NonApplicable {
-	switch (scope.liaison.type) {
-		case enveloppe.pontThermique.TypeLiaison.enum.plancher_haut_mur: {
-			return enveloppe.findPlancherHaut(
-				scope.liaison.plancher_id,
-				ctx.situation.enveloppe,
-			);
-		}
-		default:
-			return NonApplicable;
-	}
-}
-
-function baie(ctx: Context, scope: Scope): enveloppe.baie.Baie | NonApplicable {
-	switch (scope.liaison.type) {
-		case enveloppe.pontThermique.TypeLiaison.enum.baie_mur: {
-			return enveloppe.findBaie(
-				scope.liaison.ouverture_id,
-				ctx.situation.enveloppe,
-			);
-		}
-		default:
-			return NonApplicable;
-	}
-}
-
-function porte(
-	ctx: Context,
-	scope: Scope,
-): enveloppe.porte.Porte | NonApplicable {
-	switch (scope.liaison.type) {
-		case enveloppe.pontThermique.TypeLiaison.enum.porte_mur: {
-			return enveloppe.findPorte(
-				scope.liaison.ouverture_id,
-				ctx.situation.enveloppe,
-			);
-		}
-		default:
-			return NonApplicable;
-	}
-}
+const retour_isolant = defineRule({
+	titre: "Présence d'un retour d'isolant",
+	source: { texte: "3CL-DPE 2021", sections: ["§3.4.5"] },
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/55" },
+	],
+	evaluate: (
+		ctx: Context,
+		{ paroi }: Scope<PontThermiqueBaieMur | PontThermiquePorteMur>,
+	): boolean =>
+		"menuiserie" in paroi && paroi.menuiserie.retour_isolation
+			? paroi.menuiserie.retour_isolation
+			: false,
+});
 
 export default {
+	"enveloppe . pont thermique": pont_thermique,
 	"enveloppe . pont thermique . pt": pt,
 	"enveloppe . pont thermique . c": c,
 	"enveloppe . pont thermique . kpt": kpt,
-	"enveloppe . pont thermique . type": type,
-	"enveloppe . pont thermique . longueur": longueur,
-	"enveloppe . pont thermique . kpt saisi": kpt_saisi,
+	"enveloppe . pont thermique . lpt": lpt,
+	"enveloppe . pont thermique . negligeable": negligeable,
 	"enveloppe . pont thermique . isolation mur": isolation_mur,
-	"enveloppe . pont thermique . type isolation mur": type_isolation_mur,
-	"enveloppe . pont thermique . isolation plancher": isolation_plancher,
-	"enveloppe . pont thermique . type isolation plancher":
-		type_isolation_plancher,
-	"enveloppe . pont thermique . type pose menuiserie": type_pose_menuiserie,
+	"enveloppe . pont thermique . isolation plancher haut": isolation_ph,
+	"enveloppe . pont thermique . isolation plancher bas": isolation_pb,
 	"enveloppe . pont thermique . largeur dormant": largeur_dormant,
-	"enveloppe . pont thermique . retour isolation": retour_isolation,
-	"enveloppe . pont thermique . mur": mur,
-	"enveloppe . pont thermique . plancher bas": plancher_bas,
-	"enveloppe . pont thermique . plancher haut": plancher_haut,
-	"enveloppe . pont thermique . baie": baie,
-	"enveloppe . pont thermique . porte": porte,
+	"enveloppe . pont thermique . retour isolant": retour_isolant,
 };

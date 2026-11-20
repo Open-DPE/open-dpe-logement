@@ -1,6 +1,6 @@
 import * as z from "zod";
 import type { Context } from "../context.js";
-import { type Override } from "../utils.js";
+import type { Override, EnumValues } from "../utils.js";
 import { ParseError, capture, checkReferences, parseAll } from "../issues.js";
 
 import { type Niveau, NiveauSchema } from "./enveloppe.niveau.js";
@@ -33,16 +33,32 @@ import {
 	parsePontThermique,
 } from "./enveloppe.pont-thermique.js";
 
+export const ConfortEte = {
+	bon: "bon",
+	moyen: "moyen",
+	insuffisant: "insuffisant",
+} as const;
+
+export type ConfortEte = EnumValues<typeof ConfortEte>;
+
+export const Inertie = {
+	tres_lourde: "tres_lourde",
+	lourde: "lourde",
+	moyenne: "moyenne",
+	legere: "legere",
+} as const;
+
+export type Inertie = EnumValues<typeof Inertie>;
+
 export const EnveloppeSchema = z.object({
+	brasseurs_air: z.boolean().meta({ title: "Présence de brasseurs d'air" }),
 	exposition_multiple: z
 		.boolean()
 		.meta({ title: "Exposition au vent de plusieurs façades" }),
-	q4pa_conv: z
-		.number()
-		.positive()
-		.nullable()
-		.meta({ title: "Perméabilité sous 4Pa", unit: "m³/(h.m²)" }),
-	brasseurs_air: z.boolean().meta({ title: "Présence de brasseurs d'air" }),
+	q4pa_conv: z.number().positive().nullable().meta({
+		title: "Perméabilité sous 4Pa connue et justifiée",
+		unit: "m³/(h.m²)",
+	}),
 	niveaux: z.array(NiveauSchema).min(1).meta({ title: "Niveaux" }),
 	locaux_non_chauffes: z
 		.array(LocalNonChauffeSchema)
@@ -59,7 +75,7 @@ export const EnveloppeSchema = z.object({
 		.meta({ title: "Ponts thermiques" }),
 });
 
-type EnveloppeSchema = z.infer<typeof EnveloppeSchema>;
+export type EnveloppeSchema = z.infer<typeof EnveloppeSchema>;
 
 export type Enveloppe = Override<
 	EnveloppeSchema,

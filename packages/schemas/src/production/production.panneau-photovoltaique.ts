@@ -1,27 +1,26 @@
 import * as z from "zod";
-import { reference, description, inclinaison } from "../utils.js";
+import { type EnumValues } from "../utils.js";
+import { reference, description, inclinaison } from "../common/common.js";
 
-export const Orientation = z
-	.enum({
-		nord: "nord",
-		sud: "sud",
-		est: "est",
-		ouest: "ouest",
-		nord_est: "nord_est",
-		sud_est: "sud_est",
-		nord_ouest: "nord_ouest",
-		sud_ouest: "sud_ouest",
-	})
-	.meta({ title: "Orientation" });
+export const Orientation = {
+	nord: "nord",
+	sud: "sud",
+	est: "est",
+	ouest: "ouest",
+	nord_est: "nord_est",
+	sud_est: "sud_est",
+	nord_ouest: "nord_ouest",
+	sud_ouest: "sud_ouest",
+} as const;
 
-export type Orientation = z.infer<typeof Orientation>;
+export type Orientation = EnumValues<typeof Orientation>;
 
 export const PanneauPhotovoltaiqueSchema = z
 	.object({
 		reference,
 		description,
 		inclinaison,
-		orientation: Orientation,
+		orientation: z.enum(Orientation).meta({ title: "Orientation" }),
 		modules: z
 			.number()
 			.int()
@@ -39,4 +38,8 @@ export const PanneauPhotovoltaiqueSchema = z
 	})
 	.meta({ title: "Panneau Photovoltaique" });
 
-export type PanneauPhotovoltaique = z.infer<typeof PanneauPhotovoltaiqueSchema>;
+export type PanneauPhotovoltaiqueSchema = z.infer<
+	typeof PanneauPhotovoltaiqueSchema
+>;
+
+export type PanneauPhotovoltaique = PanneauPhotovoltaiqueSchema;

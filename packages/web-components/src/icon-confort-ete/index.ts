@@ -1,4 +1,4 @@
-import * as models from "@open-dpe-logement/schemas";
+import { ConfortEte } from "@open-dpe-logement/schemas/enveloppe";
 import { define, DynamicIcon } from "../shared/components.js";
 
 const BON = `
@@ -22,9 +22,9 @@ const INSUFFISANT = `
 
 export class IconConfortEte extends DynamicIcon {
 	protected registry: Record<string, string> = {
-		[models.diagnostic.ConfortEte.enum.bon]: BON,
-		[models.diagnostic.ConfortEte.enum.moyen]: MOYEN,
-		[models.diagnostic.ConfortEte.enum.insuffisant]: INSUFFISANT,
+		[ConfortEte.bon]: BON,
+		[ConfortEte.moyen]: MOYEN,
+		[ConfortEte.insuffisant]: INSUFFISANT,
 	};
 }
 

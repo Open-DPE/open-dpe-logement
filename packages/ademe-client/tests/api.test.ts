@@ -1,11 +1,11 @@
-import { isScopeError } from "@open-dpe-logement/common";
+import { isScopeError } from "@open-dpe-logement/utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { HttpError, fetchDPEAudit } from "../src/index.js";
+import { PackageError, fetchXML } from "../src/index.js";
 
 /**
- * Couche HTTP de `fetchDPEAudit` : requête émise, interprétation des réponses
- * d'erreur de l'API et erreurs de transport. `fetchDPEAudit` ne lève jamais :
- * toute erreur est retournée sous forme de `Failure` (`HttpError`).
+ * Couche HTTP de `fetchXML` : requête émise, interprétation des réponses
+ * d'erreur de l'API et erreurs de transport. `fetchXML` ne lève jamais :
+ * toute erreur est retournée sous forme de `Failure` (`PackageError`).
  */
 
 const options = { client_id: "id", client_secret: "secret" };
@@ -19,15 +19,15 @@ function stubFetch(body: string | null, status: number) {
 /** Erreur du Result en échec. */
 async function failure(
 	overrides: Partial<typeof options & { timeoutMs: number }> = {},
-): Promise<HttpError> {
-	const result = await fetchDPEAudit("dpe", "2144E1049251N", {
+): Promise<PackageError> {
+	const result = await fetchXML("dpe", "2144E1049251N", {
 		...options,
 		...overrides,
 	});
 	if (result.success) expect.fail("succès inattendu");
-	expect(result.error).toBeInstanceOf(HttpError);
+	expect(result.error).toBeInstanceOf(PackageError);
 	expect(isScopeError(result.error)).toBe(true);
-	return result.error as HttpError;
+	return result.error as PackageError;
 }
 
 /** `fetch` qui ne résout qu'à l'annulation de sa requête (serveur muet). */
@@ -45,7 +45,7 @@ describe("requête", () => {
 	it("transmet client_id et client_secret en headers", async () => {
 		const fetchMock = stubFetch("<dpe/>", 200);
 
-		await fetchDPEAudit("dpe", "X", {
+		await fetchXML("dpe", "X", {
 			client_id: "my-id",
 			client_secret: "my-secret",
 		});
@@ -61,7 +61,7 @@ describe("requête", () => {
 		async (type) => {
 			const fetchMock = stubFetch("<dpe/>", 200);
 
-			await fetchDPEAudit(type, "AB/12 34", options);
+			await fetchXML(type, "AB/12 34", options);
 
 			const [url] = fetchMock.mock.calls[0] as [string];
 			expect(url).toBe(
@@ -71,7 +71,7 @@ describe("requête", () => {
 	);
 });
 
-describe("réponse d'erreur de l'API → HttpError", () => {
+describe("réponse d'erreur de l'API → PackageError", () => {
 	it.each([
 		[400, "HTTP_BAD_REQUEST"],
 		[401, "HTTP_UNAUTHORIZED"],
@@ -140,7 +140,7 @@ describe("réponse d'erreur de l'API → HttpError", () => {
 	});
 });
 
-describe("erreurs de transport → HttpError", () => {
+describe("erreurs de transport → PackageError", () => {
 	it("erreur réseau → HTTP_NETWORK_ERROR, erreur d'origine en cause", async () => {
 		const cause = new TypeError("fetch failed");
 		vi.stubGlobal("fetch", vi.fn().mockRejectedValue(cause));
@@ -154,9 +154,11 @@ describe("erreurs de transport → HttpError", () => {
 	it("délai dépassé (options.timeoutMs) → HTTP_TIMEOUT", async () => {
 		vi.stubGlobal(
 			"fetch",
-			vi.fn().mockImplementation((_url: string, init: RequestInit) =>
-				hangingPromise(init),
-			),
+			vi
+				.fn()
+				.mockImplementation((_url: string, init: RequestInit) =>
+					hangingPromise(init),
+				),
 		);
 
 		const error = await failure({ timeoutMs: 10 });

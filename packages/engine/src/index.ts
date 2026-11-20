@@ -1,41 +1,21 @@
-import type { diagnostic } from "@open-dpe-logement/schemas";
-import { Scenario } from "./types/index.js";
-import {
-	createTableRepository,
-	load as loadTables,
-	type TableRepository,
-} from "./tables/index.js";
-import { createContext, type EngineContext } from "./core/context.js";
-
-export type { Context, Rule, Scope, Value } from "./core.js";
-export type { EngineContext } from "./core/context.js";
-
-// API provisoire : remplacée par `createEngine()` à l'étape suivante.
-class Engine {
-	private tableRepository: TableRepository | null = null;
-
-	/** Charge les tables de valeurs forfaitaires (une seule fois). */
-	async init(): Promise<void> {
-		this.tableRepository ??= createTableRepository(await loadTables());
-	}
-
-	/**
-	 * Contexte d'évaluation d'un diagnostic : les règles sont évaluées à la
-	 * demande (`context.get("batiment . surface reference")`).
-	 */
-	contexte(
-		situation: diagnostic.Diagnostic,
-		scenario: Scenario = Scenario.conventionnel,
-	): EngineContext {
-		if (!this.tableRepository) {
-			throw new Error("Appeler init() au préalable.");
-		}
-		return createContext({
-			situation,
-			scenario,
-			tableRepository: this.tableRepository,
-		});
-	}
-}
-
-export const engine = new Engine();
+/**
+ * API publique du moteur.
+ *
+ * Les données calculées se consultent règle par règle, sur une simulation
+ * créée par `createContext` :
+ *
+ * ```ts
+ * const simulation = createContext({ situation: diagnostic });
+ * simulation.get("ventilation . installation", installation); // règle de facilitation
+ * simulation.get("ventilation . installation . cef", installation);
+ * rules["ventilation . installation . cef"]; // métadonnées
+ * ```
+ *
+ * Toutes les règles sont exposées : leurs noms font partie de l'API publique.
+ */
+export { createContext, type EngineContext } from "./core/context.js";
+export { registry as rules, type Registry } from "./rules/index.js";
+export type { Context } from "./context.js";
+export type { Rule, RuleDef, RuleMeta, Scope, Value } from "./rules/rule.js";
+export { NonApplicable, isApplicable } from "./types.js";
+export { Scenario } from "@open-dpe-logement/schemas/common";

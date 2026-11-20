@@ -1,6 +1,7 @@
 import * as z from "zod";
-import { type Override, reference, description, annee } from "../utils.js";
-import { addIssue, ISSUE_CODES } from "../issues.js";
+import type { EnumValues, Override } from "../utils.js";
+import { reference, description, annee } from "../common/common.js";
+
 import {
 	Mitoyennete,
 	Inertie,
@@ -10,9 +11,11 @@ import {
 	type PositionLiee,
 	type ParoiContext,
 	parsePosition,
-} from "./enveloppe.paroi.js";
+	checkAnneesParoi,
+	TypeParoi,
+} from "./enveloppe.paroi.common.js";
 
-export const TypePlancherBas = z.enum({
+export const TypePlancherBas = {
 	plancher_avec_ou_sans_remplissage: "plancher_avec_ou_sans_remplissage",
 	plancher_entre_solives_metalliques: "plancher_entre_solives_metalliques",
 	plancher_entre_solives_bois: "plancher_entre_solives_bois",
@@ -26,9 +29,11 @@ export const TypePlancherBas = z.enum({
 	plancher_lourd_type_entrevous_terre_cuite_ou_poutrelles_beton:
 		"plancher_lourd_type_entrevous_terre_cuite_ou_poutrelles_beton",
 	plancher_entrevous_isolant: "plancher_entrevous_isolant",
-});
+} as const;
 
-export type TypePlancherBas = z.infer<typeof TypePlancherBas>;
+export const TypePlancherBasSchema = z.enum(TypePlancherBas);
+
+export type TypePlancherBas = EnumValues<typeof TypePlancherBas>;
 
 const _PositionSchema = z.object({
 	surface: z.number().positive(),
@@ -36,11 +41,14 @@ const _PositionSchema = z.object({
 
 const PositionTerrePleinSchema = PositionAutresSchema.extend({
 	..._PositionSchema.shape,
-	mitoyennete: Mitoyennete.extract([
-		Mitoyennete.enum.vide_sanitaire,
-		Mitoyennete.enum.terre_plein,
-		Mitoyennete.enum.sous_sol_non_chauffe,
-	]),
+	mitoyennete: z
+		.enum(Mitoyennete)
+		.extract([
+			Mitoyennete.vide_sanitaire,
+			Mitoyennete.terre_plein,
+			Mitoyennete.sous_sol_non_chauffe,
+		])
+		.meta({ title: "Mitoyenneté" }),
 	surface_ue: z
 		.number()
 		.positive()
@@ -56,24 +64,27 @@ const PositionSchema = z.discriminatedUnion("mitoyennete", [
 	PositionLocalNonChauffeSchema.extend(_PositionSchema.shape),
 	PositionAutresSchema.extend({
 		..._PositionSchema.shape,
-		mitoyennete: Mitoyennete.exclude([
-			Mitoyennete.enum.vide_sanitaire,
-			Mitoyennete.enum.terre_plein,
-			Mitoyennete.enum.sous_sol_non_chauffe,
-			Mitoyennete.enum.local_non_chauffe,
-		]),
+		mitoyennete: z
+			.enum(Mitoyennete)
+			.exclude([
+				Mitoyennete.vide_sanitaire,
+				Mitoyennete.terre_plein,
+				Mitoyennete.sous_sol_non_chauffe,
+				Mitoyennete.local_non_chauffe,
+			])
+			.meta({ title: "Mitoyenneté" }),
 	}),
 ]);
 
-type PositionSchema = z.infer<typeof PositionSchema>;
-type Position = PositionLiee<PositionSchema>;
+export type PositionSchema = z.infer<typeof PositionSchema>;
+export type Position = PositionLiee<PositionSchema>;
 
 export const PlancherBasSchema = z
 	.object({
 		reference,
 		description,
-		type: TypePlancherBas.nullable(),
-		inertie: Inertie.nullable(),
+		type: TypePlancherBasSchema.nullable(),
+		inertie: z.enum(Inertie).nullable().meta({ title: "Inertie" }),
 		annee_construction: annee
 			.nullable()
 			.meta({ title: "Année de construction" }),
@@ -91,15 +102,21 @@ export const PlancherBasSchema = z
 	})
 	.meta({ title: "Plancher bas" });
 
-type PlancherBasSchema = z.infer<typeof PlancherBasSchema>;
+export type PlancherBasSchema = z.infer<typeof PlancherBasSchema>;
 
-export type PlancherBas = Override<PlancherBasSchema, { position: Position }>;
+export type PlancherBas = Override<
+	PlancherBasSchema,
+	{ position: Position }
+> & {
+	_kind: typeof TypeParoi.plancher_bas;
+};
 
 /**
  * Règles :
  * - L'année de construction doit être supérieure ou égale à l'année de construction du bâtiment
  * - L'année de construction doit être inférieure ou égale à l'année d'établissement du diagnostic
  * - L'année de rénovation doit être supérieure ou égale à l'année de construction du plancher bas
+ * - L'année de rénovation doit être inférieure ou égale à l'année d'établissement du diagnostic
  * - L'année d'installation de l'isolation doit être supérieure ou égale à l'année de construction du bâtiment et du plancher bas
  * - L'année d'installation de l'isolation doit être inférieure ou égale à l'année d'établissement du diagnostic
  * - Le local non chauffé référencé doit correspondre à un local non chauffé déclaré
@@ -110,77 +127,14 @@ export const parsePlancherBas = (
 	val: PlancherBasSchema,
 	ctx: ParoiContext,
 ): PlancherBas => {
-	const { annee_construction, annee_etablissement, issues, path } = ctx;
-
-	if (val.annee_construction !== null) {
-		if (val.annee_construction < annee_construction) {
-			addIssue({
-				issues,
-				code: ISSUE_CODES.UNPROCESSABLE,
-				path: [...path, "annee_construction"],
-				message:
-					"L'année de construction doit être supérieure ou égale à l'année de construction du bâtiment",
-			});
-		}
-		if (val.annee_construction > annee_etablissement) {
-			addIssue({
-				issues,
-				code: ISSUE_CODES.UNPROCESSABLE,
-				path: [...path, "annee_construction"],
-				message:
-					"L'année de construction doit être inférieure ou égale à l'année d'établissement du diagnostic",
-			});
-		}
-	}
-
-	if (
-		val.annee_construction !== null &&
-		val.annee_renovation !== null &&
-		val.annee_renovation < val.annee_construction
-	) {
-		addIssue({
-			issues,
-			code: ISSUE_CODES.UNPROCESSABLE,
-			path: [...path, "annee_renovation"],
-			message:
-				"L'année de rénovation doit être supérieure ou égale à l'année de construction du plancher bas",
-		});
-	}
-
-	if (
-		val.isolation.etat &&
-		val.isolation.type &&
-		val.isolation.annee_installation !== null
-	) {
-		// Borne basse : la plus récente des années de construction (bâtiment, paroi)
-		const annee_min = Math.max(
-			annee_construction,
-			val.annee_construction ?? annee_construction,
-		);
-		if (val.isolation.annee_installation < annee_min) {
-			addIssue({
-				issues,
-				code: ISSUE_CODES.UNPROCESSABLE,
-				path: [...path, "isolation", "annee_installation"],
-				message: `L'année d'installation de l'isolation doit être supérieure ou égale à l'année de construction (${annee_min})`,
-			});
-		}
-		if (val.isolation.annee_installation > annee_etablissement) {
-			addIssue({
-				issues,
-				code: ISSUE_CODES.UNPROCESSABLE,
-				path: [...path, "isolation", "annee_installation"],
-				message:
-					"L'année d'installation de l'isolation doit être inférieure ou égale à l'année d'établissement du diagnostic",
-			});
-		}
-	}
+	checkAnneesParoi(val, ctx);
 
 	return {
 		...val,
+		_kind: TypeParoi.plancher_bas,
 		position: parsePosition(val.position, {
 			...ctx,
-			path: [...path, "position"],
+			path: [...ctx.path, "position"],
 		}),
 	};
 };

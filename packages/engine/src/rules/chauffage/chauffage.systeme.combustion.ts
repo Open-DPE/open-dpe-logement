@@ -1,510 +1,489 @@
-import { type Context } from "../../core.js";
-import { ValeurNonApplicableError } from "../../errors.js";
-import { NonApplicable, _kpcs, chauffage } from "../common.js";
+import * as s from "@open-dpe-logement/schemas";
+import { type Context } from "../../context.js";
+import { defineRule } from "../rule.js";
+import type { Scope as _Scope } from "./chauffage.systeme.js";
 
+import { TauxCharge } from "@open-dpe-logement/schemas/chauffage";
 import {
-	estApplicable,
-	minimum,
-	somme,
-	toutesCesConditions,
-	uneDeCesConditions,
-} from "../../mecanisms/index.js";
+	type Totalise,
+	type ParTauxCharge,
+	NonApplicable,
+} from "../../types.js";
 
-type Scope = {
-	systeme: chauffage.systeme.Systeme;
-	generateur: chauffage.generateur.Generateur;
-	installation: chauffage.installation.Installation;
-};
-
-const TauxCharge = chauffage.systeme.TauxCharge;
-type TauxCharge = chauffage.systeme.TauxCharge;
-type ParTauxCharge<T> = chauffage.systeme.ParTauxCharge<T>;
-
-function parTauxCharge<T>(fn: (x: TauxCharge) => T): ParTauxCharge<T> {
-	const result: Partial<ParTauxCharge<T>> = {};
-	for (const x of TauxCharge.options) result[x] = fn(x);
-	return result as ParTauxCharge<T>;
-}
-
-function rg(ctx: Context, scope: Scope): number {
-	const pmfou = ctx.get("chauffage . systeme . combustion . pmfou", scope);
-	const pmcons = ctx.get("chauffage . systeme . combustion . pmcons", scope);
-	const qp0 = ctx.get("chauffage . systeme . combustion . qp0", scope);
-	const pveil = ctx.get("chauffage . systeme . combustion . pveil", scope);
-	const kpcs = ctx.get("chauffage . systeme . combustion . kpcs", scope);
-	return (pmfou / (pmcons + 0.45 * qp0 + pveil)) * kpcs;
-}
-
-function kpcs(ctx: Context, scope: Scope): number {
-	return _kpcs(
-		ctx.get("chauffage . generateur . bienergie", scope.generateur) ??
-			ctx.get("chauffage . generateur . energie", scope.generateur),
-	);
-}
-
-function pmcons(ctx: Context, scope: Scope): number {
-	const pcons = ctx.get("chauffage . systeme . combustion . pcons", scope);
-	return somme(...TauxCharge.options.map((t) => pcons[t]));
-}
-
-function pcons(ctx: Context, scope: Scope): ParTauxCharge<number> {
-	const p = ctx.get("chauffage . systeme . combustion . p", scope);
-	const pfou = ctx.get("chauffage . systeme . combustion . pfou", scope);
-	const qp = ctx.get("chauffage . systeme . combustion . qp", scope);
-	return parTauxCharge((x) => (p[x] ? pfou[x] * ((p[x] + qp[x]) / p[x]) : 0));
-}
-
-function pmfou(ctx: Context, scope: Scope): number {
-	const pfou = ctx.get("chauffage . systeme . combustion . pfou", scope);
-	return somme(...TauxCharge.options.map((t) => pfou[t]));
-}
-
-function pfou(ctx: Context, scope: Scope): ParTauxCharge<number> {
-	const p = ctx.get("chauffage . systeme . combustion . p", scope);
-	const coeff_pond_final = ctx.get(
-		"chauffage . systeme . combustion . coeff pond final",
-		scope,
-	);
-	return parTauxCharge((x) => p[x] * coeff_pond_final[x]);
-}
-
-function p(ctx: Context, scope: Scope): ParTauxCharge<number> {
-	const tch_final = ctx.get(
-		"chauffage . systeme . combustion . tch final",
-		scope,
-	);
-	const pn = ctx.get("chauffage . systeme . combustion . pn", scope);
-	return parTauxCharge((x) => tch_final[x] * pn);
-}
-
-function pn(ctx: Context, scope: Scope): number {
-	const cascade = ctx.get("chauffage . systeme . cascade", scope);
-
-	if (!estApplicable(cascade))
-		return ctx.get("chauffage . generateur . pn", scope.generateur);
-
-	if (ctx.get("chauffage . systeme . combustion . est gen 1", scope))
-		return ctx.get("chauffage . cascade . pn 1", cascade);
-	if (ctx.get("chauffage . systeme . combustion . est gen 2", scope))
-		return ctx.get("chauffage . cascade . pn 2", cascade);
-	return 0;
-}
-
-function rpn(ctx: Context, scope: Scope): number {
-	const rpn = ctx.get("chauffage . generateur . rpn", scope.generateur);
-	const kpcs = ctx.get("chauffage . systeme . combustion . kpcs", scope);
-	if (!estApplicable(rpn)) throw new ValeurNonApplicableError(ctx, scope);
-	return (rpn / kpcs) * 100;
-}
-
-function rpint(ctx: Context, scope: Scope): number {
-	const rpint = ctx.get("chauffage . generateur . rpint", scope.generateur);
-	const kpcs = ctx.get("chauffage . systeme . combustion . kpcs", scope);
-	if (!estApplicable(rpint)) throw new ValeurNonApplicableError(ctx, scope);
-	return (rpint / kpcs) * 100;
-}
-
-function pveil(ctx: Context, scope: Scope): number {
-	const pveil = ctx.get(
-		"chauffage . generateur . pveilleuse",
-		scope.generateur,
-	);
-	const kpcs = ctx.get("chauffage . systeme . combustion . kpcs", scope);
-	if (!estApplicable(pveil)) throw new ValeurNonApplicableError(ctx, scope);
-	return (pveil / 1000) * kpcs;
-}
-
-function qp0(ctx: Context, scope: Scope): number {
-	const qp0 = ctx.get("chauffage . generateur . qp0", scope.generateur);
-	const kpcs = ctx.get("chauffage . systeme . combustion . kpcs", scope);
-	if (!estApplicable(qp0)) throw new ValeurNonApplicableError(ctx, scope);
-	return qp0 * kpcs;
-}
-
-function qp30(ctx: Context, scope: Scope): number | NonApplicable {
-	const categorie = ctx.get(
-		"chauffage . generateur . categorie",
-		scope.generateur,
-	);
-	const energie = ctx.get("chauffage . generateur . energie", scope.generateur);
-	const bienergie = ctx.get(
-		"chauffage . generateur . bienergie",
-		scope.generateur,
-	);
-	const applicable = toutesCesConditions(
-		uneDeCesConditions(
-			categorie === CategorieGenerateurChauffage.chaudiere_combustion,
-			categorie === CategorieGenerateurChauffage.pac_hybride,
-		),
-		uneDeCesConditions(
-			bienergie === chauffage.generateur.EnergieChauffage.enum.gaz_naturel,
-			bienergie === chauffage.generateur.EnergieChauffage.enum.gpl,
-			bienergie === chauffage.generateur.EnergieChauffage.enum.fioul,
-			energie === chauffage.generateur.EnergieChauffage.enum.gaz_naturel,
-			energie === chauffage.generateur.EnergieChauffage.enum.gpl,
-			energie === chauffage.generateur.EnergieChauffage.enum.fioul,
-		),
-	);
-
-	if (!applicable) return NonApplicable;
-
-	const pn = ctx.get("chauffage . systeme . combustion . pn", scope);
-	const rpint = ctx.get("chauffage . systeme . combustion . rpint", scope);
-	const tfonc = ctx.get("chauffage . generateur . regulation", scope.generateur)
-		? ctx.get("chauffage . generateur . tfonc30", scope.generateur)
-		: ctx.get("chauffage . generateur . tfonc100", scope.generateur);
-
-	if (!estApplicable(tfonc)) throw new ValeurNonApplicableError(ctx, scope);
-
-	switch (
-		ctx.get("chauffage . generateur . mode combustion", scope.generateur)
-	) {
-		case chauffage.generateur.ModeCombustion.enum.standard:
-			return (
-				0.3 *
-				pn *
-				((100 - (rpint + 0.1 * (50 - tfonc))) / (rpint + 0.1 * (50 - tfonc)))
-			);
-		case chauffage.generateur.ModeCombustion.enum.basse_temperature:
-			return (
-				0.3 *
-				pn *
-				((100 - (rpint + 0.1 * (40 - tfonc))) / (rpint + 0.1 * (40 - tfonc)))
-			);
-		case chauffage.generateur.ModeCombustion.enum.condensation:
-			return (
-				0.3 *
-				pn *
-				((100 - (rpint + 0.2 * (33 - tfonc))) / (rpint + 0.2 * (33 - tfonc)))
-			);
-	}
-}
-
-function qp50(ctx: Context, scope: Scope): number | NonApplicable {
-	const categorie = ctx.get(
-		"chauffage . generateur . categorie",
-		scope.generateur,
-	);
-	const bienergie = ctx.get(
-		"chauffage . generateur . bienergie",
-		scope.generateur,
-	);
-	const applicable = uneDeCesConditions(
-		categorie === CategorieGenerateurChauffage.chaudiere_bois,
-		categorie === CategorieGenerateurChauffage.poele_bouilleur,
-		categorie === CategorieGenerateurChauffage.generateur_air_chaud_combustion,
-		toutesCesConditions(
-			categorie === CategorieGenerateurChauffage.pac_hybride,
-			uneDeCesConditions(
-				bienergie === chauffage.generateur.EnergieChauffage.enum.bois_buche,
-				bienergie === chauffage.generateur.EnergieChauffage.enum.bois_granule,
-				bienergie === chauffage.generateur.EnergieChauffage.enum.bois_plaquette,
-			),
-		),
-	);
-
-	if (!applicable) return NonApplicable;
-
-	const pn = ctx.get("chauffage . systeme . combustion . pn", scope);
-	const rpint = ctx.get("chauffage . systeme . combustion . rpint", scope);
-	return 0.5 * pn * ((100 - rpint) / rpint);
-}
-
-function qp100(ctx: Context, scope: Scope): number | NonApplicable {
-	const pn = ctx.get("chauffage . systeme . combustion . pn", scope);
-	const rpn = ctx.get("chauffage . systeme . combustion . rpn", scope);
-	const qp30 = ctx.get("chauffage . systeme . combustion . qp30", scope);
-	const qp50 = ctx.get("chauffage . systeme . combustion . qp50", scope);
-
-	if (estApplicable(qp30)) {
-		const tfonc100 = ctx.get(
-			"chauffage . generateur . tfonc100",
-			scope.generateur,
-		);
-		if (!estApplicable(tfonc100))
-			throw new ValeurNonApplicableError(ctx, scope);
-
-		return (
-			pn *
-			((100 - (rpn + 0.1 * (70 - tfonc100))) / (rpn + 0.1 * (70 - tfonc100)))
-		);
-	}
-
-	if (estApplicable(qp50)) return pn * ((100 - rpn) / rpn);
-
-	return NonApplicable;
-}
-
-function qp(ctx: Context, scope: Scope): ParTauxCharge<number> {
-	const qp_chaudiere = ctx.get(
-		"chauffage . systeme . combustion . qp . chaudiere",
-		scope,
-	);
-	const qp_radiateur_gaz = ctx.get(
-		"chauffage . systeme . combustion . qp . radiateur gaz",
-		scope,
-	);
-	const qp_autres = ctx.get(
-		"chauffage . systeme . combustion . qp . autres",
-		scope,
-	);
-
-	if (estApplicable(qp_chaudiere)) return qp_chaudiere;
-	if (estApplicable(qp_radiateur_gaz)) return qp_radiateur_gaz;
-	if (estApplicable(qp_autres)) return qp_autres;
-	throw new ValeurNonApplicableError(ctx, scope);
-}
-
-function qp_chaudiere(
-	ctx: Context,
-	scope: Scope,
-): ParTauxCharge<number> | NonApplicable {
-	const qp30 = ctx.get("chauffage . systeme . combustion . qp30", scope);
-	const qp100 = ctx.get("chauffage . systeme . combustion . qp100", scope);
-	if (!estApplicable(qp30) || !estApplicable(qp100)) return NonApplicable;
-
-	const qp0 = ctx.get("chauffage . systeme . combustion . qp0", scope);
-	const tch = ctx.get("chauffage . systeme . combustion . tch final", scope);
-
-	return parTauxCharge((x) => {
-		switch (
-			ctx.get("chauffage . generateur . mode combustion", scope.generateur)
-		) {
-			case chauffage.generateur.ModeCombustion.enum.standard: {
-				return tch[x] < 30
-					? ((qp30 - 0.15 * qp0) * tch[x]) / 0.3 + 0.15 * qp0
-					: ((qp100 - qp30) * tch[x]) / 0.7 +
-							qp30 -
-							((qp100 - qp30) * 0.3) / 0.7;
-			}
-			case chauffage.generateur.ModeCombustion.enum.basse_temperature:
-			case chauffage.generateur.ModeCombustion.enum.condensation: {
-				const qp15 = qp30 / 2;
-				if (tch[x] < 15) {
-					return ((qp15 - 0.15 * qp0) * tch[x]) / 0.15 + 0.15 * qp0;
-				} else if (tch[x] < 30) {
-					return (
-						((qp30 - qp15) * tch[x]) / 0.15 +
-						qp15 -
-						((qp30 - qp15) * 0.15) / 0.15
-					);
-				} else {
-					return (
-						((qp100 - qp30) * tch[x]) / 0.7 +
-						qp30 -
-						((qp100 - qp30) * 0.3) / 0.7
-					);
-				}
-			}
-		}
-	});
-}
-
-function qp_radiateur_gaz(
-	ctx: Context,
-	scope: Scope,
-): ParTauxCharge<number> | NonApplicable {
-	const applicable =
-		ctx.get("chauffage . generateur . categorie", scope.generateur) ===
-		CategorieGenerateurChauffage.radiateur_gaz;
-
-	if (!applicable) return NonApplicable;
-
-	const tch = ctx.get("chauffage . systeme . combustion . tch final", scope);
-	const pn = ctx.get("chauffage . systeme . combustion . pn", scope);
-	const rpn = ctx.get("chauffage . systeme . combustion . rpn", scope);
-	return parTauxCharge((x) => 1.04 * ((100 - rpn) / rpn) * pn * tch[x]);
-}
-
-function qp_autres(
-	ctx: Context,
-	scope: Scope,
-): ParTauxCharge<number> | NonApplicable {
-	const qp50 = ctx.get("chauffage . systeme . combustion . qp50", scope);
-	const qp100 = ctx.get("chauffage . systeme . combustion . qp100", scope);
-
-	if (!estApplicable(qp50) || !estApplicable(qp100)) return NonApplicable;
-
-	const qp0 = ctx.get("chauffage . systeme . combustion . qp0", scope);
-	const tch = ctx.get("chauffage . systeme . combustion . tch final", scope);
-	return parTauxCharge((x) => {
-		return tch[x] < 50
-			? ((qp50 - 0.15 * qp0) * tch[x]) / 0.5 + 0.15 * qp0
-			: ((qp100 - qp50) * tch[x]) / 0.5 + 2 * qp50 - qp100;
-	});
-}
-
-function coeff_pond(ctx: Context, scope: Scope): ParTauxCharge<number> {
-	return {
-		[TauxCharge.enum["5"]]: 0.1,
-		[TauxCharge.enum["15"]]: 0.25,
-		[TauxCharge.enum["25"]]: 0.2,
-		[TauxCharge.enum["35"]]: 0.15,
-		[TauxCharge.enum["45"]]: 0.1,
-		[TauxCharge.enum["55"]]: 0.1,
-		[TauxCharge.enum["65"]]: 0.05,
-		[TauxCharge.enum["75"]]: 0.025,
-		[TauxCharge.enum["85"]]: 0.025,
-		[TauxCharge.enum["95"]]: 0,
-	};
-}
-
-function coeff_pond_dim(ctx: Context, scope: Scope): ParTauxCharge<number> {
-	return ctx.get("chauffage . systeme . combustion . coeff pond", scope);
-}
+type Scope =
+	| _Scope<
+			s.chauffage.systeme.SystemeHydraulique,
+			| s.generateur.PacHybride
+			| s.generateur.ChaudiereCombustion
+			| s.generateur.PoeleBouilleur
+			| s.generateur.GenerateurInconnu
+	  >
+	| _Scope<
+			s.chauffage.systeme.SystemeAeraulique,
+			s.generateur.GenerateurAirChaudCombustion
+	  >
+	| _Scope<
+			s.chauffage.systeme.SystemeDivise,
+			s.generateur.RadiateurGaz | s.generateur.GenerateurAirChaudCombustion
+	  >;
 
 /**
- * @see https://github.com/dpe-audit/dpe-logement/issues/51
+ * Système dont le générateur fonctionne par combustion (§13.2) : chaque
+ * branche reprend un membre de l'union `Scope`.
  */
-function coeff_pond_final(ctx: Context, scope: Scope): ParTauxCharge<number> {
-	const cascade = ctx.get("chauffage . systeme . cascade", scope);
-	const coeff_pond_dim = ctx.get(
-		"chauffage . systeme . combustion . coeff pond dim",
-		scope,
-	);
+const isSystemeCombustion = (scope: _Scope): scope is Scope => {
+	const { generateur } = scope;
+	if (s.chauffage.systeme.isSystemeHydraulique(scope))
+		return (
+			s.generateur.isPacHybride(generateur) ||
+			s.generateur.isChaudiereCombustion(generateur) ||
+			s.generateur.isPoeleBouilleur(generateur) ||
+			s.generateur.isGenerateurInconnu(generateur)
+		);
+	if (s.chauffage.systeme.isSystemeAeraulique(scope))
+		return s.generateur.isGenerateurAirChaudCombustion(generateur);
+	if (s.chauffage.systeme.isSystemeDivise(scope))
+		return (
+			s.generateur.isRadiateurGaz(generateur) ||
+			s.generateur.isGenerateurAirChaudCombustion(generateur)
+		);
+	return false;
+};
 
-	if (!estApplicable(cascade)) return coeff_pond_dim;
+export type Data = {
+	rg: number;
+	pmfou: number;
+	pfou: ParTauxCharge<number>;
+	pmcons: number;
+	pcons: ParTauxCharge<number>;
+	p: ParTauxCharge<number>;
+	pn: number;
+	qp: ParTauxCharge<number>;
+	coeff_pond: ParTauxCharge<number>;
+	coeff_pond_dim: ParTauxCharge<number>;
+	coeff_pond_final: ParTauxCharge<number>;
+	tch: ParTauxCharge<number>;
+	tch_dim: ParTauxCharge<number>;
+	tch_final: ParTauxCharge<number>;
+	cdimref: number;
+	ctch: Totalise<ParTauxCharge<number>>;
+};
 
-	const ctch = ctx.get("chauffage . systeme . combustion . ctch", scope);
-	const ctch_total = ctx.get(
-		"chauffage . systeme . combustion . ctch total",
-		scope,
-	);
-	const tch_dim = ctx.get("chauffage . systeme . combustion . tch dim", scope);
-	return parTauxCharge((x) =>
-		ctch_total > 0
-			? ((ctch[x] / tch_dim[x]) * coeff_pond_dim[x]) / ctch_total
-			: 0,
-	);
-}
+const combustion = defineRule({
+	titre: "Données calculées de combustion du système de chauffage",
+	evaluate: ({ get }: Context, scope: _Scope): Data | NonApplicable => {
+		if (!isSystemeCombustion(scope)) {
+			return NonApplicable;
+		}
+		return {
+			rg: get("chauffage . systeme . combustion . rg", scope),
+			pmfou: get("chauffage . systeme . combustion . pmfou", scope),
+			pfou: get("chauffage . systeme . combustion . pfou", scope),
+			pmcons: get("chauffage . systeme . combustion . pmcons", scope),
+			pcons: get("chauffage . systeme . combustion . pcons", scope),
+			p: get("chauffage . systeme . combustion . p", scope),
+			pn: get("chauffage . systeme . combustion . pn", scope),
+			qp: get("chauffage . systeme . combustion . qp", scope),
+			coeff_pond: get("chauffage . systeme . combustion . coeff pond"),
+			coeff_pond_dim: get("chauffage . systeme . combustion . coeff pond dim"),
+			coeff_pond_final: get(
+				"chauffage . systeme . combustion . coeff pond final",
+				scope,
+			),
+			tch: get("chauffage . systeme . combustion . tch"),
+			tch_dim: get("chauffage . systeme . combustion . tch dim", scope),
+			tch_final: get("chauffage . systeme . combustion . tch final", scope),
+			cdimref: get("chauffage . systeme . combustion . cdimref", scope),
+			ctch: get("chauffage . systeme . combustion . ctch", scope),
+		};
+	},
+});
 
-function tch(ctx: Context, scope: Scope): ParTauxCharge<number> {
-	return parTauxCharge((x) => x / 100);
-}
+const rg = defineRule({
+	titre: "Rendement de génération des systèmes à combustion",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.4"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		const { generateur } = scope;
+		const energie = s.generateur.isPacHybride(generateur)
+			? generateur.bienergie
+			: get("generateur . energie", generateur);
+		const qp0 = get("generateur . qp0", generateur);
+		const pveil = get("generateur . pveil", generateur);
+		const pmfou = get("chauffage . systeme . combustion . pmfou", scope);
+		const pmcons = get("chauffage . systeme . combustion . pmcons", scope);
+		const kpcs = get("kpcs")[energie];
+		return (
+			(pmfou / (pmcons + 0.45 * (qp0 * kpcs) + (pveil / 1000) * kpcs)) * kpcs
+		);
+	},
+});
 
-function tch_dim(ctx: Context, scope: Scope): ParTauxCharge<number> {
-	const tch = ctx.get("chauffage . systeme . combustion . tch", scope);
-	const cdimref = ctx.get("chauffage . systeme . combustion . cdimref", scope);
-	return estApplicable(cdimref)
-		? parTauxCharge((x) => (x === 95 ? tch[x] : minimum(tch[x] / cdimref, 1)))
-		: parTauxCharge((x) => tch[x]);
-}
+const pmcons = defineRule({
+	titre: "Puissance moyenne consommée",
+	unite: "kW PCS",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.3"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		const pcons = get("chauffage . systeme . combustion . pcons", scope);
+		return Object.values(TauxCharge).reduce((acc, t) => acc + pcons[t], 0);
+	},
+});
 
-function tch_final(ctx: Context, scope: Scope): ParTauxCharge<number> {
-	const cascade = ctx.get("chauffage . systeme . cascade", scope);
-	const tch_dim = ctx.get("chauffage . systeme . combustion . tch dim", scope);
-	const ctch = ctx.get("chauffage . systeme . combustion . ctch", scope);
-	const prel = ctx.get("chauffage . systeme . combustion . prel", scope);
-	return parTauxCharge((x) =>
-		cascade ? minimum(1, ctch[x] / prel) : tch_dim[x],
-	);
-}
+const pcons = defineRule({
+	titre: "Puissances consommées",
+	unite: "kW PCS",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.3"] },
+	evaluate: ({ get }: Context, scope: Scope): ParTauxCharge<number> => {
+		const pfou = get("chauffage . systeme . combustion . pfou", scope);
+		const p = get("chauffage . systeme . combustion . p", scope);
+		const qp = get("chauffage . systeme . combustion . qp", scope);
+		return parTauxCharge((x) => (p[x] ? pfou[x] * ((p[x] + qp[x]) / p[x]) : 0));
+	},
+});
 
-function cdimref(ctx: Context, scope: Scope): number | NonApplicable {
-	const { installation } = scope;
-	const systemes = ctx
-		.get("chauffage . installation . systemes . combustion", installation)
-		.filter((s) => null === ctx.get("chauffage . systeme . cascade", s));
+const pmfou = defineRule({
+	titre: "Puissance moyenne fournie",
+	unite: "kW PCS",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.3"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		const pfou = get("chauffage . systeme . combustion . pfou", scope);
+		return Object.values(TauxCharge).reduce((acc, t) => acc + pfou[t], 0);
+	},
+});
 
-	if (!systemes.length) return NonApplicable;
+const pfou = defineRule({
+	titre: "Puissances fournies",
+	unite: "kW PCS",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.3"] },
+	evaluate: ({ get }: Context, scope: Scope): ParTauxCharge<number> => {
+		const p = get("chauffage . systeme . combustion . p", scope);
+		const coeff_pond_final = get(
+			"chauffage . systeme . combustion . coeff pond final",
+			scope,
+		);
+		return parTauxCharge((x) => p[x] * coeff_pond_final[x]);
+	},
+});
 
-	const pn = somme(
-		...systemes.map((s) => ctx.get("chauffage . systeme . combustion . pn", s)),
-	);
-	const gv = ctx.get("enveloppe . gv");
-	const tcons = ctx.get("chauffage . tcons");
-	const tbase = ctx.get("climat . tbase");
-	return (1000 * pn) / (gv * (tcons - tbase));
-}
+const p = defineRule({
+	titre: "Puissance au point de fonctionnement x",
+	unite: "kW PCS",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.3"] },
+	evaluate: ({ get }: Context, scope: Scope): ParTauxCharge<number> => {
+		const tch_final = get(
+			"chauffage . systeme . combustion . tch final",
+			scope,
+		);
+		const pn = get("chauffage . systeme . combustion . pn", scope);
+		return parTauxCharge((x) => tch_final[x] * pn);
+	},
+});
 
-function ctch_total(ctx: Context, scope: Scope): number {
-	const ctch = ctx.get("chauffage . systeme . combustion . ctch", scope);
-	const coeff_pond_dim = ctx.get(
-		"chauffage . systeme . combustion . coeff pond dim",
-		scope,
-	);
-	const tch_dim = ctx.get("chauffage . systeme . combustion . tch dim", scope);
-	return TauxCharge.options.reduce(
-		(s, x) => s + (ctch[x] / tch_dim[x]) * coeff_pond_dim[x],
-		0,
-	);
-}
+const pn = defineRule({
+	titre: "Puissance nominale",
+	unite: "kW",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1.3"] },
+	evaluate: ({ get, situation }: Context, scope: Scope): number => {
+		const { generateur } = scope;
+		const cascade = situation.chauffage.cascades.find((item) =>
+			item.generateurs.some((gen) => gen.reference === generateur.reference),
+		);
+		if (!cascade) return get("generateur . pn", generateur);
 
-function ctch(ctx: Context, scope: Scope): ParTauxCharge<number> {
-	if (ctx.get("chauffage . systeme . combustion . est gen 1", scope))
-		return ctx.get("chauffage . systeme . combustion . ctch 1", scope);
-	if (ctx.get("chauffage . systeme . combustion . est gen 2", scope))
-		return ctx.get("chauffage . systeme . combustion . ctch 2", scope);
-	return parTauxCharge(() => 1);
-}
+		return cascade.generateurs[0]!.reference === generateur.reference
+			? get("chauffage . cascade . pn 1", cascade)
+			: get("chauffage . cascade . pn 2", cascade);
+	},
+});
 
-function ctch_1(ctx: Context, scope: Scope): ParTauxCharge<number> {
-	const cascade = ctx.get("chauffage . systeme . cascade", scope);
-	if (!estApplicable(cascade)) return parTauxCharge(() => 1);
-	const tch_dim = ctx.get("chauffage . systeme . combustion . tch dim", scope);
-	const prel = ctx.get("chauffage . cascade . prel 1", cascade);
-	return ctx.get("chauffage . cascade . priorite", cascade)
-		? parTauxCharge((x) => minimum(prel, tch_dim[x]))
-		: parTauxCharge((x) => prel * tch_dim[x]);
-}
+const qp = defineRule({
+	titre: "Pertes au point de fonctionnement x",
+	unite: "kW PCS",
+	source: {
+		texte: "3CL-DPE 2021",
+		sections: ["§13.2.1.5", "§13.2.1.6", "§13.2.2.1", "§13.2.2.2", "§13.2.2.3"],
+	},
+	evaluate: ({ get }: Context, scope: Scope): ParTauxCharge<number> => {
+		const { generateur } = scope;
+		const energie = s.generateur.isPacHybride(generateur)
+			? generateur.bienergie
+			: get("generateur . energie", generateur);
+		const tch = get("chauffage . systeme . combustion . tch final", scope);
+		const pn = get("chauffage . systeme . combustion . pn", scope);
+		const kpcs = get("kpcs")[energie];
+		const rpn = (get("generateur . rpn", generateur) * 100) / kpcs;
+		const qp0 = get("generateur . qp0", generateur) * kpcs;
+		switch (true) {
+			case s.generateur.isChaudiereGaz(generateur):
+			case s.generateur.isChaudiereFioul(generateur):
+			case s.generateur.isPacHybrideGaz(generateur):
+			case s.generateur.isPacHybrideFioul(generateur):
+			case s.generateur.isGenerateurInconnu(generateur): {
+				const mode_combustion = get("generateur . mode combustion", generateur);
+				const qp30 = get("chauffage . generateur . qp30", generateur);
+				const qp100 = get("chauffage . generateur . qp100", generateur);
+				const tch = get("chauffage . systeme . combustion . tch final", scope);
+				return parTauxCharge((x) => {
+					switch (mode_combustion) {
+						case s.generateur.ModeCombustion.standard: {
+							return tch[x] < 0.3
+								? ((qp30 - 0.15 * qp0) * tch[x]) / 0.3 + 0.15 * qp0
+								: ((qp100 - qp30) * tch[x]) / 0.7 +
+										qp30 -
+										((qp100 - qp30) * 0.3) / 0.7;
+						}
+						case s.generateur.ModeCombustion.basse_temperature:
+						case s.generateur.ModeCombustion.condensation: {
+							const qp15 = qp30 / 2;
+							if (tch[x] < 0.15) {
+								return ((qp15 - 0.15 * qp0) * tch[x]) / 0.15 + 0.15 * qp0;
+							} else if (tch[x] < 0.3) {
+								return (
+									((qp30 - qp15) * tch[x]) / 0.15 +
+									qp15 -
+									((qp30 - qp15) * 0.15) / 0.15
+								);
+							} else {
+								return (
+									((qp100 - qp30) * tch[x]) / 0.7 +
+									qp30 -
+									((qp100 - qp30) * 0.3) / 0.7
+								);
+							}
+						}
+					}
+				});
+			}
 
-function ctch_2(ctx: Context, scope: Scope): ParTauxCharge<number> {
-	const cascade = ctx.get("chauffage . systeme . cascade", scope);
-	const ctch = ctx.get("chauffage . systeme . combustion . ctch 1", scope);
-	if (!estApplicable(cascade)) return parTauxCharge(() => 1);
-	const tch_dim = ctx.get("chauffage . systeme . combustion . tch dim", scope);
-	const prel = ctx.get("chauffage . cascade . prel 2", cascade);
-	return ctx.get("chauffage . cascade . priorite", cascade)
-		? parTauxCharge((x) => minimum(prel, tch_dim[x] - ctch[x]))
-		: parTauxCharge((x) => prel * tch_dim[x]);
-}
+			case s.generateur.isRadiateurGaz(generateur):
+				return parTauxCharge((x) => 1.04 * ((100 - rpn) / rpn) * pn * tch[x]);
 
-function prel(ctx: Context, scope: Scope): number {
-	const cascade = ctx.get("chauffage . systeme . cascade", scope);
-	if (!estApplicable(cascade)) return 1;
-	if (ctx.get("chauffage . systeme . combustion . est gen 1", scope))
-		return ctx.get("chauffage . cascade . prel 1", cascade);
-	if (ctx.get("chauffage . systeme . combustion . est gen 2", scope))
-		return ctx.get("chauffage . cascade . prel 2", cascade);
-	return 0;
-}
+			default: {
+				const qp50 = get("chauffage . generateur . qp50", generateur);
+				const qp100 = get("chauffage . generateur . qp100", generateur);
+				return parTauxCharge((x) =>
+					tch[x] < 0.5
+						? ((qp50 - 0.15 * qp0) * tch[x]) / 0.5 + 0.15 * qp0
+						: ((qp100 - qp50) * tch[x]) / 0.5 + 2 * qp50 - qp100,
+				);
+			}
+		}
+	},
+});
 
-function est_gen_1(ctx: Context, scope: Scope): boolean {
-	const cascade = ctx.get("chauffage . systeme . cascade", scope);
-	return estApplicable(cascade)
-		? ctx.get("chauffage . cascade . generateur 1", cascade) ===
-				scope.generateur
-		: false;
-}
+const coeff_pond = defineRule({
+	titre: "Coefficient de pondération",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1.1"] },
+	evaluate: (ctx: Context): ParTauxCharge<number> => ({
+		[TauxCharge[5]]: 0.1,
+		[TauxCharge[15]]: 0.25,
+		[TauxCharge[25]]: 0.2,
+		[TauxCharge[35]]: 0.15,
+		[TauxCharge[45]]: 0.1,
+		[TauxCharge[55]]: 0.1,
+		[TauxCharge[65]]: 0.05,
+		[TauxCharge[75]]: 0.025,
+		[TauxCharge[85]]: 0.025,
+		[TauxCharge[95]]: 0,
+	}),
+});
 
-function est_gen_2(ctx: Context, scope: Scope): boolean {
-	const cascade = ctx.get("chauffage . systeme . cascade", scope);
-	return estApplicable(cascade)
-		? ctx.get("chauffage . cascade . generateur 2", cascade) ===
-				scope.generateur
-		: false;
-}
+const coeff_pond_dim = defineRule({
+	titre: "Coefficient de pondération dimensionné",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1.2"] },
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/51" },
+	],
+	evaluate: ({ get }: Context): ParTauxCharge<number> =>
+		get("chauffage . systeme . combustion . coeff pond"),
+});
+
+const coeff_pond_final = defineRule({
+	titre: "Coefficient de pondération final",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1.2", "§13.2.1.3.2"] },
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/51" },
+	],
+	evaluate: (
+		{ get, situation }: Context,
+		scope: Scope,
+	): ParTauxCharge<number> => {
+		const { generateur } = scope;
+		const cascade = situation.chauffage.cascades.find((item) =>
+			item.generateurs.some((gen) => gen.reference === generateur.reference),
+		);
+		const coeff_pond_dim = get(
+			"chauffage . systeme . combustion . coeff pond dim",
+		);
+
+		if (!cascade) return coeff_pond_dim;
+
+		const ctch = get("chauffage . systeme . combustion . ctch", scope);
+		const tch_dim = get("chauffage . systeme . combustion . tch dim", scope);
+		return parTauxCharge((x) =>
+			ctch.total > 0
+				? ((ctch[x] / tch_dim[x]) * coeff_pond_dim[x]) / ctch.total
+				: 0,
+		);
+	},
+});
+
+const tch = defineRule({
+	titre: "Point de fonctionnement",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1.1"] },
+	evaluate: (ctx: Context): ParTauxCharge<number> =>
+		parTauxCharge((x) => x / 100),
+});
+
+const tch_dim = defineRule({
+	titre: "Point de fonctionnement dimensionné",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1.2"] },
+	evaluate: (ctx: Context, scope: Scope): ParTauxCharge<number> => {
+		const tch = ctx.get("chauffage . systeme . combustion . tch");
+		const cdimref = ctx.get(
+			"chauffage . systeme . combustion . cdimref",
+			scope,
+		);
+		return cdimref
+			? parTauxCharge((x) =>
+					x === 95 ? tch[x] : Math.min(tch[x] / cdimref, 1),
+				)
+			: parTauxCharge((x) => tch[x]);
+	},
+});
+
+const tch_final = defineRule({
+	titre: "Point de fonctionnement final",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1.2", "§13.2.1.3"] },
+	evaluate: (
+		{ get, situation }: Context,
+		scope: Scope,
+	): ParTauxCharge<number> => {
+		const { generateur } = scope;
+		const cascade = situation.chauffage.cascades.find((item) =>
+			item.generateurs.some((gen) => gen.reference === generateur.reference),
+		);
+		const tch_dim = get("chauffage . systeme . combustion . tch dim", scope);
+		if (!cascade) return parTauxCharge((x) => tch_dim[x]);
+
+		const ctch = get("chauffage . systeme . combustion . ctch", scope);
+		const prel =
+			cascade.generateurs[0]!.reference === generateur.reference
+				? get("chauffage . cascade . prel 1", cascade)
+				: get("chauffage . cascade . prel 2", cascade);
+
+		return parTauxCharge((x) => Math.min(1, ctch[x] / prel));
+	},
+});
+
+const cdimref = defineRule({
+	titre:
+		"Coefficient de pondération permettant de prendre en compte les charges partielles",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1.2"] },
+	evaluate: ({ get, situation }: Context, scope: Scope): number => {
+		const { installation } = scope;
+		const enCascade = (item: s.generateur.Generateur): boolean =>
+			situation.chauffage.cascades.some((cascade) =>
+				cascade.generateurs.some((gen) => gen.reference === item.reference),
+			);
+		const dansLaZone = (item: s.generateur.Generateur): boolean =>
+			installation.systemes.some(
+				(systeme) => systeme.generateur.reference === item.reference,
+			);
+
+		// Puissance installée des cascades de la zone : la puissance totale de la
+		// cascade est affectée aux deux générateurs modélisés (§13.2.1.3)
+		const pn_cascades = situation.chauffage.cascades
+			.filter((cascade) => cascade.generateurs.some(dansLaZone))
+			.map((cascade) => get("chauffage . cascade . pn", cascade))
+			.reduce((acc, pn) => acc + pn, 0);
+
+		// Puissance installée des générateurs à combustion indépendants de la zone
+		const pn_independants = situation.generateurs
+			.filter((item) => dansLaZone(item) && !enCascade(item))
+			.filter(
+				(item) =>
+					s.generateur.isChaudiereCombustion(item) ||
+					s.generateur.isPacHybride(item) ||
+					s.generateur.isPoeleBouilleur(item) ||
+					s.generateur.isGenerateurInconnu(item) ||
+					s.generateur.isGenerateurAirChaudCombustion(item) ||
+					s.generateur.isRadiateurGaz(item),
+			)
+			.map((item) => get("generateur . pn", item))
+			.reduce((acc, pn) => acc + pn, 0);
+
+		const pn = pn_cascades + pn_independants;
+		const gv = get("enveloppe . gv");
+		const tcons = get("chauffage . tcons");
+		const tbase = get("climat . tbase");
+		return (1000 * pn) / (gv * (tcons - tbase));
+	},
+});
+
+const ctch = defineRule({
+	titre: "Contribution au taux de charge au point de fonctionnement x",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1.3.1", "§13.2.1.3.2"] },
+	evaluate: (
+		{ get, situation }: Context,
+		scope: Scope,
+	): Totalise<ParTauxCharge<number>> => {
+		const { generateur } = scope;
+		const cascade = situation.chauffage.cascades.find((item) =>
+			item.generateurs.some((gen) => gen.reference === generateur.reference),
+		);
+
+		if (!cascade) return { ...parTauxCharge(() => 1), total: 1 };
+
+		const priorite = get("chauffage . cascade . priorite", cascade);
+		const prel1 = get("chauffage . cascade . prel 1", cascade);
+		const prel2 = get("chauffage . cascade . prel 2", cascade);
+		const tch_dim = get("chauffage . systeme . combustion . tch dim", scope);
+		const coeff_pond_dim = get(
+			"chauffage . systeme . combustion . coeff pond dim",
+		);
+
+		const ctch1 = priorite
+			? parTauxCharge((x) => Math.min(prel1, tch_dim[x]))
+			: parTauxCharge((x) => prel1 * tch_dim[x]);
+
+		const ctch2 = priorite
+			? parTauxCharge((x) => Math.min(prel2, tch_dim[x] - ctch1[x]))
+			: parTauxCharge((x) => prel2 * tch_dim[x]);
+
+		return cascade.generateurs[0]!.reference === generateur.reference
+			? {
+					...ctch1,
+					total: Object.values(TauxCharge).reduce(
+						(s, x) => s + (ctch1[x] / tch_dim[x]) * coeff_pond_dim[x],
+						0,
+					),
+				}
+			: {
+					...ctch2,
+					total: Object.values(TauxCharge).reduce(
+						(s, x) => s + (ctch2[x] / tch_dim[x]) * coeff_pond_dim[x],
+						0,
+					),
+				};
+	},
+});
+
+const parTauxCharge = <T>(fn: (x: TauxCharge) => T): ParTauxCharge<T> => {
+	const result: Partial<ParTauxCharge<T>> = {};
+	for (const x of Object.values(TauxCharge)) result[x] = fn(x);
+	return result as ParTauxCharge<T>;
+};
 
 export default {
+	"chauffage . systeme . combustion": combustion,
 	"chauffage . systeme . combustion . rg": rg,
-	"chauffage . systeme . combustion . kpcs": kpcs,
 	"chauffage . systeme . combustion . pmfou": pmfou,
 	"chauffage . systeme . combustion . pfou": pfou,
 	"chauffage . systeme . combustion . pmcons": pmcons,
 	"chauffage . systeme . combustion . pcons": pcons,
 	"chauffage . systeme . combustion . p": p,
 	"chauffage . systeme . combustion . pn": pn,
-	"chauffage . systeme . combustion . rpn": rpn,
-	"chauffage . systeme . combustion . rpint": rpint,
-	"chauffage . systeme . combustion . pveil": pveil,
-	"chauffage . systeme . combustion . qp0": qp0,
-	"chauffage . systeme . combustion . qp30": qp30,
-	"chauffage . systeme . combustion . qp50": qp50,
-	"chauffage . systeme . combustion . qp100": qp100,
 	"chauffage . systeme . combustion . qp": qp,
-	"chauffage . systeme . combustion . qp . chaudiere": qp_chaudiere,
-	"chauffage . systeme . combustion . qp . radiateur gaz": qp_radiateur_gaz,
-	"chauffage . systeme . combustion . qp . autres": qp_autres,
 	"chauffage . systeme . combustion . coeff pond": coeff_pond,
 	"chauffage . systeme . combustion . coeff pond dim": coeff_pond_dim,
 	"chauffage . systeme . combustion . coeff pond final": coeff_pond_final,
@@ -513,10 +492,4 @@ export default {
 	"chauffage . systeme . combustion . tch final": tch_final,
 	"chauffage . systeme . combustion . cdimref": cdimref,
 	"chauffage . systeme . combustion . ctch": ctch,
-	"chauffage . systeme . combustion . ctch total": ctch_total,
-	"chauffage . systeme . combustion . ctch 1": ctch_1,
-	"chauffage . systeme . combustion . ctch 2": ctch_2,
-	"chauffage . systeme . combustion . prel": prel,
-	"chauffage . systeme . combustion . est gen 1": est_gen_1,
-	"chauffage . systeme . combustion . est gen 2": est_gen_2,
 };

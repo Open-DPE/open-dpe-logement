@@ -1,85 +1,102 @@
-import { type Context } from "../../core.js";
-import { chauffage } from "../common.js";
-import { somme } from "../../mecanisms/index.js";
+import * as s from "@open-dpe-logement/schemas";
+import { type Context } from "../../context.js";
+import { defineRule } from "../rule.js";
 
-type Scope = chauffage.cascade.Cascade;
+type Scope = s.chauffage.cascade.Cascade;
 
-type Generateurs = [
-	chauffage.generateur.Generateur,
-	chauffage.generateur.Generateur,
-	...chauffage.generateur.Generateur[],
-];
+const cascade = defineRule({
+	titre: "Données calculées de la cascade",
+	evaluate: (
+		{ get }: Context,
+		scope: Scope,
+	): {
+		pn: number;
+		pn_1: number;
+		pn_2: number;
+		prel_1: number;
+		prel_2: number;
+		priorite: boolean;
+	} => ({
+		pn: get("chauffage . cascade . pn", scope),
+		pn_1: get("chauffage . cascade . pn 1", scope),
+		pn_2: get("chauffage . cascade . pn 2", scope),
+		prel_1: get("chauffage . cascade . prel 1", scope),
+		prel_2: get("chauffage . cascade . prel 2", scope),
+		priorite: get("chauffage . cascade . priorite", scope),
+	}),
+});
 
-function pn(ctx: Context, scope: Scope): number {
-	return somme(
-		...ctx
-			.get("chauffage . cascade . generateurs", scope)
-			.map((g) => ctx.get("chauffage . generateur . pn", g)),
-	);
-}
+const pn = defineRule({
+	titre: "Puissance totale de la cascade",
+	unite: "kW",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1.3"] },
+	evaluate: (ctx: Context, { generateurs }: Scope): number =>
+		generateurs.reduce(
+			(acc, item) => acc + ctx.get("generateur . pn", item),
+			0,
+		),
+});
 
-function pn_1(ctx: Context, scope: Scope): number {
-	const pn_cascade = ctx.get("chauffage . cascade . pn", scope);
-	const generateur_1 = ctx.get("chauffage . cascade . generateur 1", scope);
-	const generateur_2 = ctx.get("chauffage . cascade . generateur 2", scope);
-	const pn_1 = ctx.get("chauffage . generateur . pn", generateur_1);
-	const pn_2 = ctx.get("chauffage . generateur . pn", generateur_2);
-	return pn_cascade * (pn_1 / (pn_1 + pn_2));
-}
+const pn_1 = defineRule({
+	titre: "Puissance du premier générateur de la cascade",
+	unite: "kW",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1.3"] },
+	evaluate: (ctx: Context, scope: Scope): number => {
+		const pn_cascade = ctx.get("chauffage . cascade . pn", scope);
+		const gen_1 = scope.generateurs[0];
+		const gen_2 = scope.generateurs[1];
+		const pn_1 = gen_1 ? ctx.get("generateur . pn", gen_1) : 0;
+		const pn_2 = gen_2 ? ctx.get("generateur . pn", gen_2) : 0;
+		return pn_cascade * (pn_1 / (pn_1 + pn_2));
+	},
+});
 
-function pn_2(ctx: Context, scope: Scope): number {
-	const pn_cascade = ctx.get("chauffage . cascade . pn", scope);
-	const generateur_1 = ctx.get("chauffage . cascade . generateur 1", scope);
-	const generateur_2 = ctx.get("chauffage . cascade . generateur 2", scope);
-	const pn_1 = ctx.get("chauffage . generateur . pn", generateur_1);
-	const pn_2 = ctx.get("chauffage . generateur . pn", generateur_2);
-	return pn_cascade * (pn_2 / (pn_1 + pn_2));
-}
+const pn_2 = defineRule({
+	titre: "Puissance du second générateur de la cascade",
+	unite: "kW",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1.3"] },
+	evaluate: (ctx: Context, scope: Scope): number => {
+		const pn_cascade = ctx.get("chauffage . cascade . pn", scope);
+		const gen_1 = scope.generateurs[0];
+		const gen_2 = scope.generateurs[1];
+		const pn_1 = gen_1 ? ctx.get("generateur . pn", gen_1) : 0;
+		const pn_2 = gen_2 ? ctx.get("generateur . pn", gen_2) : 0;
+		return pn_cascade * (pn_2 / (pn_1 + pn_2));
+	},
+});
 
-function prel_1(ctx: Context, scope: Scope): number {
-	const pn_1 = ctx.get("chauffage . cascade . pn 1", scope);
-	const pn_2 = ctx.get("chauffage . cascade . pn 2", scope);
-	return pn_1 / (pn_1 + pn_2);
-}
+const prel_1 = defineRule({
+	titre: "Puissance relative du premier générateur de la cascade",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1.3"] },
+	evaluate: (ctx: Context, scope: Scope): number => {
+		const pn_1 = ctx.get("chauffage . cascade . pn 1", scope);
+		const pn_2 = ctx.get("chauffage . cascade . pn 2", scope);
+		return pn_1 / (pn_1 + pn_2);
+	},
+});
 
-function prel_2(ctx: Context, scope: Scope): number {
-	const pn_1 = ctx.get("chauffage . cascade . pn 1", scope);
-	const pn_2 = ctx.get("chauffage . cascade . pn 2", scope);
-	return pn_2 / (pn_1 + pn_2);
-}
+const prel_2 = defineRule({
+	titre: "Puissance relative du second générateur de la cascade",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1.3"] },
+	evaluate: (ctx: Context, scope: Scope): number => {
+		const pn_1 = ctx.get("chauffage . cascade . pn 1", scope);
+		const pn_2 = ctx.get("chauffage . cascade . pn 2", scope);
+		return pn_2 / (pn_1 + pn_2);
+	},
+});
 
-function priorite(ctx: Context, scope: Scope): boolean {
-	return scope.priorite ?? false;
-}
-
-function generateurs(ctx: Context, scope: Scope): Generateurs {
-	return scope.generateurs.map((g) =>
-		chauffage.findGenerateur(g, ctx.situation.chauffage),
-	) as Generateurs;
-}
-
-function generateur_1(
-	ctx: Context,
-	scope: Scope,
-): chauffage.generateur.Generateur {
-	return ctx.get("chauffage . cascade . generateurs", scope)[0];
-}
-
-function generateur_2(
-	ctx: Context,
-	scope: Scope,
-): chauffage.generateur.Generateur {
-	return ctx.get("chauffage . cascade . generateurs", scope)[1];
-}
+const priorite = defineRule({
+	titre: "Priorité du premier générateur de la cascade",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1.3"] },
+	evaluate: (ctx: Context, scope: Scope): boolean => scope.priorite ?? true,
+});
 
 export default {
+	"chauffage . cascade": cascade,
 	"chauffage . cascade . pn": pn,
 	"chauffage . cascade . pn 1": pn_1,
 	"chauffage . cascade . pn 2": pn_2,
 	"chauffage . cascade . prel 1": prel_1,
 	"chauffage . cascade . prel 2": prel_2,
 	"chauffage . cascade . priorite": priorite,
-	"chauffage . cascade . generateurs": generateurs,
-	"chauffage . cascade . generateur 1": generateur_1,
-	"chauffage . cascade . generateur 2": generateur_2,
 };

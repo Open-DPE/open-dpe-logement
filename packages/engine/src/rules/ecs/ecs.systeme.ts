@@ -1,388 +1,421 @@
-import { type Context } from "../../core.js";
-import * as guards from "./ecs.generateur.types.js";
+import * as s from "@open-dpe-logement/schemas";
+import { type Context } from "../../context.js";
+import { defineRule } from "../rule.js";
 
 import {
-	type ParMois,
-	_consommation,
-	common,
-	ecs,
-	production,
-} from "../common.js";
+	Usage,
+	UsageElectricite,
+	Energie,
+} from "@open-dpe-logement/schemas/common";
+
+import type {
+	Consommation,
+	Totalise,
+	ParMois,
+	Performance,
+} from "../../types.js";
 
 import {
-	maximum,
-	pourChaqueMois,
-	produit,
-	sommeDeChaqueMois,
-	sommePourChaqueMois,
+	mergePerformances,
+	totalise,
+	createParMois,
+	mergeParMois,
 } from "../../mecanisms/index.js";
 
-type Scope = {
-	systeme: ecs.systeme.Systeme;
-	generateur: ecs.generateur.Generateur;
-	installation: ecs.installation.Installation;
+export type Scope = s.ecs.systeme.Systeme & {
+	installation: s.ecs.installation.Installation;
 };
 
-function consommations(ctx: Context, scope: Scope): Array<common.Consommation> {
-	return [
-		_consommation(ctx, {
-			usage: common.Usage.enum.ecs,
-			usage_enr: production.Usage.enum.ecs,
-			cef: ctx.get("ecs . systeme . cecs", scope),
-			energie: ctx.get("ecs . generateur . energie", scope.generateur),
-			reseau: ctx.get("ecs . generateur . reseau chaleur", scope.generateur),
-		}),
-		_consommation(ctx, {
-			usage: common.Usage.enum.auxiliaires,
-			usage_enr: production.Usage.enum.auxiliaires_distribution,
-			cef: ctx.get("ecs . systeme . caux . dist", scope),
-			energie: common.Energie.enum.electricite,
-		}),
-		_consommation(ctx, {
-			usage: common.Usage.enum.auxiliaires,
-			usage_enr: production.Usage.enum.ecs,
-			cef: ctx.get("ecs . systeme . caux . gen", scope),
-			energie: common.Energie.enum.electricite,
-		}),
-	];
-}
+const systeme = defineRule({
+	titre: "Données calculées du système d'eau chaude sanitaire",
+	evaluate: (
+		{ get }: Context,
+		scope: Scope,
+	): {
+		cef: Performance;
+		cep: Performance;
+		eges: Performance;
+		becs: Totalise<ParMois<number>>;
+		cecs: number;
+		caux: number;
+		caux_gen: number;
+		caux_dist: number;
+		rdim: number;
+		qdw: Totalise<ParMois<number>>;
+		qdw_ind_vc: Totalise<ParMois<number>>;
+		qdw_col_vc: Totalise<ParMois<number>>;
+		qdw_col_hvc: Totalise<ParMois<number>>;
+		qcirb: Totalise<ParMois<number>>;
+		qtrac: number;
+		iecs: number;
+		rd: number;
+		rs: number;
+		rgs: number;
+	} => ({
+		cef: get("ecs . systeme . cef", scope),
+		cep: get("ecs . systeme . cep", scope),
+		eges: get("ecs . systeme . eges", scope),
+		becs: get("ecs . systeme . becs", scope),
+		cecs: get("ecs . systeme . cecs", scope),
+		caux: get("ecs . systeme . caux", scope),
+		caux_gen: get("ecs . systeme . caux . gen", scope),
+		caux_dist: get("ecs . systeme . caux . dist", scope),
+		rdim: get("ecs . systeme . rdim", scope),
+		qdw: get("ecs . systeme . qdw", scope),
+		qdw_ind_vc: get("ecs . systeme . qdw ind vc", scope),
+		qdw_col_vc: get("ecs . systeme . qdw col vc", scope),
+		qdw_col_hvc: get("ecs . systeme . qdw col hvc", scope),
+		qcirb: get("ecs . systeme . qcirb", scope),
+		qtrac: get("ecs . systeme . qtrac", scope),
+		iecs: get("ecs . systeme . iecs", scope),
+		rd: get("ecs . systeme . rd", scope),
+		rs: get("ecs . systeme . rs", scope),
+		rgs: get("ecs . systeme . rgs", scope),
+	}),
+});
 
-function cecs(ctx: Context, scope: Scope): number {
-	const fecs = ctx.get("ecs . installation . fecs", scope.installation);
-	const rdim = ctx.get("ecs . systeme . rdim", scope);
-	const iecs = ctx.get("ecs . systeme . iecs", scope);
-	const becs = ctx.get("ecs . installation . becs", scope.installation);
-	return becs * (1 - fecs) * iecs * rdim;
-}
+const cef = defineRule({
+	titre: "Consommations d'énergie finale",
+	unite: "kWh/an",
+	source: { texte: "Arrêté du 31 mars 2021", sections: ["Article 4"] },
+	evaluate: ({ get }: Context, scope: Scope): Performance =>
+		mergePerformances(
+			...get("ecs . systeme . consommations", scope).map((c) => get("cef", c)),
+		),
+});
 
-function caux(ctx: Context, scope: Scope): number {
-	const caux_gen = ctx.get("ecs . systeme . caux . gen", scope);
-	const caux_dist = ctx.get("ecs . systeme . caux . dist", scope);
-	return caux_gen + caux_dist;
-}
+const cep = defineRule({
+	titre: "Consommations d'énergie primaire",
+	unite: "kWh/an",
+	source: { texte: "Arrêté du 31 mars 2021", sections: ["Article 4"] },
+	evaluate: ({ get }: Context, scope: Scope): Performance =>
+		mergePerformances(
+			...get("ecs . systeme . consommations", scope).map((c) => get("cep", c)),
+		),
+});
 
-function caux_gen(ctx: Context, scope: Scope): number {
-	const pn = ctx.get("ecs . generateur . pn", scope.generateur);
-	const paux = ctx.get("ecs . generateur . paux", scope.generateur) / 1000;
-	const rdim = ctx.get("ecs . systeme . rdim", scope);
-	const becs = ctx.get("ecs . installation . becs", scope.installation);
-	return (paux * becs * rdim) / pn;
-}
+const eges = defineRule({
+	titre: "Émissions de gaz à effet de serre",
+	unite: "kgCO2e/an",
+	source: { texte: "Arrêté du 31 mars 2021", sections: ["Article 4"] },
+	evaluate: ({ get }: Context, scope: Scope): Performance =>
+		mergePerformances(
+			...get("ecs . systeme . consommations", scope).map((c) => get("eges", c)),
+		),
+});
 
-function caux_dist(ctx: Context, scope: Scope): number {
-	if (!ctx.get("ecs . generateur . collectif", scope.generateur)) return 0;
-	const qcirb = ctx.get("ecs . systeme . qcirb", scope);
-	const qtrac = ctx.get("ecs . systeme . qtrac", scope);
-	return (qcirb + qtrac) / 1000;
-}
+const consommations = defineRule({
+	titre: "Liste des consommations",
+	export: false,
+	evaluate: ({ get }: Context, scope: Scope): Consommation[] => [
+		{
+			usage: Usage.ecs,
+			usage_enr: UsageElectricite.ecs,
+			energie:
+				s.generateur.isPacHybride(scope.generateur) &&
+				get("generateur . mixte", scope.generateur)
+					? scope.generateur.bienergie
+					: get("generateur . energie", scope.generateur),
+			cef: get("ecs . systeme . cecs", scope),
+			identifiant_reseau: s.generateur.isReseauUrbain(scope.generateur)
+				? scope.generateur.position.reseau_urbain_id
+				: null,
+		},
+		{
+			usage: Usage.auxiliaires,
+			usage_enr: UsageElectricite.ecs,
+			energie: Energie.electricite,
+			cef: get("ecs . systeme . caux . gen", scope),
+		},
+		{
+			usage: Usage.auxiliaires,
+			usage_enr: UsageElectricite.auxiliaires_distribution,
+			energie: Energie.electricite,
+			cef: get("ecs . systeme . caux . dist", scope),
+		},
+	],
+});
 
-function rdim(ctx: Context, scope: Scope): number {
-	const systemes = ctx.get("ecs . installation . systemes", scope.installation);
-	const n = systemes.length;
-	return n ? 1 / n : 0;
-}
+const becs = defineRule({
+	titre: "Besoins d'eau chaude sanitaire proratisés",
+	unite: "kWh",
+	source: { texte: "3CL-DPE 2021", sections: ["§11.1"] },
+	evaluate: ({ get }: Context, scope: Scope): Totalise<ParMois<number>> => {
+		const becs = get("ecs . installation . becs", scope.installation);
+		const rdim = get("ecs . systeme . rdim", scope);
+		return totalise(createParMois((m) => becs[m] * rdim));
+	},
+});
 
-function qgw(ctx: Context, scope: Scope): number {
-	const vs = ctx.get("ecs . systeme . vs", scope);
-	if (vs === 0) return 0;
-	switch (ctx.get("ecs . generateur . energie", scope.generateur)) {
-		case ecs.generateur.EnergieEcs.enum.electricite: {
-			const cr = ctx.get("ecs . generateur . cr", scope.generateur);
-			return 8592 * (45 / 24) * vs * cr;
+const cecs = defineRule({
+	titre: "Consommation d'eau chaude sanitaire",
+	unite: "kWh/an",
+	source: { texte: "3CL-DPE 2021", sections: ["§11.2", "§11.3"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		const fecs = get("ecs . installation . fecs", scope.installation);
+		const iecs = get("ecs . systeme . iecs", scope);
+		const becs = get("ecs . systeme . becs", scope).total;
+		return becs * (1 - fecs) * iecs;
+	},
+});
+
+const caux = defineRule({
+	titre: "Consommation des auxiliaires",
+	unite: "kWh/an",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.1", "§15.2.3"] },
+	evaluate: ({ get }: Context, scope: Scope): number =>
+		get("ecs . systeme . caux . gen", scope) +
+		get("ecs . systeme . caux . dist", scope),
+});
+
+const caux_gen = defineRule({
+	titre: "Consommation des auxiliaires de génération",
+	unite: "kWh/an",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.1"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		const pn = get("generateur . pn", scope.generateur);
+		const paux = get("generateur . paux", scope.generateur);
+		const becs = get("ecs . systeme . becs", scope).total;
+		return ((paux / 1000) * becs) / pn;
+	},
+});
+
+const caux_dist = defineRule({
+	titre: "Consommation des auxiliaires de distribution",
+	unite: "kWh/an",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.2.3"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		if (!scope.generateur.position.generateur_collectif) return 0;
+		const qcirb = get("ecs . systeme . qcirb", scope).total;
+		const qtrac = get("ecs . systeme . qtrac", scope);
+		return (qcirb + qtrac) / 1000;
+	},
+});
+
+const rdim = defineRule({
+	titre: "Ratio de dimensionnement",
+	source: { texte: "3CL-DPE 2021", sections: ["§11.4"] },
+	evaluate: (ctx: Context, { installation }: Scope): number => {
+		const n = installation.systemes.length;
+		return n ? 1 / n : 0;
+	},
+});
+
+const qdw = defineRule({
+	titre: "Pertes de distribution",
+	unite: "Wh",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.2.3"] },
+	evaluate: ({ get }: Context, scope: Scope): Totalise<ParMois<number>> =>
+		totalise(
+			mergeParMois(
+				get("ecs . systeme . qdw ind vc", scope),
+				get("ecs . systeme . qdw col vc", scope),
+				get("ecs . systeme . qdw col hvc", scope),
+			),
+		),
+});
+
+const qdw_ind_vc = defineRule({
+	titre: "Pertes de distribution individuelle en volume chauffé",
+	unite: "Wh",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.2.3"] },
+	evaluate: ({ get }: Context, scope: Scope): Totalise<ParMois<number>> => {
+		const becs = get("ecs . systeme . becs", scope);
+		const { surface } = scope.installation;
+		const lvc = 0.2 * surface;
+		return totalise(
+			createParMois((m) => ((0.5 * lvc) / surface) * (becs[m] * 1000)),
+		);
+	},
+});
+
+const qdw_col_vc = defineRule({
+	titre: "Pertes de distribution collective en volume chauffé",
+	unite: "Wh",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.2.3"] },
+	evaluate: ({ get }: Context, scope: Scope): Totalise<ParMois<number>> => {
+		const becs = get("ecs . systeme . becs", scope);
+		return totalise(
+			createParMois((m) =>
+				scope.generateur.position.generateur_collectif
+					? becs[m] * 1000 * 0.112
+					: 0,
+			),
+		);
+	},
+});
+
+const qdw_col_hvc = defineRule({
+	titre: "Pertes de distribution collective hors volume chauffé",
+	unite: "Wh",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.2.3"] },
+	evaluate: ({ get }: Context, scope: Scope): Totalise<ParMois<number>> => {
+		const becs = get("ecs . systeme . becs", scope);
+		return totalise(
+			createParMois((m) =>
+				scope.generateur.position.generateur_collectif
+					? becs[m] * 1000 * 0.028
+					: 0,
+			),
+		);
+	},
+});
+
+const qcirb = defineRule({
+	titre: "Consommation du circulateur de bouclage",
+	unite: "Wh",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.2.3"] },
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/55" },
+	],
+	evaluate: ({ get }: Context, scope: Scope): Totalise<ParMois<number>> => {
+		if (!scope.generateur.position.generateur_collectif)
+			return totalise(createParMois(() => 0));
+
+		switch (scope.reseau.bouclage) {
+			case s.ecs.systeme.Bouclage.boucle: {
+				const { surface: sh } = scope.installation;
+				const { niveaux_desservis: niveaux } = scope.reseau;
+				const rp = get("diagnostic . rp");
+				const nj = get("ecs . nj");
+				const qdw = get("ecs . systeme . qdw", scope);
+				const lb = 4 * Math.sqrt(sh / niveaux) + 6 * (niveaux - 0.5);
+				const delta_pb = 0.2 * lb + 10;
+				return totalise(
+					createParMois((m) => {
+						const nh = nj[m] * 24;
+						const nh_puisage = nj[m] * 5;
+						const phyd =
+							((qdw[m] / rp / (5.815 * nh_puisage)) * delta_pb) / 3.6;
+						const eff_circb = phyd ** 0.324 / 15.3;
+						const pcircb = Math.max(20, phyd / eff_circb);
+						// Consommation de l'immeuble, ramenée au logement par rp (§15.2.3)
+						return (nh_puisage * pcircb + (nh - nh_puisage) * 20) * rp;
+					}),
+				);
+			}
+			default:
+				return { ...createParMois(() => 0), total: 0 };
 		}
-		default:
-			return 67662 * vs ** 0.55;
-	}
-}
+	},
+});
 
-function qgw_rec(ctx: Context, scope: Scope): number {
-	return sommeDeChaqueMois(ctx.get("ecs . systeme . qgw rec . j", scope));
-}
-
-function qgw_rec_j(ctx: Context, scope: Scope): ParMois<number> {
-	const nref = ctx.get("chauffage . nref");
-	const qgw = ctx.get("ecs . systeme . qgw", scope);
-	return pourChaqueMois((m) =>
-		ctx.get("ecs . systeme . stockage volume chauffe", scope)
-			? 0.48 * nref[m] * (qgw / 8760)
-			: 0,
-	);
-}
-
-function qdw(ctx: Context, scope: Scope): number {
-	return sommeDeChaqueMois(ctx.get("ecs . systeme . qdw . j", scope));
-}
-
-function qdw_j(ctx: Context, scope: Scope): ParMois<number> {
-	return sommePourChaqueMois(
-		ctx.get("ecs . systeme . qdw ind vc . j", scope),
-		ctx.get("ecs . systeme . qdw col vc . j", scope),
-		ctx.get("ecs . systeme . qdw col hvc . j", scope),
-	);
-}
-
-function qdw_ind_vc(ctx: Context, scope: Scope): number {
-	return sommeDeChaqueMois(ctx.get("ecs . systeme . qdw ind vc . j", scope));
-}
-
-function qdw_ind_vc_j(ctx: Context, scope: Scope): ParMois<number> {
-	const becs = ctx.get("ecs . installation . becs . j", scope.installation);
-	const sh = ctx.get("ecs . installation . surface", scope.installation);
-	const rdim = ctx.get("ecs . systeme . rdim", scope);
-	const lvc = 0.2 * sh * rdim;
-	return pourChaqueMois((m) => ((0.5 * lvc) / sh) * (becs[m] * 1000));
-}
-
-function qdw_col_vc(ctx: Context, scope: Scope): number {
-	return sommeDeChaqueMois(ctx.get("ecs . systeme . qdw col vc . j", scope));
-}
-
-function qdw_col_vc_j(ctx: Context, scope: Scope): ParMois<number> {
-	const becs = ctx.get("ecs . installation . becs . j", scope.installation);
-	const rdim = ctx.get("ecs . systeme . rdim", scope);
-	return ctx.get("ecs . generateur . collectif", scope.generateur)
-		? pourChaqueMois((m) => becs[m] * 1000 * 0.112 * rdim)
-		: pourChaqueMois(() => 0);
-}
-
-function qdw_col_hvc(ctx: Context, scope: Scope): number {
-	return sommeDeChaqueMois(ctx.get("ecs . systeme . qdw col hvc . j", scope));
-}
-
-function qdw_col_hvc_j(ctx: Context, scope: Scope): ParMois<number> {
-	const becs = ctx.get("ecs . installation . becs . j", scope.installation);
-	const rdim = ctx.get("ecs . systeme . rdim", scope);
-	return ctx.get("ecs . generateur . collectif", scope.generateur)
-		? pourChaqueMois((m) => becs[m] * 1000 * 0.028 * rdim)
-		: pourChaqueMois(() => 0);
-}
-
-function qcirb(ctx: Context, scope: Scope): number {
-	return sommeDeChaqueMois(ctx.get("ecs . systeme . qcirb . j", scope));
-}
-
-function qcirb_j(ctx: Context, scope: Scope): ParMois<number> {
-	switch (ctx.get("ecs . systeme . bouclage reseau", scope)) {
-		case ecs.systeme.BouclageReseau.enum.non_boucle:
-		case ecs.systeme.BouclageReseau.enum.trace:
-			return pourChaqueMois((m) => 0);
-	}
-
-	const sh = ctx.get("ecs . installation . surface", scope.installation);
-	const Qdw = ctx.get("ecs . systeme . qdw . j", scope);
-	const niveaux = ctx.get("ecs . systeme . niveaux reseau", scope);
-	const nj = ctx.get("climat . nj . j");
-	const lb = Math.sqrt(sh / niveaux) + 6 * (niveaux - 0.5);
-	const delta_pb = 0.2 * lb + 10;
-	return pourChaqueMois((m) => {
-		const nh = nj[m] * 24;
-		const nh_puisage = nj[m] * 5;
-		const qdw = Qdw[m] / (5.815 * nh_puisage);
-		const phyd = (qdw * delta_pb) / 3.6;
-		const eff_circb = phyd ** 0.324 / 15.3;
-		const pcircb = Math.max(20, phyd / eff_circb);
-		const ratio_proratisation = ctx.get("batiment . ratio proratisation");
-		return nh_puisage * pcircb + (nh - nh_puisage) * 20 * ratio_proratisation;
-	});
-}
-
-function qtrac(ctx: Context, scope: Scope): number {
-	return sommeDeChaqueMois(ctx.get("ecs . systeme . qtrac . j", scope));
-}
-
-function qtrac_j(ctx: Context, scope: Scope): ParMois<number> {
-	switch (ctx.get("ecs . systeme . bouclage reseau", scope)) {
-		case ecs.systeme.BouclageReseau.enum.non_boucle:
-		case ecs.systeme.BouclageReseau.enum.boucle:
-			return pourChaqueMois((m) => 0);
-		case ecs.systeme.BouclageReseau.enum.trace: {
-			const becs = ctx.get("ecs . installation . becs", scope.installation);
-			const rdim = ctx.get("ecs . systeme . rdim", scope);
-			return pourChaqueMois((m) => becs * 1000 * 0.14 * rdim);
+const qtrac = defineRule({
+	titre: "Consommation du traçeur",
+	unite: "Wh/an",
+	source: { texte: "3CL-DPE 2021", sections: ["§15.2.3"] },
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/55" },
+	],
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		switch (scope.reseau.bouclage) {
+			case s.ecs.systeme.Bouclage.trace: {
+				const becs = get("ecs . systeme . becs", scope).total;
+				return becs * 1000 * 0.14;
+			}
+			default:
+				return 0;
 		}
-	}
-}
+	},
+});
 
-function iecs(ctx: Context, scope: Scope): number {
-	const r = produit(
-		ctx.get("ecs . systeme . rd", scope),
-		ctx.get("ecs . systeme . rg", scope),
-		ctx.get("ecs . systeme . rs", scope),
-		ctx.get("ecs . systeme . rgs", scope),
-	);
-	return 1 / r;
-}
+const iecs = defineRule({
+	titre: "Inverse du rendement global",
+	source: { texte: "3CL-DPE 2021", sections: ["§11.2"] },
+	evaluate: ({ get }: Context, scope: Scope): number =>
+		1 /
+		(get("ecs . systeme . rd", scope) *
+			get("ecs . generateur . rg", scope.generateur) *
+			get("ecs . systeme . rs", scope) *
+			get("ecs . systeme . rgs", scope)),
+});
 
-function rd(ctx: Context, scope: Scope): number {
-	const alimentation_contigue = ctx.get(
-		"ecs . systeme . alimentation contigue",
-		scope,
-	);
-	const production_volume_habitable = ctx.get(
-		"ecs . generateur . volume chauffe",
-		scope.generateur,
-	);
-
-	if (ctx.get("ecs . generateur . collectif", scope.generateur)) {
-		return production_volume_habitable
-			? alimentation_contigue
+const rd = defineRule({
+	titre: "Rendement de distribution",
+	source: { texte: "3CL-DPE 2021", sections: ["§11.5"] },
+	evaluate: (ctx: Context, { reseau, generateur }: Scope): number => {
+		if (generateur.position.generateur_collectif) {
+			if (!reseau.isolation) return reseau.alimentation_contigue ? 0.28 : 0.26;
+			switch (reseau.bouclage) {
+				case s.ecs.systeme.Bouclage.trace:
+					return 0.83;
+				default:
+					return reseau.alimentation_contigue ? 0.55 : 0.52;
+			}
+		}
+		return generateur.position.position_volume_chauffe
+			? reseau.alimentation_contigue
 				? 0.93
 				: 0.87
 			: 0.83;
-	} else {
-		if (!ctx.get("ecs . systeme . isolation reseau", scope))
-			return alimentation_contigue ? 0.28 : 0.26;
+	},
+});
 
-		switch (ctx.get("ecs . systeme . bouclage reseau", scope)) {
-			case ecs.systeme.BouclageReseau.enum.trace:
-				return 0.83;
+const rs = defineRule({
+	titre: "Rendement de stockage",
+	source: { texte: "3CL-DPE 2021", sections: ["§11.6.3", "§14", "§14.2"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		const { generateur } = scope;
+		switch (true) {
+			case null === generateur.stockage:
+				return 1;
+
+			case s.generateur.isChaudiereElectrique(generateur): {
+				const becs = get("ecs . generateur . becs", generateur).total * 1000;
+				const qgw = get("ecs . generateur . qgw", generateur);
+				const rd = get("ecs . systeme . rd", scope);
+				return 1 / (1 + (qgw * rd) / becs);
+			}
+			case s.generateur.isChauffeEauElectrique(generateur): {
+				const becs = get("ecs . generateur . becs", generateur).total * 1000;
+				const qgw = get("ecs . generateur . qgw", generateur);
+				const rd = get("ecs . systeme . rd", scope);
+				return generateur.stockage.ballon_vertical &&
+					generateur.signaletique.label === s.generateur.Label.ne_performance_c
+					? 1.08 / (1 + (qgw * rd) / becs)
+					: 1 / (1 + (qgw * rd) / becs);
+			}
 			default:
-				return alimentation_contigue ? 0.55 : 0.52;
+				return 1;
 		}
-	}
-}
+	},
+});
 
-function rg(ctx: Context, scope: Scope): number {
-	const { generateur, installation } = scope;
-
-	if (guards.estChaudiereElectrique(generateur)) return 0.97;
-
-	if (guards.estChauffeEauElectrique(generateur)) return 1;
-
-	const vs = ctx.get("ecs . generateur . vs", generateur);
-	if (guards.estChauffeEauCombustion(generateur) && vs) {
-		const becs = ctx.get("ecs . installation . becs", installation) * 1000;
-		const rpn = ctx.get("ecs . generateur . rpn", generateur);
-		const qp0 = ctx.get("ecs . generateur . qp0", generateur) * 1000;
-		const pveil = ctx.get("ecs . generateur . pveilleuse", generateur);
-		return 1 / (1 / rpn + 1790 * (qp0 / becs) + 6970 * (pveil / becs));
-	}
-	return 1;
-}
-
-function rs(ctx: Context, scope: Scope): number {
-	const { generateur, installation } = scope;
-
-	if (
-		!guards.estChaudiereElectrique(generateur) &&
-		!guards.estChauffeEauElectrique(generateur)
-	)
-		return 1;
-
-	const label = ctx.get("ecs . generateur . label", generateur);
-	const qgw = ctx.get("ecs . generateur . qgw", generateur);
-	const ballon_vertical = ctx.get(
-		"ecs . generateur . ballon vertical",
-		generateur,
-	);
-	const rd = ctx.get("ecs . systeme . rd", scope);
-	const becs = ctx.get("ecs . installation . becs", installation) * 1000;
-
-	return ballon_vertical && label === ecs.generateur.Label.enum.ne_performance_c
-		? 1.08 / (1 + (qgw * rd) / becs)
-		: 1 / (1 + (qgw * rd) / becs);
-}
-
-function rgs(ctx: Context, scope: Scope): number {
-	const { generateur, installation } = scope;
-	switch (true) {
-		case guards.estReseauChaleur(generateur):
-		case ctx.get("ecs . generateur . multi batiment", generateur):
-			return ctx.get("ecs . systeme . isolation reseau", scope) ? 0.9 : 0.75;
-
-		case guards.estChaudiereCombustion(generateur):
-		case guards.estPoeleBouilleur(generateur):
-		case guards.estPacHybride(generateur): {
-			const becs = ctx.get("ecs . installation . becs", installation) * 1000;
-			const qgw = ctx.get("ecs . generateur . qgw", generateur);
-			const rpn = ctx.get("ecs . generateur . rpn", generateur);
-			const qp0 = ctx.get("ecs . generateur . qp0", generateur) * 1000;
-			const pveil = ctx.get("ecs . generateur . pveilleuse", generateur);
-			return (
-				1 /
-				(1 / rpn + (1790 * qp0 + qgw) / becs + 6970 * ((0.5 * pveil) / becs))
-			);
+const rgs = defineRule({
+	titre: "Rendement de génération et de stockage",
+	source: { texte: "3CL-DPE 2021", sections: ["§14", "§14.2"] },
+	evaluate: ({ get }: Context, scope: Scope): number => {
+		const { generateur, reseau } = scope;
+		switch (true) {
+			case s.generateur.isReseauUrbain(generateur):
+			case generateur.position.generateur_multi_batiment:
+				return reseau.isolation ? 0.9 : 0.75;
+			default:
+				return get("ecs . generateur . rgs", generateur);
 		}
-
-		case guards.estChauffeEauCombustion(generateur): {
-			const vs = ctx.get("ecs . generateur . vs", generateur);
-			if (vs === 0) return 1;
-			const becs = ctx.get("ecs . installation . becs", installation) * 1000;
-			const qgw = ctx.get("ecs . generateur . qgw", generateur);
-			const rpn = ctx.get("ecs . generateur . rpn", generateur);
-			const qp0 = ctx.get("ecs . generateur . qp0", generateur) * 1000;
-			const pveil = ctx.get("ecs . generateur . pveilleuse", generateur);
-			return 1 / (1 / rpn + (8592 * qp0 + qgw) / becs + 6970 * (pveil / becs));
-		}
-		case guards.estChauffeEauThermodynamique(generateur):
-		case guards.estPacClassique(generateur):
-			return ctx.get("ecs . generateur . cop", generateur);
-
-		default:
-			return 1;
-	}
-}
-
-function bouclage_reseau(
-	ctx: Context,
-	scope: Scope,
-): ecs.systeme.BouclageReseau {
-	return (
-		scope.systeme.reseau.bouclage ?? ecs.systeme.BouclageReseau.enum.non_boucle
-	);
-}
-
-function isolation_reseau(ctx: Context, scope: Scope): boolean {
-	return scope.systeme.reseau.isolation ?? false;
-}
-
-function niveaux_reseau(ctx: Context, scope: Scope): number {
-	return maximum(scope.systeme.reseau.niveaux_desservis, 1);
-}
-
-function alimentation_contigue(ctx: Context, scope: Scope): boolean {
-	return scope.systeme.reseau.alimentation_contigue;
-}
-
-function vs(ctx: Context, scope: Scope): number {
-	return scope.systeme.stockage?.volume ?? 0;
-}
-
-function stockage_volume_chauffe(ctx: Context, scope: Scope): boolean {
-	return scope.systeme.stockage?.volume_chauffe || false;
-}
+	},
+});
 
 export default {
+	"ecs . systeme": systeme,
+	"ecs . systeme . cef": cef,
+	"ecs . systeme . cep": cep,
+	"ecs . systeme . eges": eges,
 	"ecs . systeme . consommations": consommations,
+	"ecs . systeme . becs": becs,
 	"ecs . systeme . cecs": cecs,
 	"ecs . systeme . caux": caux,
 	"ecs . systeme . caux . gen": caux_gen,
 	"ecs . systeme . caux . dist": caux_dist,
 	"ecs . systeme . rdim": rdim,
-	"ecs . systeme . qgw": qgw,
-	"ecs . systeme . qgw rec": qgw_rec,
-	"ecs . systeme . qgw rec . j": qgw_rec_j,
 	"ecs . systeme . qdw": qdw,
-	"ecs . systeme . qdw . j": qdw_j,
 	"ecs . systeme . qdw ind vc": qdw_ind_vc,
-	"ecs . systeme . qdw ind vc . j": qdw_ind_vc_j,
 	"ecs . systeme . qdw col vc": qdw_col_vc,
-	"ecs . systeme . qdw col vc . j": qdw_col_vc_j,
 	"ecs . systeme . qdw col hvc": qdw_col_hvc,
-	"ecs . systeme . qdw col hvc . j": qdw_col_hvc_j,
 	"ecs . systeme . qcirb": qcirb,
-	"ecs . systeme . qcirb . j": qcirb_j,
 	"ecs . systeme . qtrac": qtrac,
-	"ecs . systeme . qtrac . j": qtrac_j,
 	"ecs . systeme . iecs": iecs,
 	"ecs . systeme . rd": rd,
-	"ecs . systeme . rg": rg,
 	"ecs . systeme . rs": rs,
 	"ecs . systeme . rgs": rgs,
-	"ecs . systeme . bouclage reseau": bouclage_reseau,
-	"ecs . systeme . isolation reseau": isolation_reseau,
-	"ecs . systeme . niveaux reseau": niveaux_reseau,
-	"ecs . systeme . alimentation contigue": alimentation_contigue,
-	"ecs . systeme . vs": vs,
-	"ecs . systeme . stockage volume chauffe": stockage_volume_chauffe,
 };
