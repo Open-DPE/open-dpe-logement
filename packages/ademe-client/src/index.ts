@@ -17,12 +17,12 @@ type FetchXMLErrorResponse = {
 	};
 };
 
-/** Réponse de l'API en échec (statut différent de 200). */
+/** Erreur documentée de l'API. */
 export class HttpError extends Error {
 	override readonly name = "HttpError";
 
 	constructor(
-		/** Statut HTTP de la réponse. */
+		/** Code de l'erreur (`errorDetails.code`). */
 		public readonly code: number,
 		message: string,
 	) {
@@ -37,9 +37,12 @@ export class HttpError extends Error {
  * @see https://eu1.anypoint.mulesoft.com/exchange/portals/ademe/5dbd7b95-bc7d-47ed-be4a-d40b49eb8e47/x-ademe-externe-api/minor/1.0/console/method/%236307/
  * @see https://eu1.anypoint.mulesoft.com/exchange/portals/ademe/5dbd7b95-bc7d-47ed-be4a-d40b49eb8e47/x-ademe-externe-api/minor/1.0/console/method/%236091/
  *
- * @throws {HttpError} réponse de statut différent de 200
+ * @throws {HttpError} erreur documentée de l'API
+ * @throws {SyntaxError} réponse en échec dont le corps n'est pas du JSON
  * @throws {DOMException} `TimeoutError` : délai `timeoutMs` dépassé
- * @throws {TypeError} erreur réseau ou en-tête invalide
+ * @throws {TypeError} erreur réseau, en-tête invalide ou corps d'erreur hors
+ * format documenté
+ * @throws {RangeError} `timeoutMs` négatif ou non entier
  */
 export async function fetchXML({
 	type,
