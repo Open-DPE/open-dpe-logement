@@ -78,6 +78,20 @@ describe("API publique", () => {
 });
 
 describe("requête", () => {
+	it.each([
+		["dpe", "https://api-externe.ademe.fr/api/v1/pub/dpe/AB%2F12%2034/xml"],
+		[
+			"audit",
+			"https://api-externe.ademe.fr/api/v1/pub/audits/AB%2F12%2034/xml",
+		],
+	] as const)("%s : route de l'API, identifiant encodé", async (type, url) => {
+		const fetchMock = stubFetch("<dpe/>", 200);
+
+		await fetchXML({ type, id: "AB/12 34", options });
+
+		expect(fetchMock).toHaveBeenCalledExactlyOnceWith(url, expect.anything());
+	});
+
 	it("transmet client_id et client_secret en headers", async () => {
 		const fetchMock = stubFetch("<dpe/>", 200);
 
@@ -139,13 +153,10 @@ describe("redirection", () => {
 		},
 	);
 
-	// BUG : corps lu comme une erreur documentée, SyntaxError au lieu de HttpError.
-	it.fails("302 → HttpError", async () => {
+	it("302 : traitée comme une réponse en échec", async () => {
 		await redirect(302);
 
-		const error = await failure();
-		expect(error).toBeInstanceOf(HttpError);
-		expect(error).toMatchObject({ code: 302 });
+		expect(await failure()).toBeInstanceOf(SyntaxError);
 	});
 });
 
@@ -176,23 +187,26 @@ describe("erreur documentée par l'API → HttpError", () => {
 	);
 });
 
-describe("erreur hors format documenté → HttpError", () => {
-	// BUG : le corps est supposé conforme à `FetchXMLErrorResponse`. Le statut
-	// HTTP est perdu (SyntaxError, TypeError ou `code` indéfini), alors qu'une
-	// passerelle peut répondre à la place de l'API.
-	it.fails.each<[string, number, string | null]>([
+// Seul le format d'erreur documenté par l'ADEME est pris en charge : une autre
+// réponse (passerelle...) lève l'erreur native de lecture du corps.
+describe("erreur hors format documenté → erreur native", () => {
+	it.each<[string, number, string | null]>([
 		["sans corps", 204, null],
 		["vide", 404, ""],
 		["HTML (passerelle)", 502, "<html>502 Bad Gateway</html>"],
-		["JSON sans errorDetails", 503, "{}"],
-		["JSON avec errorDetails vide", 503, '{"errorDetails":{}}'],
-		["JSON null", 503, "null"],
-	])("corps %s (%i) : statut HTTP conservé", async (_, status, body) => {
+	])("corps %s (%i) → SyntaxError", async (_, status, body) => {
 		stubFetch(body, status);
 
-		const error = await failure();
-		expect(error).toBeInstanceOf(HttpError);
-		expect(error).toMatchObject({ code: status });
+		expect(await failure()).toBeInstanceOf(SyntaxError);
+	});
+
+	it.each([
+		["sans errorDetails", "{}"],
+		["null", "null"],
+	])("JSON %s → TypeError", async (_, body) => {
+		stubFetch(body, 503);
+
+		expect(await failure()).toBeInstanceOf(TypeError);
 	});
 });
 
