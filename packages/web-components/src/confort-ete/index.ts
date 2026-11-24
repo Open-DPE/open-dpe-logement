@@ -1,34 +1,23 @@
 import { CONFORT_ETE_COLORS as COLORS } from "../shared/colors.js";
-import { define, getName } from "../shared/components.js";
+import { define, getName, BaseComponent } from "../shared/components.js";
 import "../enum/index.js";
 
-export class ConfortEte extends HTMLElement {
+export class ConfortEte extends BaseComponent {
 	static observedAttributes = ["value"];
 
-	constructor() {
-		super();
-		this.attachShadow({ mode: "open" });
-	}
-
-	connectedCallback() {
-		this.render();
-	}
-
-	attributeChangedCallback() {
-		this.render();
-	}
-
-	private render() {
+	protected render() {
 		if (!this.shadowRoot) return;
 
 		const value = this.getAttribute("value") || "";
 
 		if (!value) {
 			console.warn("ConfortEte: 'value' attribute is required.");
+			this.shadowRoot.innerHTML = "";
 			return;
 		}
 		if (!Object.keys(COLORS).includes(value)) {
 			console.warn(`ConfortEte: unknown value "${value}".`);
+			this.shadowRoot.innerHTML = "";
 			return;
 		}
 		const color = COLORS[value];
@@ -43,7 +32,7 @@ export class ConfortEte extends HTMLElement {
 					text-align: center;
 				}
 			</style>
-			<${enumName} name="confort-ete" value="${value}" ></${enumName}>
+			<${enumName} name="enveloppe:confort-ete" value="${value}" ></${enumName}>
 		`;
 	}
 }

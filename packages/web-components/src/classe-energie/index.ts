@@ -14,10 +14,12 @@ export class ClasseEnergie extends BaseComponent {
 
 		if (!value) {
 			console.warn("ClasseEnergie: 'value' attribute is required.");
+			this.shadowRoot.innerHTML = "";
 			return;
 		}
 		if (!Object.keys(COLORS).includes(value)) {
 			console.warn(`ClasseEnergie: unknown value "${value}".`);
+			this.shadowRoot.innerHTML = "";
 			return;
 		}
 		const size = Number(this.getAttribute("size")) || 24;

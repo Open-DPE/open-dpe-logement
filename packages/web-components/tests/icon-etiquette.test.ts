@@ -25,6 +25,17 @@ describe(TAG, () => {
     }
   });
 
+  describe("attribut color appliqué : aucun tracé n'impose sa couleur", () => {
+    it.each(["A", "B", "C", "D", "E", "F", "G"])("value='%s'", (value) => {
+      const el = document.createElement(TAG);
+      el.setAttribute("value", value);
+      el.setAttribute("color", "#FF0000");
+      mount(el);
+      expect(el.style.getPropertyValue("--icon-color")).toBe("#FF0000");
+      expect(shadow(el)).not.toMatch(/<path[^>]*\sfill=/);
+    });
+  });
+
   it("value inconnue → shadowRoot sans <path", () => {
     const el = document.createElement(TAG);
     el.setAttribute("value", "Z");

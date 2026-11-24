@@ -99,4 +99,19 @@ describe(TAG, () => {
       expect(html(0.3)).toContain("0.30");
     });
   });
+
+  describe("ubat non exploitable → shadowRoot vide", () => {
+    it("attribut absent", () => {
+      const el = document.createElement(TAG);
+      mount(el);
+      expect(shadow(el)).toBe("");
+    });
+
+    it.each(["", " ", "0", "-1", "Infinity"])("ubat='%s'", (value) => {
+      const el = document.createElement(TAG);
+      el.setAttribute("ubat", value);
+      mount(el);
+      expect(shadow(el)).toBe("");
+    });
+  });
 });

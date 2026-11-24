@@ -49,9 +49,9 @@ describe(TAG, () => {
     it("u=0.1 → A", () => {
       expect(html(0.1)).toContain(A);
     });
-    it("u=0.25 (frontière A/B) → A", () => {
-      expect(html(0.25)).toContain(A);
-      expect(html(0.25)).not.toContain(B);
+    it("u=0.25 (frontière A/B) → B", () => {
+      expect(html(0.25)).toContain(B);
+      expect(html(0.25)).not.toContain(A);
     });
     it("u=0.26 → B", () => {
       expect(html(0.26)).toContain(B);
@@ -59,9 +59,9 @@ describe(TAG, () => {
     it("u=0.35 → B", () => {
       expect(html(0.35)).toContain(B);
     });
-    it("u=0.45 (frontière B/C) → B", () => {
-      expect(html(0.45)).toContain(B);
-      expect(html(0.45)).not.toContain(C);
+    it("u=0.45 (frontière B/C) → C", () => {
+      expect(html(0.45)).toContain(C);
+      expect(html(0.45)).not.toContain(B);
     });
     it("u=0.46 → C", () => {
       expect(html(0.46)).toContain(C);
@@ -69,15 +69,30 @@ describe(TAG, () => {
     it("u=0.55 → C", () => {
       expect(html(0.55)).toContain(C);
     });
-    it("u=0.65 (frontière C/D) → C", () => {
-      expect(html(0.65)).toContain(C);
-      expect(html(0.65)).not.toContain(D);
+    it("u=0.65 (frontière C/D) → D", () => {
+      expect(html(0.65)).toContain(D);
+      expect(html(0.65)).not.toContain(C);
     });
     it("u=0.66 → D", () => {
       expect(html(0.66)).toContain(D);
     });
     it("u=1.0 → D", () => {
       expect(html(1.0)).toContain(D);
+    });
+  });
+
+  describe("u non exploitable → shadowRoot vide", () => {
+    it("attribut absent", () => {
+      const el = document.createElement(TAG);
+      mount(el);
+      expect(shadow(el)).toBe("");
+    });
+
+    it.each(["", " ", "0", "-1", "Infinity"])("u='%s'", (value) => {
+      const el = document.createElement(TAG);
+      el.setAttribute("u", value);
+      mount(el);
+      expect(shadow(el)).toBe("");
     });
   });
 });

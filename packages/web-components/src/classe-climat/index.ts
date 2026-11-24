@@ -14,10 +14,12 @@ export class ClasseClimat extends BaseComponent {
 
 		if (!value) {
 			console.warn("ClasseClimat: 'value' attribute is required.");
+			this.shadowRoot.innerHTML = "";
 			return;
 		}
 		if (!Object.keys(COLORS).includes(value)) {
 			console.warn(`ClasseClimat: unknown value "${value}".`);
+			this.shadowRoot.innerHTML = "";
 			return;
 		}
 		const size = Number(this.getAttribute("size")) || 24;

@@ -54,6 +54,38 @@ describe(TAG, () => {
     });
   });
 
+  describe("mapping value → libellé", () => {
+    it.each([
+      ["bon", "Bon"],
+      ["moyen", "Moyen"],
+      ["insuffisant", "Insuffisant"],
+    ])("value='%s' → '%s'", (value, expected) => {
+      const el = document.createElement(TAG);
+      el.setAttribute("value", value);
+      mount(el);
+      const label = el.shadowRoot?.querySelector("open-dpe-logement-enum");
+      expect(label?.textContent).toBe(expected);
+    });
+  });
+
+  describe("value rendue puis invalidée → rendu effacé", () => {
+    it("value inconnue", () => {
+      const el = document.createElement(TAG);
+      el.setAttribute("value", "bon");
+      mount(el);
+      el.setAttribute("value", "Z");
+      expect(shadow(el)).toBe("");
+    });
+
+    it("value retirée", () => {
+      const el = document.createElement(TAG);
+      el.setAttribute("value", "bon");
+      mount(el);
+      el.removeAttribute("value");
+      expect(shadow(el)).toBe("");
+    });
+  });
+
   describe("mapping value → couleur de fond", () => {
     for (const [value, color] of Object.entries(COLORS)) {
       it(`value='${value}' → background-color ${color}`, () => {

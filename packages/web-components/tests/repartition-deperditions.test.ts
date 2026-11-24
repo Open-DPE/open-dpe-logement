@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import "../src/repartition-deperditions/index.js";
 import { mount, shadow } from "./helpers.js";
 
@@ -68,6 +68,35 @@ describe(TAG, () => {
         unmount();
       });
     }
+  });
+
+  describe("donnée manquante → aucune donnée affichée", () => {
+    it.each(Object.keys(VALID_ATTRS))("%s absent", (attr) => {
+      const el = makeEl(VALID_ATTRS);
+      el.removeAttribute(attr);
+      mount(el);
+      expect(shadow(el)).not.toContain("W/K");
+    });
+
+    it.each(["", "-1", "Infinity"])("dp-murs='%s'", (value) => {
+      const el = makeEl({ ...VALID_ATTRS, "dp-murs": value });
+      mount(el);
+      expect(shadow(el)).not.toContain("W/K");
+    });
+
+    it("déperdition nulle → affiche '0 W/K'", () => {
+      const el = makeEl({ ...VALID_ATTRS, dr: 0 });
+      mount(el);
+      expect(shadow(el)).toContain(">0 W/K<");
+    });
+  });
+
+  it("ne rend rien tant que l'élément n'est pas connecté", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const el = makeEl(VALID_ATTRS);
+    expect(shadow(el)).toBe("");
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   describe("affichage des valeurs (mode W/K)", () => {

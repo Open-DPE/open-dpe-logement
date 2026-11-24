@@ -13,6 +13,23 @@ export function getName(suffix: string) {
 	return name;
 }
 
+/**
+ * Valeur numérique d'un attribut, `null` si elle n'est pas exploitable :
+ * absente, vide, non finie ou négative (une donnée manquante n'est pas un zéro).
+ */
+export function getNumber(el: Element, name: string): number | null {
+	const raw = el.getAttribute(name);
+	if (raw === null || raw.trim() === "") return null;
+
+	const value = Number(raw);
+	return Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+/** Coefficient de transmission thermique d'un attribut, strictement positif. */
+export function getU(el: Element, name: string): number | null {
+	return getNumber(el, name) || null;
+}
+
 export abstract class BaseComponent extends HTMLElement {
 	constructor() {
 		super();
@@ -24,7 +41,8 @@ export abstract class BaseComponent extends HTMLElement {
 	}
 
 	attributeChangedCallback() {
-		this.render();
+		// Évite les rendus partiels tant que tous les attributs ne sont pas posés
+		if (this.isConnected) this.render();
 	}
 
 	protected abstract render(): void;

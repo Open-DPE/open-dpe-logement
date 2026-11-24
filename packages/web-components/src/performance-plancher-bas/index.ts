@@ -1,13 +1,14 @@
-import { PERFORMANCE_COLORS } from "../shared/colors";
-import { define, BasePerformance } from "../shared/components.js";
+import { PERFORMANCE_COLORS } from "../shared/colors.js";
+import { define, getU, BasePerformance } from "../shared/components.js";
 
+/** Seuils : arrêté du 31 mars 2021, annexe 8, § 2.3 (borne exclue). */
 const THRESHOLDS: [number, number, number] = [0.25, 0.45, 0.65];
 
 function getColor(u: number): string {
 	const [t1, t2, t3] = THRESHOLDS;
-	if (u <= t1) return PERFORMANCE_COLORS["A"];
-	else if (u <= t2) return PERFORMANCE_COLORS["B"];
-	else if (u <= t3) return PERFORMANCE_COLORS["C"];
+	if (u < t1) return PERFORMANCE_COLORS["A"];
+	else if (u < t2) return PERFORMANCE_COLORS["B"];
+	else if (u < t3) return PERFORMANCE_COLORS["C"];
 	return PERFORMANCE_COLORS["D"];
 }
 
@@ -15,10 +16,12 @@ export class PerformancePlancherBas extends BasePerformance {
 	static observedAttributes = ["u"];
 
 	protected parse(): { color: string; text: string } | null {
-		const u = Number(this.getAttribute("u"));
+		const u = getU(this, "u");
 
-		if (Number.isNaN(u)) {
-			console.warn(`PerformancePlancherBas: Invalid u value: ${u}`);
+		if (u === null) {
+			console.warn(
+				`PerformancePlancherBas: Invalid u value: ${this.getAttribute("u")}`,
+			);
 			return null;
 		}
 

@@ -14,8 +14,7 @@ const KNOWN_VALUES = [
   "bois_plaquette",
   "bois_granule",
   "charbon",
-  "reseau_chaleur",
-  "reseau_froid",
+  "reseau_urbain",
 ];
 
 describe(TAG, () => {

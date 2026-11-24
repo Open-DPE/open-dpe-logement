@@ -1,4 +1,4 @@
-import { define, BaseIllustration } from "../shared/components.js";
+import { define, getNumber, BaseIllustration } from "../shared/components.js";
 
 function display(value: number, percent: boolean): string {
 	return percent ? `${Math.round(value)}%` : `${Math.round(value)} W/K`;
@@ -21,24 +21,24 @@ export class RepartitionDeperditions extends BaseIllustration {
 	}
 
 	protected content(): string {
-		const dp_murs = Number(this.getAttribute("dp-murs"));
-		const dp_planchers_bas = Number(this.getAttribute("dp-planchers-bas"));
-		const dp_planchers_hauts = Number(this.getAttribute("dp-planchers-hauts"));
-		const dp_baies = Number(this.getAttribute("dp-baies"));
-		const dp_portes = Number(this.getAttribute("dp-portes"));
-		const pt = Number(this.getAttribute("pt"));
-		const dr = Number(this.getAttribute("dr"));
+		const dp_murs = getNumber(this, "dp-murs");
+		const dp_planchers_bas = getNumber(this, "dp-planchers-bas");
+		const dp_planchers_hauts = getNumber(this, "dp-planchers-hauts");
+		const dp_baies = getNumber(this, "dp-baies");
+		const dp_portes = getNumber(this, "dp-portes");
+		const pt = getNumber(this, "pt");
+		const dr = getNumber(this, "dr");
 
 		if (
-			Number.isNaN(dp_murs) ||
-			Number.isNaN(dp_planchers_bas) ||
-			Number.isNaN(dp_planchers_hauts) ||
-			Number.isNaN(dp_baies) ||
-			Number.isNaN(dp_portes) ||
-			Number.isNaN(pt) ||
-			Number.isNaN(dr)
+			dp_murs === null ||
+			dp_planchers_bas === null ||
+			dp_planchers_hauts === null ||
+			dp_baies === null ||
+			dp_portes === null ||
+			pt === null ||
+			dr === null
 		) {
-			console.warn("RepartitionDeperditions: all attributes must be numbers.");
+			console.warn("RepartitionDeperditions: all attributes must be numbers greater than or equal to 0.");
 			return "";
 		}
 

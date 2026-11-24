@@ -3,22 +3,19 @@
   "version": "1.0.0",
   "description": "Composants web pour l'affichage des données du Diagnostic de Performance Énergétique (DPE)",
   "type": "module",
-  "main": "./dist/index.js",
-  "module": "./dist/index.mjs",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
-  },
-  "imports": {
-    "#*": "./src/*"
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build",
     "check-types": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"
   },
@@ -32,16 +29,18 @@
   "license": "etalab-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/open-dpe/open-dpe-logement"
+    "url": "https://github.com/open-dpe/open-dpe-logement",
+    "directory": "packages/web-components"
   },
   "publishConfig": {
     "access": "public"
   },
   "dependencies": {
-    "@open-dpe-logement/schemas": "*"
+    "@open-dpe-logement/schemas": "^1.0.0"
   },
   "devDependencies": {
     "@types/jsdom": "^28.0.3",
-    "jsdom": "^29.1.1"
+    "jsdom": "^29.1.1",
+    "vitest": "^4.1.6"
   }
 }

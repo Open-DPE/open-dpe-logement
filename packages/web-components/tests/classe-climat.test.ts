@@ -58,6 +58,24 @@ describe(TAG, () => {
     });
   });
 
+  describe("value rendue puis invalidée → rendu effacé", () => {
+    it("value inconnue", () => {
+      const el = document.createElement(TAG);
+      el.setAttribute("value", "A");
+      mount(el);
+      el.setAttribute("value", "Z");
+      expect(shadow(el)).toBe("");
+    });
+
+    it("value retirée", () => {
+      const el = document.createElement(TAG);
+      el.setAttribute("value", "A");
+      mount(el);
+      el.removeAttribute("value");
+      expect(shadow(el)).toBe("");
+    });
+  });
+
   describe("mapping value → couleur de fond", () => {
     for (const [value, color] of Object.entries(COLORS)) {
       it(`value='${value}' → background-color ${color}`, () => {

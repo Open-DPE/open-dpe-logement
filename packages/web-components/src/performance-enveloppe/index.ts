@@ -1,6 +1,7 @@
-import { PERFORMANCE_COLORS } from "../shared/colors";
-import { define, BasePerformance } from "../shared/components.js";
+import { PERFORMANCE_COLORS } from "../shared/colors.js";
+import { define, getU, BasePerformance } from "../shared/components.js";
 
+/** Seuils : arrêté du 31 mars 2021, annexe 8, § 1.3 (borne incluse). */
 const THRESHOLDS: [number, number, number] = [0.45, 0.65, 0.85];
 
 function getColor(ubat: number): string {
@@ -15,10 +16,12 @@ export class PerformanceEnveloppe extends BasePerformance {
 	static observedAttributes = ["ubat"];
 
 	protected parse(): { color: string; text: string } | null {
-		const ubat = Number(this.getAttribute("ubat"));
+		const ubat = getU(this, "ubat");
 
-		if (Number.isNaN(ubat)) {
-			console.warn(`PerformanceEnveloppe: Invalid ubat value: ${ubat}`);
+		if (ubat === null) {
+			console.warn(
+				`PerformanceEnveloppe: Invalid ubat value: ${this.getAttribute("ubat")}`,
+			);
 			return null;
 		}
 
