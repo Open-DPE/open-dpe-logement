@@ -4,51 +4,30 @@ import { loadFixtures } from "../src/index.js";
 /**
  * Contrat testé : les fixtures sont exposées brutes, sans traitement. Les
  * vérifications portent sur l'intégrité du corpus (nommage, contenu), jamais
- * sur sa conformité aux schémas ADEME (responsabilité d'`ademe-models`).
+ * sur sa conformité aux schémas ADEME (responsabilité d'`ademe-schemas`).
+ *
+ * Le corpus est local (hors Git) : il peut être vide.
  */
+describe.each([
+	// Ex. `2100E0876123B`
+	{ type: "dpe", tag: "numero_dpe", format: /^\d{4}E\d{7}[A-Z]$/ },
+	// Ex. `A24420206588G`
+	{ type: "audit", tag: "numero_audit", format: /^A\d{3}[\dAB]\d{7}[A-Z]$/ },
+] as const)("loadFixtures('$type')", async ({ type, tag, format }) => {
+	const fixtures = await loadFixtures(type);
 
-/** Format d'un numéro DPE ADEME (ex. `2100E0876123B`). */
-const NUMERO_DPE = /^\d{4}E\d{7}[A-Z]$/;
-
-describe("loadFixtures('dpe')", async () => {
-	const fixtures = await loadFixtures("dpe");
-
-	it("expose au moins une fixture", () => {
-		expect(fixtures.length).toBeGreaterThan(0);
-	});
-
-	it("trie les fixtures par identifiant", () => {
+	it("se charge sans erreur, triée par identifiant unique", () => {
 		const ids = fixtures.map((fixture) => fixture.id);
-		expect(ids).toEqual([...ids].sort());
+		expect(ids).toEqual([...new Set(ids)].sort());
 	});
 
-	it("expose des identifiants uniques", () => {
-		const ids = fixtures.map((fixture) => fixture.id);
-		expect(new Set(ids).size).toBe(ids.length);
-	});
-
-	it.each(fixtures.map((fixture) => [fixture.id, fixture]))(
-		"%s : identifiant au format numero_dpe, cohérent avec le contenu XML",
+	it.each(fixtures.map((fixture) => [fixture.id, fixture] as const))(
+		`%s : identifiant au format ${tag}, cohérent avec le contenu XML`,
 		(id, fixture) => {
-			expect(id).toMatch(NUMERO_DPE);
+			expect(id).toMatch(format);
 			// Le nom de fichier fait foi pour l'identifiant : il doit
-			// correspondre au <numero_dpe> déclaré dans le document.
-			expect(fixture.xml).toContain(`<numero_dpe>${id}</numero_dpe>`);
+			// correspondre au numéro déclaré dans le document.
+			expect(fixture.xml).toContain(`<${tag}>${id}</${tag}>`);
 		},
 	);
-});
-
-describe("loadFixtures('audit')", async () => {
-	const fixtures = await loadFixtures("audit");
-
-	// Corpus Audit vide à date : le dossier doit exister (`.gitkeep`) pour
-	// que le chargement renvoie une liste vide plutôt que lever ENOENT.
-	it("se charge sans erreur", () => {
-		expect(Array.isArray(fixtures)).toBe(true);
-	});
-
-	it("expose des identifiants uniques", () => {
-		const ids = fixtures.map((fixture) => fixture.id);
-		expect(new Set(ids).size).toBe(ids.length);
-	});
 });

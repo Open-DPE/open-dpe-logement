@@ -18,6 +18,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "check-types": "tsc --noEmit",
+    "clear": "node scripts/clear.mjs",
+    "load": "node scripts/load.mjs",
     "test": "vitest run"
   },
   "keywords": [
@@ -34,6 +36,7 @@
     "url": "https://github.com/open-dpe/open-dpe-logement"
   },
   "devDependencies": {
+    "@open-dpe-logement/ademe-client": "^1.0.0",
     "@types/node": "^25.9.9",
     "vitest": "^4.1.6"
   }
