@@ -23,23 +23,26 @@ import { parseXML } from "@open-dpe-logement/ademe-parser";
 import { parse } from "@open-dpe-logement/ademe-models";
 
 const xml = "<dpe>...</dpe>"; // ou <audit>...</audit>
-const parsed = parseXML(xml); // Result<Record<string, unknown>> : objet JS brut, non validé
-
-if (parsed.success) {
-  const data = parse("dpe", parsed.data);
-} else {
-  console.log(parsed.error); // ParserError { code, message }
-}
+const data = parseXML(xml); // unknown : objet JS brut, non validé
+const result = parse("dpe", data); // Validation par ademe-models
 ```
+
+Le retour n'est pas typé : le contenu du XML n'est pas contrôlé, sa conformité relève de `@open-dpe-logement/ademe-models`.
 
 ## Erreurs
 
-| Code            | Cas                                                                                                   |
-| --------------- | ----------------------------------------------------------------------------------------------------- |
-| `MALFORMED_XML` | XML mal formé : vide, tronqué, balise non fermée, plusieurs racines (ligne et colonne dans `message`) |
-| `INVALID_XML`   | XML bien formé mais racine sans élément enfant (vide ou texte seul)                                   |
+Seule la syntaxe XML est contrôlée.
+
+| Cas                                                                          | Comportement                                                                  |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| XML mal formé : vide, tronqué, balise non fermée, texte hors racine          | Lève une `Error`, `message` au format `<motif>:<ligne>:<colonne>`             |
+| XML bien formé, contenu non conforme (racine vide, texte seul, autre racine) | Retourné sans contrôle (`null`, chaîne, objet) : à valider par `ademe-models` |
 
 ## Convention de normalisation
+
+### Entités XML
+
+Les références de caractères et entités prédéfinies sont décodées (ex. `Fen&#xEA;tre` devient `Fenêtre`).
 
 ### Références
 
@@ -59,13 +62,32 @@ Propriétés concernées :
 
 ### Énumérations
 
-Les énumérations sont converties en chaîne de caractères.
+Les énumérations sont conservées en chaîne de caractères.
 
-Propriétés concernées : `enum_xxxx`
+Propriétés concernées : `enum_xxxx`, ainsi que les énumérations XSD sans ce préfixe :
+
+- ban_type
+- classe_bilan_dpe
+- classe_conso_energie
+- classe_emission_ges
+- qualite_isol
+- qualite_isol_enveloppe
+- qualite_isol_menuiserie
+- qualite_isol_mur
+- qualite_isol_plancher_bas
+- qualite_isol_plancher_haut_comble_amenage
+- qualite_isol_plancher_haut_comble_perdu
+- qualite_isol_plancher_haut_toit_terrasse
+
+### Textes
+
+Les valeurs `xs:string` dans le format XSD sont conservées en chaîne de caractères, même si leur contenu est numérique (ex. code postal `02100`).
+
+Propriétés concernées : `STRING_ONLY_TAGS` ([`src/parser.ts`](./src/parser.ts))
 
 ### Nombres
 
-Les valeurs numériques sont arrondies à deux décimales.
+Les valeurs numériques des autres propriétés sont converties en nombre, sans arrondi.
 
 ### Booleans
 
@@ -78,6 +100,7 @@ Propriétés concernées :
 - batiment_materiaux_anciens
 - brasseur_air
 - calcul_ue
+- consentement_proprietaire
 - double_fenetre
 - enduit_isolant_paroi_ancienne
 - inertie_lourde
@@ -85,6 +108,7 @@ Propriétés concernées :
 - inertie_plancher_bas_lourd
 - inertie_plancher_haut_lourd
 - isolation_toiture
+- paroi_ancienne
 - paroi_lourde
 - personne_morale
 - plusieurs_facade_exposee
@@ -109,23 +133,15 @@ Propriétés concernées :
 
 ⏬ devient ⏬
 
-```json
-{
-  "dpe_a_remplacer": ""
-}
-```
-
-⏬ devient ⏬
-
 ```typescript
 const value = {
-  dpe_a_remplacer: null;
+  dpe_a_remplacer: null,
 }
 ```
 
 ### Collections
 
-Propriétés concernées : `xxxx_collection`
+Propriétés concernées : `xxxx_collection`, quel que soit le nom de l'élément répété. Les éléments vides (`xsi:nil="true"`) sont retirés.
 
 ```xml
 <mur_collection>
@@ -142,7 +158,3 @@ const value = {
     mur_collection: [{...}, {...}, {...}]
 }
 ```
-
-## Limite connue
-
-Ne gère pas explicitement `xsi:nil="true"` sur les éléments nillable (à date, non observé dans les fixtures réelles : les éditeurs omettent en général l'élément plutôt que de le marquer `nil`).

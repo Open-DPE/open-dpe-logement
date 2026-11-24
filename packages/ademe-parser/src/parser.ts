@@ -1,9 +1,10 @@
 import { XMLParser } from "fast-xml-parser";
 
 /**
- * Champs dont le contenu XML est numérique en apparence mais typé string
- * dans les XSD/types TS (ex. SIREN, téléphone, numéro fiscal local...).
- * fast-xml-parser convertirait sinon leur valeur en number. Les énumérations
+ * Champs de type `xs:string` dans les XSD DPE (v2 à v2.6) et Audit (v2.0 à
+ * v2.5), dont le contenu peut être numérique en apparence (ex. SIREN,
+ * téléphone, numéro fiscal local...). fast-xml-parser convertirait sinon leur
+ * valeur en number. Les énumérations
  * (`enum_xxxx`, ex. `enum_version_id` : "1" | "1.1" | "2" | ...) suivent la
  * même logique mais sont traitées séparément ci-dessous (`isEnumTag`),
  * conformément à la règle documentée dans le README.
@@ -53,6 +54,73 @@ const STRING_ONLY_TAGS = new Set([
 	// corpus réel (baie_vitree/donnee_entree/description,
 	// dpe_immeuble/logement_visite_collection/description).
 	"description",
+	// Autres champs `xs:string` des XSD, par ordre alphabétique.
+	"adresse_auditeur",
+	"adresse_brut",
+	"adresse_diagnostiqueur",
+	"aide_financiere_locale",
+	"aide_financiere_nationale",
+	"audit_a_remplacer",
+	"avertissement_travaux",
+	"ban_city",
+	"ban_id_ban_adresse",
+	"ban_label",
+	"ban_street",
+	"categorie_geste_entretien",
+	"commentaire_travaux",
+	"compl_nom_residence",
+	"compl_ref_cage_escalier",
+	"conseil",
+	"derogation_economique_detail",
+	"derogation_technique_detail",
+	"derogation_ventilation_detail",
+	"description_etat_systeme",
+	// Texte (DPE) ou élément porteur d'enfants (Audit) : seul le texte est
+	// concerné par la conversion.
+	"description_travaux",
+	"detail_origine_donnee",
+	"entreprise_auditeur",
+	"entreprise_diagnostiqueur",
+	"explications_personnalisees",
+	"identifiant_reseau_chaleur",
+	"label_adresse",
+	"label_adresse_avec_complement",
+	"label_brut",
+	"label_brut_avec_complement",
+	"mail",
+	"mail_auditeur",
+	"mail_diagnostiqueur",
+	"motif_remplacement",
+	"nom",
+	"nom_auditeur",
+	"nom_diagnostiqueur",
+	"nom_formulaire",
+	"nom_organisme_qualification",
+	"nom_proprietaire",
+	"nom_proprietaire_installation_commune",
+	"nom_scenario",
+	"numero_certification_auditeur",
+	"numero_certification_diagnostiqueur",
+	"numero_dpe",
+	"numero_matricule_national",
+	"numero_qualification",
+	"numero_siret",
+	"observations_auditeur",
+	"organisme_certificateur",
+	"performance_recommande",
+	"prenom_auditeur",
+	"prenom_diagnostiqueur",
+	"recommandation",
+	"ref_produit_fr",
+	"ref_produit_generateur_ch",
+	"ref_produit_generateur_ecs",
+	"ref_produit_ventilation",
+	"telephone_auditeur",
+	"telephone_diagnostiqueur",
+	"uri_interne_image",
+	// Absent des XSD, renseigné à la racine des exports XML (cf. README
+	// d'`ademe-models`).
+	"numero_audit",
 ]);
 
 /**
@@ -67,6 +135,9 @@ const STRING_ONLY_TAGS = new Set([
  */
 const NAMED_ENUM_TAGS = new Set([
 	"ban_type",
+	"classe_bilan_dpe",
+	"classe_conso_energie",
+	"classe_emission_ges",
 	"qualite_isol",
 	"qualite_isol_enveloppe",
 	"qualite_isol_menuiserie",
@@ -148,26 +219,14 @@ export function isEnumTag(tagName: string): boolean {
 	return tagName.startsWith("enum_") || NAMED_ENUM_TAGS.has(tagName);
 }
 
-/**
- * Absence de contenu XML significatif — à ne pas confondre avec une valeur
- * "fausse" au sens JS : `0` est une valeur significative (ex.
- * `enum_consentement_formulaire_id: "0"` = "absence de consentement", une
- * vraie valeur d'énumération, pas une absence de donnée). Un simple `!value`
- * traiterait `0` comme vide et le remplacerait à tort par `null` : c'est le
- * bug que ce garde-fou évite.
- */
-function isEmpty(value: unknown): value is null | undefined | "" {
-	return value === undefined || value === null || value === "";
-}
-
-/** STRING_ONLY_TAGS : conserve la valeur en chaîne quel que soit son type XML détecté. */
-export function toStringValue(value: unknown): string | null {
-	if (isEmpty(value)) return null;
-	return typeof value === "number"
-		? String(value)
-		: typeof value === "string"
-			? value
-			: null;
+/** Tags dont la valeur doit rester la chaîne brute du XML. */
+function isRawTag(tagName: string): boolean {
+	return (
+		isStringOnlyTag(tagName) ||
+		isReferenceTag(tagName) ||
+		isEnumTag(tagName) ||
+		isBooleanTag(tagName)
+	);
 }
 
 /**
@@ -182,144 +241,104 @@ export function toStringValue(value: unknown): string | null {
  * deux entités distinctes. Sans cette normalisation, aucune comparaison
  * stricte en aval (mapper, moteur...) ne peut faire le lien.
  */
-export function toReferenceValue(value: unknown): string | null {
-	if (isEmpty(value)) return null;
-	return (typeof value !== "string" ? String(value) : value)
-		.toLowerCase()
-		.trim()
-		.replace(/\s+/g, " ");
-}
-
-/** Tags `enum_*` : toujours une chaîne (convention documentée dans le README). */
-export function toEnumValue(value: unknown): string | null {
-	if (isEmpty(value)) return null;
-	return typeof value === "number"
-		? String(value)
-		: typeof value === "string"
-			? value
-			: null;
+export function toReferenceValue(value: string): string {
+	return value.toLowerCase().trim().replace(/\s+/g, " ");
 }
 
 /**
  * BOOLEAN_TAGS : mappe le `s_oui_non` XSD (`xs:int {0: non, 1: oui}`) vers
- * `[boolean, null]` — `null` couvre le cas `nillable="true"` / une valeur
- * inattendue (voir `claude/analyse-s-oui-non-xsd-ademe.md`).
+ * un boolean, `null` pour une valeur inattendue.
  */
-export function toBooleanValue(value: unknown): boolean | null {
+export function toBooleanValue(value: string): boolean | null {
 	switch (value) {
 		case "1":
-		case 1:
 			return true;
 		case "0":
-		case 0:
 			return false;
 		default:
 			return null;
 	}
 }
 
-/**
- * Normalise récursivement une valeur de l'arbre issu de fast-xml-parser :
- * tableau (éléments normalisés un à un), objet (cf. `normalizeNode`) ou
- * scalaire (inchangé).
- */
-function normalizeValue(value: unknown): unknown {
-	if (Array.isArray(value)) return value.map(normalizeValue);
-	if (isPlainObject(value)) return normalizeNode(value);
-	return value;
-}
-
 /** Objet au sens de l'arbre XML (élément porteur d'enfants), hors tableau. */
-export function isPlainObject(value: unknown): value is Record<string, unknown> {
+function isPlainObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**
- * Normalise un élément XML (objet) issu de fast-xml-parser :
+ * Normalise récursivement un élément XML issu de fast-xml-parser :
  * - convertit un contenu vide en `null`
- * - applique les conversions par tag (STRING_ONLY_TAGS, REFERENCE_TAGS,
- *   énumérations, BOOLEAN_TAGS)
- * - aplatit `<x_collection><x>...</x><x>...</x></x_collection>` (que
- *   fast-xml-parser restitue par défaut comme `{ x_collection: { x: [...] } }`)
- *   en `{ x_collection: [...] }`, pour matcher `Array<...>` des types TS.
- *   Une collection vide (`<x_collection></x_collection>` -> "") devient `[]`.
+ * - applique les conversions par tag (REFERENCE_TAGS, BOOLEAN_TAGS) ; les
+ *   autres valeurs sont déjà converties par le parser (cf.
+ *   `tagValueProcessor`)
+ * - aplatit les collections (cf. `normalizeCollection`)
  */
-export function normalizeNode(
-	node: Record<string, unknown>,
-): Record<string, unknown> {
-	const result: Record<string, unknown> = {};
-
-	for (const [key, rawValue] of Object.entries(node)) {
-		// Les tags `*_collection` gèrent leur propre cas vide plus bas
-		// (-> []) : ne pas les court-circuiter ici en `null`.
-		if (rawValue === "" && !isCollectionTag(key)) {
-			result[key] = null;
-			continue;
-		}
-		if (isStringOnlyTag(key)) {
-			result[key] = toStringValue(rawValue);
-			continue;
-		}
-		if (isReferenceTag(key)) {
-			result[key] = toReferenceValue(rawValue);
-			continue;
-		}
-		if (isEnumTag(key)) {
-			result[key] = toEnumValue(rawValue);
-			continue;
-		}
-		if (isBooleanTag(key)) {
-			result[key] = toBooleanValue(rawValue);
-			continue;
-		}
-
-		const value = normalizeValue(rawValue);
-
-		if (isCollectionTag(key)) {
-			const itemKey = key.slice(0, -COLLECTION_SUFFIX.length);
-			if (Array.isArray(value)) {
-				result[key] = value;
-			} else if (isPlainObject(value) && itemKey in value) {
-				const inner = value[itemKey];
-				result[key] = Array.isArray(inner) ? inner : [inner];
-			} else {
-				// Collection vide ("" / null) ou sans élément du type attendu.
-				result[key] = [];
-			}
-			continue;
-		}
-
-		result[key] = value;
+export function normalize(value: unknown, tagName: string): unknown {
+	if (isCollectionTag(tagName)) return normalizeCollection(value);
+	if (Array.isArray(value)) {
+		return value.map((item) => normalize(item, tagName));
 	}
-	return result;
+	if (isPlainObject(value)) {
+		return Object.fromEntries(
+			Object.entries(value).map(([key, child]) => [key, normalize(child, key)]),
+		);
+	}
+	// Seule la chaîne vide est une absence de contenu : `0` est une valeur.
+	if (value === "") return null;
+	if (typeof value === "string" && isReferenceTag(tagName)) {
+		return toReferenceValue(value);
+	}
+	if (typeof value === "string" && isBooleanTag(tagName)) {
+		return toBooleanValue(value);
+	}
+	return value;
 }
 
-const parser = new XMLParser({
+/**
+ * Aplatit `<x_collection><x>...</x><x>...</x></x_collection>`, restitué par
+ * fast-xml-parser sous la forme `{ x_collection: { x: [...] } }`, en
+ * `{ x_collection: [...] }`, pour matcher `Array<...>` des types TS.
+ *
+ * - Le nom de l'élément n'est pas toujours le préfixe de la collection (ex.
+ *   `recommandation_auditeur_collection > recommandation_scenario`).
+ * - Les éléments vides (`xsi:nil="true"`) ne portent aucune donnée : retirés.
+ * - Une collection vide (`""`) devient `[]`.
+ */
+function normalizeCollection(value: unknown): unknown[] {
+	if (!isPlainObject(value)) return [];
+	return Object.entries(value)
+		.flatMap(([tagName, items]) => normalize(items, tagName))
+		.filter((item) => item !== null);
+}
+
+export const parser: XMLParser = new XMLParser({
 	ignoreAttributes: true,
 	ignoreDeclaration: true,
 	// `<?xml-stylesheet ...?>` & co : sans ce garde, l'instruction de
 	// traitement apparaît comme une clé de premier niveau, concurrente de la
 	// racine `<dpe>`/`<audit>`.
 	ignorePiTags: true,
-	attributeNamePrefix: "",
+	// Décode les références de caractères (ex. `&#xE9;` -> `é`), très
+	// fréquentes dans le XML ADEME. Passer un objet à `processEntities` lève la
+	// limite par défaut de 1000 entités par document, dépassée sur le corpus
+	// réel.
+	htmlEntities: true,
+	processEntities: { enabled: true },
 	trimValues: true,
-	// STRING_ONLY_TAGS/REFERENCE_TAGS/enum_* : empêche fast-xml-parser de
-	// convertir la valeur en number *avant* qu'on la voie dans normalizeNode().
-	// Sans ça, "2.0" (ex. enum_version_id) devient le number 2 puis, une
-	// fois restauré en string, "2" — perte irréversible du zéro final
-	// (idem pour une référence purement numérique). Retourner `undefined`
-	// fait ressortir la chaîne brute (non parsée) ; retourner `val`
+	// Empêche fast-xml-parser de convertir la valeur des tags typés
+	// (`isRawTag`) en number. Sans ça, "2.0" (ex. enum_version_id) devient le
+	// number 2 puis, une fois restauré en string, "2" — perte irréversible du
+	// zéro final (idem pour une référence purement numérique). Retourner
+	// `undefined` fait ressortir la chaîne brute (non parsée) ; retourner `val`
 	// inchangé laisse le comportement par défaut (number/boolean
 	// auto-détecté) pour tous les autres tags.
 	tagValueProcessor: (tagName, val) => {
-		if (
-			isStringOnlyTag(tagName) ||
-			isReferenceTag(tagName) ||
-			isEnumTag(tagName) ||
-			isBooleanTag(tagName)
-		) {
-			return undefined;
-		}
+		if (isRawTag(tagName)) return undefined;
+
+		// Zéro négatif : "-0" n'est pas converti par fast-xml-parser, et "-0.0"
+		// donnerait le number -0.
+		if (/^-0+(\.0+)?$/.test(val)) return 0;
+
 		// fast-xml-parser (strnum) refuse de convertir une chaîne décimale en
 		// number si la conversion ne "round-trip" pas au bit près (ex.
 		// "34.041834738949589" -> 34.04183473894959 -> "34.04183473894959" !=
@@ -327,7 +346,7 @@ const parser = new XMLParser({
 		// 3CL (précision native IEEE-754 double, 16-17 chiffres significatifs)
 		// -- jamais sur un identifiant (déjà couvert plus haut, et sans point
 		// décimal). On force la conversion nous-mêmes dans ce cas précis.
-		if (typeof val === "string" && /^-?\d+\.\d+$/.test(val)) {
+		if (/^-?\d+\.\d+$/.test(val)) {
 			const n = Number(val);
 			if (Number.isFinite(n)) return n;
 		}
@@ -336,12 +355,3 @@ const parser = new XMLParser({
 	// Convention XSD constante du projet : <x_collection><x>...</x><x>...</x></x_collection>
 	isArray: (tagName, jPath) => jPath.endsWith(`_collection.${tagName}`),
 });
-
-/**
- * Parse un document XML **bien formé** (cf. `XMLValidator`, appelé en amont
- * par `parseXML`) en arbre brut fast-xml-parser, non normalisé : une clé par
- * élément racine.
- */
-export function parseTree(data: string): Record<string, unknown> {
-	return parser.parse(data) as Record<string, unknown>;
-}

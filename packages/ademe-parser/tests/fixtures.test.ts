@@ -41,9 +41,17 @@ function violations(node: unknown, path = ""): string[] {
 		// Un contenu vide est toujours converti en `null` (ou `[]` pour une collection).
 		check(value !== "", "chaîne vide non convertie en null");
 		check(!Number.isNaN(value), "NaN");
+		check(
+			typeof value !== "string" || !/&#x?[0-9a-f]+;/i.test(value),
+			"référence de caractère non décodée",
+		);
 
 		if (isCollectionTag(key)) {
 			check(Array.isArray(value), "collection non aplatie en tableau");
+			check(
+				!Array.isArray(value) || !value.includes(null),
+				"élément de collection vide",
+			);
 		} else if (isReferenceTag(key)) {
 			check(
 				value === null ||
@@ -56,7 +64,11 @@ function violations(node: unknown, path = ""): string[] {
 		} else if (isBooleanTag(key)) {
 			check(value === null || typeof value === "boolean", "s_oui_non non boolean");
 		} else if (isStringOnlyTag(key)) {
-			check(value === null || typeof value === "string", "champ texte converti");
+			// `description_travaux` : porteur d'enfants dans les Audits.
+			check(
+				value === null || typeof value === "string" || typeof value === "object",
+				"champ texte converti",
+			);
 		}
 
 		found.push(...violations(value, at));
@@ -74,12 +86,7 @@ describe("parseXML — corpus DPE (ademe-fixtures)", async () => {
 	it.each(fixtures.map((fixture) => [fixture.id, fixture.xml]))(
 		"%s",
 		(id, xml) => {
-			const result = parseXML(xml);
-			if (!result.success) {
-				expect.fail(`${result.error.code} : ${result.error.message}`);
-			}
-
-			const data = result.data;
+			const data = parseXML(xml) as Record<string, unknown>;
 			// La racine `<dpe>` est dépliée : l'objet retourné porte directement ses champs.
 			expect(data["numero_dpe"]).toBe(id);
 
