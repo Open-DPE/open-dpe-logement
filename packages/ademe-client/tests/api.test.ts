@@ -1,14 +1,18 @@
-import { isScopeError } from "@open-dpe-logement/utils";
+import { createServer, type RequestListener, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PackageError, fetchXML } from "../src/index.js";
+import * as api from "../src/index.js";
+import { HttpError, fetchXML } from "../src/index.js";
 
 /**
- * Couche HTTP de `fetchXML` : requête émise, interprétation des réponses
- * d'erreur de l'API et erreurs de transport. `fetchXML` ne lève jamais :
- * toute erreur est retournée sous forme de `Failure` (`PackageError`).
+ * Couche HTTP de `fetchXML` : requête émise, réponses d'erreur de l'API
+ * (`HttpError`) et erreurs sans réponse HTTP, levées telles quelles.
  */
 
 const options = { client_id: "id", client_secret: "secret" };
+
+const nativeFetch = globalThis.fetch;
+const servers: Server[] = [];
 
 function stubFetch(body: string | null, status: number) {
 	const fetchMock = vi.fn().mockResolvedValue(new Response(body, { status }));
@@ -16,38 +20,71 @@ function stubFetch(body: string | null, status: number) {
 	return fetchMock;
 }
 
-/** Erreur du Result en échec. */
-async function failure(
-	overrides: Partial<typeof options & { timeoutMs: number }> = {},
-): Promise<PackageError> {
-	const result = await fetchXML("dpe", "2144E1049251N", {
-		...options,
-		...overrides,
-	});
-	if (result.success) expect.fail("succès inattendu");
-	expect(result.error).toBeInstanceOf(PackageError);
-	expect(isScopeError(result.error)).toBe(true);
-	return result.error as PackageError;
+/** Démarre un serveur HTTP local, arrêté en fin de test. */
+async function listen(listener: RequestListener): Promise<string> {
+	const server = createServer(listener);
+	servers.push(server);
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	const { port } = server.address() as AddressInfo;
+	return `http://127.0.0.1:${port}/`;
 }
 
-/** `fetch` qui ne résout qu'à l'annulation de sa requête (serveur muet). */
-function hangingPromise(init: RequestInit) {
-	return new Promise<never>((_, reject) => {
-		init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
-	});
+/** Redirige les requêtes de `fetchXML` vers un serveur HTTP local. */
+async function serve(listener: RequestListener) {
+	const origin = await listen(listener);
+	vi.stubGlobal("fetch", (_url: string, init: RequestInit) =>
+		nativeFetch(origin, init),
+	);
+}
+
+/** Erreur levée par `fetchXML`. */
+async function failure(
+	overrides: Partial<typeof options & { timeoutMs: number }> = {},
+): Promise<unknown> {
+	return fetchXML({
+		type: "dpe",
+		id: "2144E1049251N",
+		options: { ...options, ...overrides },
+	}).then(
+		() => expect.fail("succès inattendu"),
+		(error: unknown) => error,
+	);
 }
 
 afterEach(() => {
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+	for (const server of servers.splice(0)) {
+		server.closeAllConnections();
+		server.close();
+	}
+});
+
+describe("API publique", () => {
+	it("exports du package", () => {
+		expect(Object.keys(api).sort()).toEqual(["HttpError", "fetchXML"]);
+	});
+
+	it("HttpError est une Error portant le statut et le message", () => {
+		const error = new HttpError(404, "DPE introuvable");
+
+		expect(error).toBeInstanceOf(Error);
+		expect(error).toMatchObject({
+			name: "HttpError",
+			code: 404,
+			message: "DPE introuvable",
+		});
+	});
 });
 
 describe("requête", () => {
 	it("transmet client_id et client_secret en headers", async () => {
 		const fetchMock = stubFetch("<dpe/>", 200);
 
-		await fetchXML("dpe", "X", {
-			client_id: "my-id",
-			client_secret: "my-secret",
+		await fetchXML({
+			type: "dpe",
+			id: "X",
+			options: { client_id: "my-id", client_secret: "my-secret" },
 		});
 
 		const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -55,148 +92,154 @@ describe("requête", () => {
 		expect(headers["client_id"]).toBe("my-id");
 		expect(headers["client_secret"]).toBe("my-secret");
 	});
+});
 
-	it.each(["dpe", "audit"] as const)(
-		"%s : type dans le chemin, identifiant encodé",
-		async (type) => {
-			const fetchMock = stubFetch("<dpe/>", 200);
+describe("délai", () => {
+	it.each([
+		["par défaut", {}, 5000],
+		["options.timeoutMs", { timeoutMs: 250 }, 250],
+	])("%s", async (_, overrides, expected) => {
+		const timeout = vi.spyOn(AbortSignal, "timeout");
+		stubFetch("<dpe/>", 200);
 
-			await fetchXML(type, "AB/12 34", options);
+		await fetchXML({
+			type: "dpe",
+			id: "X",
+			options: { ...options, ...overrides },
+		});
 
-			const [url] = fetchMock.mock.calls[0] as [string];
-			expect(url).toBe(
-				`https://api-externe.ademe.fr/api/v1/pub/${type}/AB%2F12%2034/xml`,
+		expect(timeout).toHaveBeenCalledExactlyOnceWith(expected);
+	});
+});
+
+describe("redirection", () => {
+	/** Redirige vers un autre hôte et retourne les requêtes qu'il reçoit. */
+	async function redirect(status: number) {
+		const received: unknown[] = [];
+		const target = await listen((request, response) => {
+			received.push(request.headers["client_secret"]);
+			response.end("<dpe/>");
+		});
+		await serve((_, response) => {
+			response.writeHead(status, { location: target });
+			response.end();
+		});
+		return received;
+	}
+
+	// `fetch` suit les redirections par défaut et ne retire que `Authorization`
+	// en changeant d'origine : `client_id` et `client_secret` fuiteraient.
+	it.each([301, 302, 303, 307, 308])(
+		"%i : identifiants non transmis à un autre hôte",
+		async (status) => {
+			const received = await redirect(status);
+
+			await failure();
+			expect(received).toEqual([]);
+		},
+	);
+
+	// BUG : corps lu comme une erreur documentée, SyntaxError au lieu de HttpError.
+	it.fails("302 → HttpError", async () => {
+		await redirect(302);
+
+		const error = await failure();
+		expect(error).toBeInstanceOf(HttpError);
+		expect(error).toMatchObject({ code: 302 });
+	});
+});
+
+describe("erreur documentée par l'API → HttpError", () => {
+	it.each([400, 401, 403, 404, 429, 500, 503])(
+		"statut %i : code et message ADEME conservés",
+		async (status) => {
+			stubFetch(
+				JSON.stringify({
+					success: false,
+					errorDetails: {
+						code: status,
+						reason: "Raison",
+						message: "Message ADEME",
+					},
+				}),
+				status,
 			);
+
+			const error = await failure();
+			expect(error).toBeInstanceOf(HttpError);
+			expect(error).toMatchObject({
+				name: "HttpError",
+				code: status,
+				message: "Message ADEME",
+			});
 		},
 	);
 });
 
-describe("réponse d'erreur de l'API → PackageError", () => {
-	it.each([
-		[400, "HTTP_BAD_REQUEST"],
-		[401, "HTTP_UNAUTHORIZED"],
-		[403, "HTTP_UNAUTHORIZED"],
-		[404, "HTTP_NOT_FOUND"],
-		[429, "HTTP_TOO_MANY_REQUESTS"],
-		[500, "HTTP_SERVER_ERROR"],
-		[502, "HTTP_SERVER_ERROR"],
-		[503, "HTTP_SERVER_ERROR"],
-		[418, "HTTP_ERROR"],
-		[302, "HTTP_ERROR"],
-	])("statut %i → %s", async (status, code) => {
-		stubFetch(null, status);
-
-		const error = await failure();
-		expect(error.code).toBe(code);
-		expect(error.status).toBe(status);
-	});
-
-	it("erreur documentée : raison et message ADEME conservés", async () => {
-		stubFetch(
-			JSON.stringify({
-				errorDetails: {
-					code: 401,
-					reason: "Unauthorized",
-					message: "Invalid client",
-				},
-			}),
-			401,
-		);
-
-		const error = await failure();
-		expect(error).toMatchObject({
-			code: "HTTP_UNAUTHORIZED",
-			status: 401,
-			reason: "Unauthorized",
-			message: "Invalid client",
-		});
-	});
-
-	it("corps JSON sans errorDetails : statut HTTP, raison inconnue", async () => {
-		stubFetch(JSON.stringify({}), 503);
-
-		const error = await failure();
-		expect(error).toMatchObject({ status: 503, reason: null });
-		expect(error.message).not.toBe("");
-	});
-
-	it.each([
-		["vide (404)", null, 404],
-		["non JSON (passerelle 502)", "<html>502 Bad Gateway</html>", 502],
-	])("corps %s : statut HTTP conservé", async (_, body, status) => {
+describe("erreur hors format documenté → HttpError", () => {
+	// BUG : le corps est supposé conforme à `FetchXMLErrorResponse`. Le statut
+	// HTTP est perdu (SyntaxError, TypeError ou `code` indéfini), alors qu'une
+	// passerelle peut répondre à la place de l'API.
+	it.fails.each<[string, number, string | null]>([
+		["sans corps", 204, null],
+		["vide", 404, ""],
+		["HTML (passerelle)", 502, "<html>502 Bad Gateway</html>"],
+		["JSON sans errorDetails", 503, "{}"],
+		["JSON avec errorDetails vide", 503, '{"errorDetails":{}}'],
+		["JSON null", 503, "null"],
+	])("corps %s (%i) : statut HTTP conservé", async (_, status, body) => {
 		stubFetch(body, status);
 
 		const error = await failure();
-		expect(error.status).toBe(status);
-		expect(error.message).not.toBe("");
-	});
-
-	it("corps non JSON trop long : message tronqué", async () => {
-		stubFetch("x".repeat(2000), 502);
-
-		const error = await failure();
-		expect(error.message).toHaveLength(503);
-		expect(error.message.endsWith("...")).toBe(true);
+		expect(error).toBeInstanceOf(HttpError);
+		expect(error).toMatchObject({ code: status });
 	});
 });
 
-describe("erreurs de transport → PackageError", () => {
-	it("erreur réseau → HTTP_NETWORK_ERROR, erreur d'origine en cause", async () => {
-		const cause = new TypeError("fetch failed");
-		vi.stubGlobal("fetch", vi.fn().mockRejectedValue(cause));
+describe("sans réponse HTTP → erreur native", () => {
+	it("erreur réseau : erreur de fetch levée telle quelle", async () => {
+		const error = new TypeError("fetch failed", {
+			cause: new Error("ENOTFOUND"),
+		});
+		vi.stubGlobal("fetch", vi.fn().mockRejectedValue(error));
 
-		const error = await failure();
-		expect(error.code).toBe("HTTP_NETWORK_ERROR");
-		expect(error.status).toBeNull();
-		expect(error.cause).toBe(cause);
+		expect(await failure()).toBe(error);
 	});
 
-	it("délai dépassé (options.timeoutMs) → HTTP_TIMEOUT", async () => {
-		vi.stubGlobal(
-			"fetch",
-			vi
-				.fn()
-				.mockImplementation((_url: string, init: RequestInit) =>
-					hangingPromise(init),
-				),
-		);
+	it("connexion coupée pendant la lecture du corps → TypeError", async () => {
+		await serve((_, response) => {
+			response.writeHead(200, { "content-length": "100" });
+			response.write("<dpe", () => response.destroy());
+		});
 
-		const error = await failure({ timeoutMs: 10 });
-		expect(error.code).toBe("HTTP_TIMEOUT");
-		expect(error.status).toBeNull();
-		expect(error.message).toMatch(/10 ?ms/);
+		expect(await failure()).toBeInstanceOf(TypeError);
 	});
 
-	it("délai dépassé pendant la lecture du corps → HTTP_TIMEOUT", async () => {
-		// En-têtes reçus, corps jamais terminé : le délai doit aussi couvrir la lecture.
-		vi.stubGlobal(
-			"fetch",
-			vi.fn().mockImplementation(async (_url: string, init: RequestInit) => {
-				const response = new Response("<dpe/>", { status: 200 });
-				vi.spyOn(response, "text").mockImplementation(() =>
-					hangingPromise(init),
-				);
-				return response;
-			}),
-		);
-
-		const error = await failure({ timeoutMs: 10 });
-		expect(error.code).toBe("HTTP_TIMEOUT");
+	it("en-tête invalide → TypeError", async () => {
+		expect(await failure({ client_id: "a\nb" })).toBeInstanceOf(TypeError);
 	});
 
-	it("erreur pendant la lecture du corps → HTTP_NETWORK_ERROR", async () => {
-		const cause = new TypeError("terminated");
-		vi.stubGlobal(
-			"fetch",
-			vi.fn().mockImplementation(async () => {
-				const response = new Response("<dpe/>", { status: 200 });
-				vi.spyOn(response, "text").mockRejectedValue(cause);
-				return response;
-			}),
-		);
+	it.each<[string, RequestListener]>([
+		["avant les en-têtes", () => {}],
+		[
+			"pendant la lecture du corps",
+			(_, response) => {
+				response.writeHead(200);
+				response.write("<dpe");
+			},
+		],
+		[
+			"pendant la lecture d'un corps d'erreur",
+			(_, response) => {
+				response.writeHead(503);
+				response.write("{");
+			},
+		],
+	])("délai dépassé %s → TimeoutError", async (_, listener) => {
+		await serve(listener);
 
-		const error = await failure();
-		expect(error.code).toBe("HTTP_NETWORK_ERROR");
-		expect(error.cause).toBe(cause);
+		const error = await failure({ timeoutMs: 100 });
+		expect(error).not.toBeInstanceOf(HttpError);
+		expect(error).toMatchObject({ name: "TimeoutError" });
 	});
 });

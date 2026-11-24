@@ -1,119 +1,69 @@
-import {
-	buildFailure,
-	buildSuccess,
-	type Result,
-} from "@open-dpe-logement/utils";
-import { ErrorCode, PackageError } from "./errors.js";
-
-export * from "./errors.js";
-
-export type Options = {
-	client_id: string;
-	client_secret: string;
-	timeoutMs?: number;
+export type FetchXMLRequest = {
+	type: "dpe" | "audit";
+	id: string;
+	options: {
+		client_id: string;
+		client_secret: string;
+		timeoutMs?: number;
+	};
 };
 
-/** Délai par défaut d'une requête (ms). */
-const DEFAULT_TIMEOUT_MS = 5000;
+type FetchXMLErrorResponse = {
+	success: false;
+	errorDetails: {
+		code: number;
+		reason: string;
+		message: string;
+	};
+};
 
-/** Nombre de caractères conservés d'un corps d'erreur non JSON. */
-const BODY_PREVIEW_LENGTH = 500;
+/** Réponse de l'API en échec (statut différent de 200). */
+export class HttpError extends Error {
+	override readonly name = "HttpError";
+
+	constructor(
+		/** Statut HTTP de la réponse. */
+		public readonly code: number,
+		message: string,
+	) {
+		super(message);
+	}
+}
 
 /**
  * Récupère le XML brut d'un DPE ou d'un Audit, sans aucun traitement (le
  * parsing relève d'`ademe-parser`).
  *
- * Ne lève jamais : toute erreur (réponse HTTP non 200, délai dépassé, erreur
- * réseau) est retournée sous forme de `Failure` (`HttpError`). Le délai
- * `timeoutMs` couvre la réponse complète (en-têtes et corps).
+ * @see https://eu1.anypoint.mulesoft.com/exchange/portals/ademe/5dbd7b95-bc7d-47ed-be4a-d40b49eb8e47/x-ademe-externe-api/minor/1.0/console/method/%236307/
+ * @see https://eu1.anypoint.mulesoft.com/exchange/portals/ademe/5dbd7b95-bc7d-47ed-be4a-d40b49eb8e47/x-ademe-externe-api/minor/1.0/console/method/%236091/
+ *
+ * @throws {HttpError} réponse de statut différent de 200
+ * @throws {DOMException} `TimeoutError` : délai `timeoutMs` dépassé
+ * @throws {TypeError} erreur réseau ou en-tête invalide
  */
-export async function fetchXML(
-	type: "dpe" | "audit",
-	id: string,
-	options: Options,
-): Promise<Result<string>> {
-	const url = `https://api-externe.ademe.fr/api/v1/pub/${type}/${encodeURIComponent(id)}/xml`;
-	const { timeoutMs = DEFAULT_TIMEOUT_MS } = options;
-	const controller = new AbortController();
-	const timeout = setTimeout(() => controller.abort(), timeoutMs);
+export async function fetchXML({
+	type,
+	id,
+	options,
+}: FetchXMLRequest): Promise<string> {
+	const { client_id, client_secret, timeoutMs = 5000 } = options;
+	const response = await fetch(resolveUrl(type, id), {
+		redirect: "manual",
+		signal: AbortSignal.timeout(timeoutMs),
+		headers: { client_id, client_secret },
+	});
 
-	let status: number;
-	let body: string;
-	try {
-		const response = await fetch(url, {
-			signal: controller.signal,
-			headers: {
-				client_id: options.client_id,
-				client_secret: options.client_secret,
-			},
-		});
-		status = response.status;
-		body = await response.text();
-	} catch (cause) {
-		// L'annulation par notre contrôleur est le seul signal fiable d'un
-		// délai dépassé : l'erreur levée varie selon l'étape interrompue.
-		return buildFailure(
-			controller.signal.aborted
-				? new PackageError(
-						ErrorCode.HTTP_TIMEOUT,
-						`Délai de ${timeoutMs} ms dépassé`,
-						{
-							cause,
-						},
-					)
-				: new PackageError(
-						ErrorCode.HTTP_NETWORK_ERROR,
-						cause instanceof Error ? cause.message : String(cause),
-						{ cause },
-					),
-		);
-	} finally {
-		clearTimeout(timeout);
-	}
+	if (response.status === 200) return await response.text();
 
-	return status === 200
-		? buildSuccess(body)
-		: buildFailure(toError(status, body));
+	const error: FetchXMLErrorResponse = await response.json();
+	throw new HttpError(error.errorDetails.code, error.errorDetails.message);
 }
 
-const toErrorCode = (status: number): ErrorCode => {
-	switch (status) {
-		case 400:
-			return ErrorCode.HTTP_BAD_REQUEST;
-		case 401:
-		case 403:
-			return ErrorCode.HTTP_UNAUTHORIZED;
-		case 404:
-			return ErrorCode.HTTP_NOT_FOUND;
-		case 429:
-			return ErrorCode.HTTP_TOO_MANY_REQUESTS;
-		default:
-			if (status >= 500 && status < 600) return ErrorCode.HTTP_SERVER_ERROR;
-			return ErrorCode.HTTP_ERROR;
+const resolveUrl = (type: "dpe" | "audit", id: string): string => {
+	switch (type) {
+		case "dpe":
+			return `https://api-externe.ademe.fr/api/v1/pub/dpe/${encodeURIComponent(id)}/xml`;
+		case "audit":
+			return `https://api-externe.ademe.fr/api/v1/pub/audits/${encodeURIComponent(id)}/xml`;
 	}
 };
-
-/**
- * Corps d'erreur de l'API : `errorDetails` si le corps est un JSON documenté,
- * statut HTTP et aperçu du corps sinon (corps vide, page HTML de passerelle).
- */
-const toError = (status: number, body: string): PackageError => {
-	let details: { reason?: string; message?: string } | undefined;
-	try {
-		details = JSON.parse(body)?.errorDetails;
-	} catch {
-		details = undefined;
-	}
-
-	const message = details?.message || preview(body) || `Réponse HTTP ${status}`;
-
-	return new PackageError(toErrorCode(status), message, {
-		status,
-		reason: details?.reason,
-	});
-};
-
-const preview = (body: string): string =>
-	body.length > BODY_PREVIEW_LENGTH
-		? `${body.slice(0, BODY_PREVIEW_LENGTH)}...`
-		: body;
