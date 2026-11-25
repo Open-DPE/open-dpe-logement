@@ -1,18 +1,18 @@
 export {
 	type InstallationNaturelle,
-	type InstallationNaturelleSchema,
+	type InstallationNaturelleDto,
 	TypeVentilationNaturelle,
 } from "./ventilation.installation-naturelle.js";
 
 export {
 	type InstallationMecanique,
-	type InstallationMecaniqueSchema,
+	type InstallationMecaniqueDto,
 	type VMCDoubleFlux,
-	type VMCDoubleFluxSchema,
+	type VMCDoubleFluxDto,
 	type PuitsClimatique,
-	type PuitsClimatiqueSchema,
+	type PuitsClimatiqueDto,
 	type AutreInstallationMecanique,
-	type AutreInstallationMecaniqueSchema,
+	type AutreInstallationMecaniqueDto,
 	TypeVentilationMecanique,
 	isVMCDoubleFlux,
 	isPuitsClimatique,
@@ -21,7 +21,7 @@ export {
 
 export {
 	type Installation,
-	type InstallationSchema,
+	type InstallationDto,
 	TypeVentilation,
 	isVentilationNaturelle,
 	isVentilationMecanique,

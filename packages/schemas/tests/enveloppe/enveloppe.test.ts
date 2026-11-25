@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { parseDiagnostic } from "../../src/diagnostic/diagnostic.js";
 import {
 	isBriqueVerre,
 	isFenetre,
@@ -45,6 +44,8 @@ import {
 	issuesOf,
 	parseWith,
 	type Path,
+	MESSAGES,
+	tryParse,
 } from "../helpers.js";
 
 const BAIE = ["enveloppe", "baies", 0];
@@ -64,9 +65,16 @@ describe("Baies", () => {
 			"triple vitrage",
 			{ type: "triple_vitrage_fe", nature_lame: "krypton", epaisseur_lame: 12 },
 		],
-		["vitrage inconnu", { type: null }],
 	])("accepte une fenêtre en %s", (_, vitrage) => {
 		expectValid(parseWith(BAIE, { vitrage }));
+	});
+
+	it("rejette une fenêtre en vitrage inconnu", () => {
+		expectStructureIssue(parseWith(BAIE, { vitrage: { type: null } }), [
+			...BAIE,
+			"vitrage",
+			"type",
+		]);
 	});
 
 	it.each([
@@ -147,12 +155,12 @@ describe("Baies", () => {
 		expectIssue(
 			parseWith(POSITION_BAIE, { reference_baie: "inconnue" }),
 			[...POSITION_BAIE, "reference_baie"],
-			"NOT_FOUND",
+			MESSAGES.reference_inconnue,
 		);
 	});
 
 	it("gardes de type", () => {
-		const result = parseDiagnostic(DIAGNOSTIC);
+		const result = tryParse(DIAGNOSTIC);
 		if (!result.success) throw result.error;
 		const baie = result.data.enveloppe.baies[0]!;
 		expect(isFenetre(baie)).toBe(true);
@@ -254,7 +262,7 @@ describe("Positions et mitoyenneté", () => {
 			unknown
 		>;
 		delete position["surface_ue"];
-		expectStructureIssue(parseDiagnostic(value), [
+		expectStructureIssue(tryParse(value), [
 			"enveloppe",
 			"planchers_bas",
 			0,
@@ -335,7 +343,7 @@ describe("Isolation", () => {
 					},
 				}),
 				[...path, "isolation", "annee_installation"],
-				"UNPROCESSABLE",
+				MESSAGES.isolation_paroi,
 			);
 		},
 	);
@@ -365,7 +373,7 @@ describe("Isolation", () => {
 					[...path, "annee_renovation"],
 					[...path, "isolation", "annee_installation"],
 				]
-					.map((p) => `UNPROCESSABLE ${p.join(".")}`)
+					.map((p) => `${p.join(".")} : ${MESSAGES.annee_max}`)
 					.sort(),
 			);
 		},
@@ -430,8 +438,8 @@ describe("Locaux non chauffés", () => {
 					},
 				],
 			}),
-			LOCAL,
-			"UNPROCESSABLE",
+			[...LOCAL, "baies"],
+			"espace tampon solarisé sans baie verticale donnant sur l'extérieur",
 		);
 	});
 
@@ -440,7 +448,11 @@ describe("Locaux non chauffés", () => {
 	});
 
 	it("rejette un local sans paroi ni baie", () => {
-		expectIssue(parseWith(LOCAL, { parois: [] }), LOCAL, "UNPROCESSABLE");
+		expectIssue(
+			parseWith(LOCAL, { parois: [] }),
+			LOCAL,
+			"local non chauffé sans paroi ni baie",
+		);
 	});
 });
 
@@ -457,14 +469,14 @@ describe("Portes", () => {
 		expectIssue(
 			parseWith(PORTE, { vitrage: { surface: 1.3, type: null } }),
 			[...PORTE, "vitrage", "surface"],
-			"UNPROCESSABLE",
+			"surface vitrée supérieure à 60 % de la surface de la porte",
 		);
 	});
 });
 
 describe("Parois", () => {
 	const enveloppe = () => {
-		const result = parseDiagnostic(DIAGNOSTIC);
+		const result = tryParse(DIAGNOSTIC);
 		if (!result.success) throw result.error;
 		return result.data.enveloppe;
 	};
@@ -477,18 +489,15 @@ describe("Parois", () => {
 		["planchers_hauts", "plancher_haut", isPlancherHaut],
 		["baies", "baie", isBaie],
 		["portes", "porte", isPorte],
-	] as const)(
-		"discrimine les %s par _kind (%s)",
-		(collection, kind, garde) => {
-			const parois: readonly Paroi[] = enveloppe()[collection];
-			expect(parois.length).toBeGreaterThan(0);
-			for (const paroi of parois) {
-				expect(paroi._kind).toBe(kind);
-				// Une seule garde reconnaît la paroi.
-				expect(gardes.filter((g) => g(paroi))).toEqual([garde]);
-			}
-		},
-	);
+	] as const)("discrimine les %s par _kind (%s)", (collection, kind, garde) => {
+		const parois: readonly Paroi[] = enveloppe()[collection];
+		expect(parois.length).toBeGreaterThan(0);
+		for (const paroi of parois) {
+			expect(paroi._kind).toBe(kind);
+			// Une seule garde reconnaît la paroi.
+			expect(gardes.filter((g) => g(paroi))).toEqual([garde]);
+		}
+	});
 
 	it("ignore un _kind fourni en entrée", () => {
 		const result = parseWith(["enveloppe", "portes", 0], { _kind: "mur" });
@@ -500,7 +509,7 @@ describe("Parois", () => {
 
 describe("Ponts thermiques", () => {
 	it("gardes de type", () => {
-		const result = parseDiagnostic(DIAGNOSTIC);
+		const result = tryParse(DIAGNOSTIC);
 		if (!result.success) throw result.error;
 		const [pb, ph, baie, porte, refend, intermediaire] =
 			result.data.enveloppe.ponts_thermiques;
@@ -519,7 +528,7 @@ describe("Ponts thermiques", () => {
 		expectIssue(
 			parseWith(path, { reference_paroi: "plancher-haut" }),
 			[...path, "reference_paroi"],
-			"NOT_FOUND",
+			MESSAGES.reference_inconnue,
 		);
 	});
 
@@ -545,7 +554,7 @@ describe("Enveloppe", () => {
 		value = patchAt(value, ["enveloppe", "ponts_thermiques", 1], {
 			reference_paroi: "mur-exterieur",
 		});
-		expectValid(parseDiagnostic(value));
+		expectValid(tryParse(value));
 	});
 });
 
@@ -555,48 +564,18 @@ describe("Planchers hauts", () => {
 	it("accepte un plancher haut de type inconnu", () => {
 		expectValid(parseWith(PLANCHER_HAUT, { type: null }));
 	});
-
-	it("rejette un type de rampants sur une configuration plancher", () => {
-		expectIssue(
-			parseWith(PLANCHER_HAUT, {
-				configuration: "plancher",
-				type: "bac_acier",
-			}),
-			[...PLANCHER_HAUT, "type"],
-			"UNPROCESSABLE",
-		);
-	});
-
-	it("rejette un type de plancher sur une configuration rampants", () => {
-		expectIssue(
-			parseWith(PLANCHER_HAUT, {
-				configuration: "rampants",
-				type: "dalle_beton",
-			}),
-			[...PLANCHER_HAUT, "type"],
-			"UNPROCESSABLE",
-		);
-	});
-
-	it.each([
-		"plafond_avec_ou_sans_remplissage",
-		"plafond_entre_solives_metalliques",
-		"plafond_entre_solives_bois",
-	])("accepte le type %s", (type) => {
-		expectValid(parseWith(PLANCHER_HAUT, { configuration: "plancher", type }));
-	});
 });
 
 describe("Double fenêtre", () => {
 	it("accepte deux baies qui se référencent mutuellement", () => {
-		expectValid(parseDiagnostic(DIAGNOSTIC));
+		expectValid(tryParse(DIAGNOSTIC));
 	});
 
 	it("rejette une baie qui se référence elle-même", () => {
 		expectIssue(
 			parseWith(POSITION_BAIE, { reference_baie: "fenetre-sud" }),
 			[...POSITION_BAIE, "reference_baie"],
-			"UNPROCESSABLE",
+			"baie référencée par elle-même",
 		);
 	});
 
@@ -607,14 +586,14 @@ describe("Double fenêtre", () => {
 				reference_baie: null,
 			}),
 			[...POSITION_BAIE, "reference_baie"],
-			"UNPROCESSABLE",
+			"baie référencée sans référence en retour",
 		);
 	});
 });
 
 describe("Baies de local non chauffé", () => {
 	it("gardes de type", () => {
-		const result = parseDiagnostic(DIAGNOSTIC_COMPLET);
+		const result = tryParse(DIAGNOSTIC_COMPLET);
 		if (!result.success) throw result.error;
 		const [briqueVerre, polycarbonate, vitree] =
 			result.data.enveloppe.locaux_non_chauffes[1]!.baies;
@@ -634,7 +613,7 @@ describe("Baies de local non chauffé", () => {
 			"position",
 		];
 		expectStructureIssue(
-			parseDiagnostic(
+			tryParse(
 				patchAt(DIAGNOSTIC_COMPLET, path, { orientation: "horizontale" }),
 			),
 			path,

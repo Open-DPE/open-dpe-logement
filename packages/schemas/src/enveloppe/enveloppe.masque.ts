@@ -34,7 +34,7 @@ const profondeur = z
 	.positive()
 	.meta({ title: "Profondeur", unit: "m" });
 
-const _MasqueSchema = z.object({
+const MasqueBaseDto = z.object({
 	reference,
 	description,
 	type: z.enum(TypeMasque).meta({ title: "Type de masque" }),
@@ -43,119 +43,183 @@ const _MasqueSchema = z.object({
 	secteur: z.enum(SecteurOrientation).meta({ title: "Secteur d'orientation" }),
 });
 
-const MasqueLointainHomogeneSchema = _MasqueSchema
+const MasqueLointainHomogeneDto = MasqueBaseDto
 	.omit({ profondeur: true, secteur: true })
-	.extend({ type: _MasqueSchema.shape.type.extract([TypeMasque.homogene]) });
+	.extend({ type: MasqueBaseDto.shape.type.extract([TypeMasque.homogene]) });
 
-export type MasqueLointainHomogeneSchema = z.infer<
-	typeof MasqueLointainHomogeneSchema
+export type MasqueLointainHomogeneDto = z.infer<
+	typeof MasqueLointainHomogeneDto
 >;
-export type MasqueLointainHomogene = MasqueLointainHomogeneSchema;
+export type MasqueLointainHomogene = MasqueLointainHomogeneDto;
 
-const MasqueLointainNonHomogeneSchema = _MasqueSchema
+const MasqueLointainNonHomogeneDto = MasqueBaseDto
 	.omit({ profondeur: true })
 	.extend({
-		type: _MasqueSchema.shape.type.extract([TypeMasque.non_homogene]),
+		type: MasqueBaseDto.shape.type.extract([TypeMasque.non_homogene]),
 	});
 
-export type MasqueLointainNonHomogeneSchema = z.infer<
-	typeof MasqueLointainNonHomogeneSchema
+export type MasqueLointainNonHomogeneDto = z.infer<
+	typeof MasqueLointainNonHomogeneDto
 >;
-export type MasqueLointainNonHomogene = MasqueLointainNonHomogeneSchema;
+export type MasqueLointainNonHomogene = MasqueLointainNonHomogeneDto;
 
-const MasqueProcheParoiLateraleSchema = _MasqueSchema
+const MasqueProcheParoiLateraleDto = MasqueBaseDto
 	.omit({ hauteur: true, profondeur: true, secteur: true })
 	.extend({
-		type: _MasqueSchema.shape.type.extract([
+		type: MasqueBaseDto.shape.type.extract([
 			TypeMasque.paroi_laterale_sans_obstacle_au_sud,
 			TypeMasque.paroi_laterale_avec_obstacle_au_sud,
 		]),
 	});
 
-export type MasqueProcheParoiLateraleSchema = z.infer<
-	typeof MasqueProcheParoiLateraleSchema
+export type MasqueProcheParoiLateraleDto = z.infer<
+	typeof MasqueProcheParoiLateraleDto
 >;
-export type MasqueProcheParoiLaterale = MasqueProcheParoiLateraleSchema;
+export type MasqueProcheParoiLaterale = MasqueProcheParoiLateraleDto;
 
-const MasqueProcheFondBalconOuLoggiasSchema = _MasqueSchema
+const MasqueProcheFondBalconOuLoggiasDto = MasqueBaseDto
 	.omit({ hauteur: true, secteur: true })
 	.extend({
-		type: _MasqueSchema.shape.type.extract([
+		type: MasqueBaseDto.shape.type.extract([
 			TypeMasque.fond_balcon,
 			TypeMasque.fond_et_flanc_loggias,
 		]),
 	});
 
-export type MasqueProcheFondBalconOuLoggiasSchema = z.infer<
-	typeof MasqueProcheFondBalconOuLoggiasSchema
+export type MasqueProcheFondBalconOuLoggiasDto = z.infer<
+	typeof MasqueProcheFondBalconOuLoggiasDto
 >;
 export type MasqueProcheFondBalconOuLoggias =
-	MasqueProcheFondBalconOuLoggiasSchema;
+	MasqueProcheFondBalconOuLoggiasDto;
 
-const MasqueProcheBalconOuAuventSchema = _MasqueSchema
+const MasqueProcheBalconOuAuventDto = MasqueBaseDto
 	.omit({ hauteur: true, secteur: true })
 	.extend({
-		type: _MasqueSchema.shape.type.extract([TypeMasque.balcon_ou_auvent]),
+		type: MasqueBaseDto.shape.type.extract([TypeMasque.balcon_ou_auvent]),
 	});
 
-export type MasqueProcheBalconOuAuventSchema = z.infer<
-	typeof MasqueProcheBalconOuAuventSchema
+export type MasqueProcheBalconOuAuventDto = z.infer<
+	typeof MasqueProcheBalconOuAuventDto
 >;
-export type MasqueProcheBalconOuAuvent = MasqueProcheBalconOuAuventSchema;
+export type MasqueProcheBalconOuAuvent = MasqueProcheBalconOuAuventDto;
 
-const MasqueLointainSchema = z.discriminatedUnion("type", [
-	MasqueLointainHomogeneSchema,
-	MasqueLointainNonHomogeneSchema,
+const MasqueLointainDto = z.discriminatedUnion("type", [
+	MasqueLointainHomogeneDto,
+	MasqueLointainNonHomogeneDto,
 ]);
 
-export type MasqueLointainSchema = z.infer<typeof MasqueLointainSchema>;
-export type MasqueLointain = MasqueLointainSchema;
+export type MasqueLointainDto = z.infer<typeof MasqueLointainDto>;
+export type MasqueLointain = MasqueLointainDto;
 
-const MasqueProcheSchema = z.discriminatedUnion("type", [
-	MasqueProcheParoiLateraleSchema,
-	MasqueProcheFondBalconOuLoggiasSchema,
-	MasqueProcheBalconOuAuventSchema,
+const MasqueProcheDto = z.discriminatedUnion("type", [
+	MasqueProcheParoiLateraleDto,
+	MasqueProcheFondBalconOuLoggiasDto,
+	MasqueProcheBalconOuAuventDto,
 ]);
 
-export type MasqueProcheSchema = z.infer<typeof MasqueProcheSchema>;
-export type MasqueProche = MasqueProcheSchema;
+export type MasqueProcheDto = z.infer<typeof MasqueProcheDto>;
+export type MasqueProche = MasqueProcheDto;
 
-export const MasqueSchema = z
-	.discriminatedUnion("type", [MasqueLointainSchema, MasqueProcheSchema])
+export const MasqueDto = z
+	.discriminatedUnion("type", [MasqueLointainDto, MasqueProcheDto])
 	.meta({ title: "Masque" });
 
-export type MasqueSchema = z.infer<typeof MasqueSchema>;
-export type Masque = MasqueSchema;
+export type MasqueDto = z.infer<typeof MasqueDto>;
+export type Masque = MasqueDto;
 
-export const isMasqueLointain = (value: Masque): value is MasqueLointain =>
-	isMasqueLointainHomogene(value) || isMasqueLointainNonHomogene(value);
+export function isMasqueLointain(value: MasqueDto): value is MasqueLointainDto;
+export function isMasqueLointain(value: Masque): value is MasqueLointain;
+export function isMasqueLointain(
+	value: Masque | MasqueDto,
+): value is MasqueLointain | MasqueLointainDto {
+	return isMasqueLointainHomogene(value) || isMasqueLointainNonHomogene(value);
+}
 
-export const isMasqueProche = (value: Masque): value is MasqueProche =>
-	isMasqueProcheParoiLaterale(value) ||
-	isMasqueProcheFondBalconOuLoggias(value) ||
-	isMasqueProcheBalconOuAuvent(value);
+export function isMasqueProche(value: MasqueDto): value is MasqueProcheDto;
+export function isMasqueProche(value: Masque): value is MasqueProche;
+export function isMasqueProche(
+	value: Masque | MasqueDto,
+): value is MasqueProche | MasqueProcheDto {
+	return (
+		isMasqueProcheParoiLaterale(value) ||
+		isMasqueProcheFondBalconOuLoggias(value) ||
+		isMasqueProcheBalconOuAuvent(value)
+	);
+}
 
-export const isMasqueLointainHomogene = (
+export function isMasqueLointainHomogene(
+	value: MasqueDto,
+): value is MasqueLointainHomogeneDto;
+
+export function isMasqueLointainHomogene(
 	value: Masque,
-): value is MasqueLointainHomogene => value.type === TypeMasque.homogene;
+): value is MasqueLointainHomogene;
 
-export const isMasqueLointainNonHomogene = (
-	value: Masque,
-): value is MasqueLointainNonHomogene => value.type === TypeMasque.non_homogene;
+export function isMasqueLointainHomogene(
+	value: Masque | MasqueDto,
+): value is MasqueLointainHomogene | MasqueLointainHomogeneDto {
+	return value.type === TypeMasque.homogene;
+}
 
-export const isMasqueProcheParoiLaterale = (
-	value: Masque,
-): value is MasqueProcheParoiLaterale =>
-	value.type === TypeMasque.paroi_laterale_sans_obstacle_au_sud ||
-	value.type === TypeMasque.paroi_laterale_avec_obstacle_au_sud;
+export function isMasqueLointainNonHomogene(
+	value: MasqueDto,
+): value is MasqueLointainNonHomogeneDto;
 
-export const isMasqueProcheFondBalconOuLoggias = (
+export function isMasqueLointainNonHomogene(
 	value: Masque,
-): value is MasqueProcheFondBalconOuLoggias =>
-	value.type === TypeMasque.fond_balcon ||
-	value.type === TypeMasque.fond_et_flanc_loggias;
+): value is MasqueLointainNonHomogene;
 
-export const isMasqueProcheBalconOuAuvent = (
+export function isMasqueLointainNonHomogene(
+	value: Masque | MasqueDto,
+): value is MasqueLointainNonHomogene | MasqueLointainNonHomogeneDto {
+	return value.type === TypeMasque.non_homogene;
+}
+
+export function isMasqueProcheParoiLaterale(
+	value: MasqueDto,
+): value is MasqueProcheParoiLateraleDto;
+
+export function isMasqueProcheParoiLaterale(
 	value: Masque,
-): value is MasqueProcheBalconOuAuvent =>
-	value.type === TypeMasque.balcon_ou_auvent;
+): value is MasqueProcheParoiLaterale;
+
+export function isMasqueProcheParoiLaterale(
+	value: Masque | MasqueDto,
+): value is MasqueProcheParoiLaterale | MasqueProcheParoiLateraleDto {
+	return (
+		value.type === TypeMasque.paroi_laterale_sans_obstacle_au_sud ||
+		value.type === TypeMasque.paroi_laterale_avec_obstacle_au_sud
+	);
+}
+
+export function isMasqueProcheFondBalconOuLoggias(
+	value: MasqueDto,
+): value is MasqueProcheFondBalconOuLoggiasDto;
+
+export function isMasqueProcheFondBalconOuLoggias(
+	value: Masque,
+): value is MasqueProcheFondBalconOuLoggias;
+
+export function isMasqueProcheFondBalconOuLoggias(
+	value: Masque | MasqueDto,
+): value is
+	MasqueProcheFondBalconOuLoggias | MasqueProcheFondBalconOuLoggiasDto {
+	return (
+		value.type === TypeMasque.fond_balcon ||
+		value.type === TypeMasque.fond_et_flanc_loggias
+	);
+}
+
+export function isMasqueProcheBalconOuAuvent(
+	value: MasqueDto,
+): value is MasqueProcheBalconOuAuventDto;
+
+export function isMasqueProcheBalconOuAuvent(
+	value: Masque,
+): value is MasqueProcheBalconOuAuvent;
+
+export function isMasqueProcheBalconOuAuvent(
+	value: Masque | MasqueDto,
+): value is MasqueProcheBalconOuAuvent | MasqueProcheBalconOuAuventDto {
+	return value.type === TypeMasque.balcon_ou_auvent;
+}

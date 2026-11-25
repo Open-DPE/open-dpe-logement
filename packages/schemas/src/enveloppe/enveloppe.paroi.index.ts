@@ -8,16 +8,16 @@ export {
 	MateriauMenuiserie,
 	TypeVitrage,
 	type IsolationInconnue,
-	type IsolationInconnueSchema,
+	type IsolationInconnueDto,
 	type IsolationAbsente,
-	type IsolationAbsenteSchema,
+	type IsolationAbsenteDto,
 	type IsolationConnue,
-	type IsolationConnueSchema,
+	type IsolationConnueDto,
 	type Isolation,
-	type IsolationSchema,
-	type PositionSchema,
-	type PositionLocalNonChauffeSchema,
-	type PositionAutresSchema,
+	type IsolationDto,
+	type PositionDto,
+	type PositionLocalNonChauffeDto,
+	type PositionAutresDto,
 } from "./enveloppe.paroi.common.js";
 
 export {

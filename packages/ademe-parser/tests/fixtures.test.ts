@@ -15,7 +15,7 @@ import {
  * documentées dans le README, en tout point de l'arbre.
  *
  * La conformité aux schémas XSD n'est PAS vérifiée ici (responsabilité
- * d'`ademe-models`) : seule la forme produite par le parser l'est.
+ * d'`ademe-schemas`) : seule la forme produite par le parser l'est.
  */
 
 /** Nombre maximal de violations rapportées par fixture (lisibilité des échecs). */

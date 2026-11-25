@@ -1,4 +1,4 @@
-import type { DiagnosticSchema } from "../../src/diagnostic/diagnostic.js";
+import type { DiagnosticDto } from "../../src/diagnostic/diagnostic.js";
 
 /** Année de construction du bâtiment. */
 export const ANNEE_CONSTRUCTION = 1990;
@@ -20,7 +20,7 @@ export const ANNEE_ETABLISSEMENT = 2024;
  * - Ventilation : VMC simple flux autoréglable
  * - Refroidissement et production : aucun
  */
-export const DIAGNOSTIC: DiagnosticSchema = {
+export const DIAGNOSTIC: DiagnosticDto = {
 	reference: "diagnostic-1",
 	date_visite: "2024-05-15",
 	date_etablissement: "2024-06-01",
@@ -41,7 +41,6 @@ export const DIAGNOSTIC: DiagnosticSchema = {
 			code_postal: "75001",
 			code_insee: "75056",
 			commune: "Paris",
-			code_departement: "75",
 		},
 		appartements_visites: [],
 	},

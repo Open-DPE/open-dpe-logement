@@ -47,7 +47,8 @@ describe("Ventilation", () => {
 		expectValid(result);
 		if (!result.success) return;
 		const installation = result.data.ventilation.installations[0]!;
-		for (const garde of gardes) expect(garde(installation)).toBe(true);
+		// Les gardes des variantes mécaniques ne portent que sur une ventilation mécanique
+		for (const garde of gardes) expect(garde(installation as never)).toBe(true);
 	});
 
 	it("n'applique pas les règles d'année à une ventilation naturelle", () => {

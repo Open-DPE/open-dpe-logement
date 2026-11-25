@@ -1,1 +1,1 @@
-export type { CascadeSchema, Cascade } from "./chauffage.cascade.js";
+export type { CascadeDto, Cascade } from "./chauffage.cascade.js";

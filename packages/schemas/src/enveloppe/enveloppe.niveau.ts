@@ -2,7 +2,7 @@ import * as z from "zod";
 import { reference, description } from "../common/common.js";
 import { Inertie } from "./enveloppe.paroi.common.js";
 
-export const NiveauSchema = z
+export const NiveauDto = z
 	.object({
 		reference,
 		description,
@@ -22,6 +22,5 @@ export const NiveauSchema = z
 	})
 	.meta({ title: "Niveau" });
 
-export type NiveauSchema = z.infer<typeof NiveauSchema>;
-
-export type Niveau = NiveauSchema;
+export type NiveauDto = z.infer<typeof NiveauDto>;
+export type Niveau = NiveauDto;

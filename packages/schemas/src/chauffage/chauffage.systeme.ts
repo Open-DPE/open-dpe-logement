@@ -1,34 +1,43 @@
 import * as z from "zod";
-import type { Context } from "../context.js";
 import type { Override, EnumValues } from "../utils.js";
 import { reference, description } from "../common/common.js";
 
 import {
-	ISSUE_CODES,
-	ParseError,
-	addIssue,
-	bind,
-	parseAll,
-} from "../issues.js";
+	type Context,
+	checkUniqueItems,
+	checkEntityExists,
+} from "../parser.js";
 
 import {
 	type Emetteur,
-	TemperatureDistributionSchema,
+	TemperatureDistribution,
 } from "./chauffage.emetteur.js";
 
 import {
 	type GenerateurChauffage,
+	type GenerateurChauffageDto,
 	type Chaudiere,
+	type ChaudiereDto,
 	type PoeleBouilleur,
+	type PoeleBouilleurDto,
 	type GenerateurAirChaud,
+	type GenerateurAirChaudDto,
 	type Pac,
+	type PacDto,
 	type ReseauUrbain,
+	type ReseauUrbainDto,
 	type GenerateurInconnu,
+	type GenerateurInconnuDto,
 	type PacGeothermique,
+	type PacGeothermiqueDto,
 	type PoeleOuInsert,
+	type PoeleOuInsertDto,
 	type RadiateurGaz,
+	type RadiateurGazDto,
 	type EmetteurElectrique,
+	type EmetteurElectriqueDto,
 	type PacAerothermique,
+	type PacAerothermiqueDto,
 	isGenerateurChauffage,
 	isChaudiere,
 	isPoeleBouilleur,
@@ -47,10 +56,6 @@ export const TypeDistribution = {
 	hydraulique: "hydraulique",
 	aeraulique: "aeraulique",
 } as const;
-
-export const TypeDistributionSchema = z
-	.enum(TypeDistribution)
-	.meta({ title: "Type de distribution" });
 
 export type TypeDistribution = EnumValues<typeof TypeDistribution>;
 
@@ -71,18 +76,23 @@ export const Role = {
 
 export type Role = EnumValues<typeof Role>;
 
-const EmissionSchema = z.object({
+const EmissionDto = z.object({
 	reference_emetteur: reference.meta({
 		title: "Référence interne de l'émetteur",
 	}),
 });
 
-export type EmissionSchema = z.infer<typeof EmissionSchema>;
-export type Emission = EmissionSchema & { emetteur: Emetteur };
+export type EmissionDto = z.infer<typeof EmissionDto>;
+export type Emission = EmissionDto & { emetteur: Emetteur };
 
-const _ReseauSchema = z.object({
-	type_distribution: TypeDistributionSchema,
-	temperature_distribution: TemperatureDistributionSchema.nullable(),
+const ReseauBaseDto = z.object({
+	type_distribution: z
+		.enum(TypeDistribution)
+		.meta({ title: "Type de distribution" }),
+	temperature_distribution: z
+		.enum(TemperatureDistribution)
+		.nullable()
+		.meta({ title: "Température de distribution" }),
 	fluide_frigorigene: z
 		.boolean()
 		.meta({ title: "Présence de fluide frigorigène" }),
@@ -98,95 +108,101 @@ const _ReseauSchema = z.object({
 	isolation: z.boolean().nullable().meta({ title: "Isolation" }),
 });
 
-const ReseauHydrauliqueSchema = _ReseauSchema.extend({
-	type_distribution: TypeDistributionSchema.extract([
+const ReseauHydrauliqueDto = ReseauBaseDto.extend({
+	type_distribution: ReseauBaseDto.shape.type_distribution.extract([
 		TypeDistribution.hydraulique,
 	]),
-	emissions: z.array(EmissionSchema).min(1),
+	emissions: z.array(EmissionDto).min(1),
 });
 
-export type ReseauHydrauliqueSchema = z.infer<typeof ReseauHydrauliqueSchema>;
+export type ReseauHydrauliqueDto = z.infer<typeof ReseauHydrauliqueDto>;
 export type ReseauHydraulique = Override<
-	ReseauHydrauliqueSchema,
+	ReseauHydrauliqueDto,
 	{ emissions: Emission[] }
 >;
 
-const ReseauAerauliqueSchema = _ReseauSchema
-	.omit({
-		temperature_distribution: true,
-		circulateur_externe: true,
-	})
-	.extend({
-		type_distribution: TypeDistributionSchema.extract([
-			TypeDistribution.aeraulique,
-		]),
-	});
+const ReseauAerauliqueDto = ReseauBaseDto.omit({
+	temperature_distribution: true,
+	circulateur_externe: true,
+}).extend({
+	type_distribution: ReseauBaseDto.shape.type_distribution.extract([
+		TypeDistribution.aeraulique,
+	]),
+});
 
-export type ReseauAerauliqueSchema = z.infer<typeof ReseauAerauliqueSchema>;
-export type ReseauAeraulique = ReseauAerauliqueSchema;
+export type ReseauAerauliqueDto = z.infer<typeof ReseauAerauliqueDto>;
+export type ReseauAeraulique = ReseauAerauliqueDto;
 
-const ReseauSchema = z.discriminatedUnion("type_distribution", [
-	ReseauHydrauliqueSchema,
-	ReseauAerauliqueSchema,
+const ReseauDto = z.discriminatedUnion("type_distribution", [
+	ReseauHydrauliqueDto,
+	ReseauAerauliqueDto,
 ]);
 
-export type ReseauSchema = z.infer<typeof ReseauSchema>;
+export type ReseauDto = z.infer<typeof ReseauDto>;
 export type Reseau = ReseauHydraulique | ReseauAeraulique;
 
-const _SystemeSchema = z.object({
+const SystemeBaseDto = z.object({
 	reference,
 	description,
 	reference_generateur: reference.meta({
 		title: "Référence interne du générateur",
 	}),
-	reseau: ReseauSchema.nullable(),
+	reseau: ReseauDto.nullable(),
 });
 
-const SystemeHydrauliqueSchema = _SystemeSchema.extend({
-	reseau: ReseauHydrauliqueSchema.meta({ title: "Réseau" }),
+const SystemeHydrauliqueDto = SystemeBaseDto.extend({
+	reseau: ReseauHydrauliqueDto.meta({ title: "Réseau" }),
 });
 
-export type SystemeHydrauliqueSchema = z.infer<typeof SystemeHydrauliqueSchema>;
+export type SystemeHydrauliqueDto = z.infer<typeof SystemeHydrauliqueDto>;
 export type SystemeHydraulique = Override<
-	SystemeHydrauliqueSchema,
+	SystemeHydrauliqueDto,
 	{ generateur: GenerateurChauffageHydraulique; reseau: ReseauHydraulique }
 >;
 
-const SystemeAerauliqueSchema = _SystemeSchema.extend({
-	reseau: ReseauAerauliqueSchema.meta({ title: "Réseau" }),
+const SystemeAerauliqueDto = SystemeBaseDto.extend({
+	reseau: ReseauAerauliqueDto.meta({ title: "Réseau" }),
 });
 
-export type SystemeAerauliqueSchema = z.infer<typeof SystemeAerauliqueSchema>;
+export type SystemeAerauliqueDto = z.infer<typeof SystemeAerauliqueDto>;
 
 export type SystemeAeraulique = Override<
-	SystemeAerauliqueSchema,
+	SystemeAerauliqueDto,
 	{ generateur: GenerateurChauffageAerothermique; reseau: ReseauAeraulique }
 >;
 
-const SystemeDiviseSchema = _SystemeSchema.extend({
+const SystemeDiviseDto = SystemeBaseDto.extend({
 	reseau: z.null(),
 });
 
-export type SystemeDiviseSchema = z.infer<typeof SystemeDiviseSchema>;
+export type SystemeDiviseDto = z.infer<typeof SystemeDiviseDto>;
 export type SystemeDivise = Override<
-	SystemeDiviseSchema,
+	SystemeDiviseDto,
 	{ generateur: GenerateurChauffageDivise }
 >;
 
-const SystemeCentralSchema = z.union([
-	SystemeHydrauliqueSchema,
-	SystemeAerauliqueSchema,
+const SystemeCentralDto = z.union([
+	SystemeHydrauliqueDto,
+	SystemeAerauliqueDto,
 ]);
 
-export type SystemeCentralSchema = z.infer<typeof SystemeCentralSchema>;
+export type SystemeCentralDto = z.infer<typeof SystemeCentralDto>;
 export type SystemeCentral = SystemeHydraulique | SystemeAeraulique;
 
-export const SystemeSchema = z
-	.union([SystemeCentralSchema, SystemeDiviseSchema])
+export const SystemeDto = z
+	.union([SystemeCentralDto, SystemeDiviseDto])
 	.meta({ title: "Système" });
 
-export type SystemeSchema = z.infer<typeof SystemeSchema>;
+export type SystemeDto = z.infer<typeof SystemeDto>;
 export type Systeme = SystemeCentral | SystemeDivise;
+
+export type GenerateurChauffageCentralDto =
+	| ChaudiereDto
+	| PoeleBouilleurDto
+	| GenerateurAirChaudDto
+	| PacDto
+	| ReseauUrbainDto
+	| GenerateurInconnuDto;
 
 export type GenerateurChauffageCentral =
 	| Chaudiere
@@ -196,6 +212,13 @@ export type GenerateurChauffageCentral =
 	| ReseauUrbain
 	| GenerateurInconnu;
 
+export type GenerateurChauffageHydrauliqueDto =
+	| ChaudiereDto
+	| PoeleBouilleurDto
+	| PacGeothermiqueDto
+	| ReseauUrbainDto
+	| GenerateurInconnuDto;
+
 export type GenerateurChauffageHydraulique =
 	| Chaudiere
 	| PoeleBouilleur
@@ -203,8 +226,18 @@ export type GenerateurChauffageHydraulique =
 	| ReseauUrbain
 	| GenerateurInconnu;
 
+export type GenerateurChauffageAerothermiqueDto =
+	GenerateurAirChaudDto | PacAerothermiqueDto | ReseauUrbainDto;
+
 export type GenerateurChauffageAerothermique =
 	GenerateurAirChaud | PacAerothermique | ReseauUrbain;
+
+export type GenerateurChauffageDiviseDto =
+	| PoeleOuInsertDto
+	| GenerateurAirChaudDto
+	| RadiateurGazDto
+	| EmetteurElectriqueDto
+	| PacAerothermiqueDto;
 
 export type GenerateurChauffageDivise =
 	| PoeleOuInsert
@@ -213,107 +246,185 @@ export type GenerateurChauffageDivise =
 	| EmetteurElectrique
 	| PacAerothermique;
 
-export const isSystemeCentral = (value: Systeme): value is SystemeCentral =>
-	value.reseau !== null;
+export function isSystemeCentral(value: SystemeDto): value is SystemeCentralDto;
+export function isSystemeCentral(value: Systeme): value is SystemeCentral;
+export function isSystemeCentral(
+	value: Systeme | SystemeDto,
+): value is SystemeCentral | SystemeCentralDto {
+	return value.reseau !== null;
+}
 
-export const isSystemeDivise = (value: Systeme): value is SystemeDivise =>
-	value.reseau === null;
+export function isSystemeDivise(value: SystemeDto): value is SystemeDiviseDto;
+export function isSystemeDivise(value: Systeme): value is SystemeDivise;
+export function isSystemeDivise(
+	value: Systeme | SystemeDto,
+): value is SystemeDivise | SystemeDiviseDto {
+	return value.reseau === null;
+}
 
-export const isSystemeHydraulique = (
+export function isSystemeHydraulique(
+	value: SystemeDto,
+): value is SystemeHydrauliqueDto;
+
+export function isSystemeHydraulique(
 	value: Systeme,
-): value is SystemeHydraulique =>
-	isSystemeCentral(value) &&
-	value.reseau.type_distribution === TypeDistribution.hydraulique;
+): value is SystemeHydraulique;
 
-export const isSystemeAeraulique = (
-	value: Systeme,
-): value is SystemeAeraulique =>
-	isSystemeCentral(value) &&
-	value.reseau.type_distribution === TypeDistribution.aeraulique;
+export function isSystemeHydraulique(
+	value: Systeme | SystemeDto,
+): value is SystemeHydraulique | SystemeHydrauliqueDto {
+	return (
+		isSystemeCentral(value) &&
+		value.reseau.type_distribution === TypeDistribution.hydraulique
+	);
+}
 
-export const isGenerateurChauffageCentral = (
+export function isSystemeAeraulique(
+	value: SystemeDto,
+): value is SystemeAerauliqueDto;
+
+export function isSystemeAeraulique(value: Systeme): value is SystemeAeraulique;
+
+export function isSystemeAeraulique(
+	value: Systeme | SystemeDto,
+): value is SystemeAeraulique | SystemeAerauliqueDto {
+	return (
+		isSystemeCentral(value) &&
+		value.reseau.type_distribution === TypeDistribution.aeraulique
+	);
+}
+
+export function isGenerateurChauffageCentral(
+	value: GenerateurChauffageDto,
+): value is GenerateurChauffageCentralDto;
+
+export function isGenerateurChauffageCentral(
 	value: GenerateurChauffage,
-): value is GenerateurChauffageCentral =>
-	isChaudiere(value) ||
-	isPoeleBouilleur(value) ||
-	isGenerateurAirChaud(value) ||
-	isPac(value) ||
-	isReseauUrbain(value) ||
-	isGenerateurInconnu(value);
+): value is GenerateurChauffageCentral;
 
-export const isGenerateurChauffageHydraulique = (
-	value: GenerateurChauffage,
-): value is GenerateurChauffageHydraulique =>
-	isChaudiere(value) ||
-	isPoeleBouilleur(value) ||
-	isPacGeothermique(value) ||
-	isReseauUrbain(value) ||
-	isGenerateurInconnu(value);
+export function isGenerateurChauffageCentral(
+	value: GenerateurChauffage | GenerateurChauffageDto,
+): value is GenerateurChauffageCentral | GenerateurChauffageCentralDto {
+	return (
+		isChaudiere(value) ||
+		isPoeleBouilleur(value) ||
+		isGenerateurAirChaud(value) ||
+		isPac(value) ||
+		isReseauUrbain(value) ||
+		isGenerateurInconnu(value)
+	);
+}
 
-export const isGenerateurChauffageAerothermique = (
-	value: GenerateurChauffage,
-): value is GenerateurChauffageAerothermique =>
-	isGenerateurAirChaud(value) ||
-	isPacAerothermique(value) ||
-	isReseauUrbain(value);
+export function isGenerateurChauffageHydraulique(
+	value: GenerateurChauffageDto,
+): value is GenerateurChauffageHydrauliqueDto;
 
-export const isGenerateurChauffageDivise = (
+export function isGenerateurChauffageHydraulique(
 	value: GenerateurChauffage,
-): value is GenerateurChauffageDivise =>
-	isPoeleOuInsert(value) ||
-	isGenerateurAirChaud(value) ||
-	isRadiateurGaz(value) ||
-	isEmetteurElectrique(value) ||
-	isPacAerothermique(value);
+): value is GenerateurChauffageHydraulique;
+
+export function isGenerateurChauffageHydraulique(
+	value: GenerateurChauffage | GenerateurChauffageDto,
+): value is GenerateurChauffageHydraulique | GenerateurChauffageHydrauliqueDto {
+	return (
+		isChaudiere(value) ||
+		isPoeleBouilleur(value) ||
+		isPacGeothermique(value) ||
+		isReseauUrbain(value) ||
+		isGenerateurInconnu(value)
+	);
+}
+
+export function isGenerateurChauffageAerothermique(
+	value: GenerateurChauffageDto,
+): value is GenerateurChauffageAerothermiqueDto;
+
+export function isGenerateurChauffageAerothermique(
+	value: GenerateurChauffage,
+): value is GenerateurChauffageAerothermique;
+
+export function isGenerateurChauffageAerothermique(
+	value: GenerateurChauffage | GenerateurChauffageDto,
+): value is
+	GenerateurChauffageAerothermique | GenerateurChauffageAerothermiqueDto {
+	return (
+		isGenerateurAirChaud(value) ||
+		isPacAerothermique(value) ||
+		isReseauUrbain(value)
+	);
+}
+
+export function isGenerateurChauffageDivise(
+	value: GenerateurChauffageDto,
+): value is GenerateurChauffageDiviseDto;
+
+export function isGenerateurChauffageDivise(
+	value: GenerateurChauffage,
+): value is GenerateurChauffageDivise;
+
+export function isGenerateurChauffageDivise(
+	value: GenerateurChauffage | GenerateurChauffageDto,
+): value is GenerateurChauffageDivise | GenerateurChauffageDiviseDto {
+	return (
+		isPoeleOuInsert(value) ||
+		isGenerateurAirChaud(value) ||
+		isRadiateurGaz(value) ||
+		isEmetteurElectrique(value) ||
+		isPacAerothermique(value)
+	);
+}
 
 /**
- * Règles :
- * 1. Le générateur référencé doit correspondre à un générateur déclaré.
- * 2. Un émetteur référencé doit correspondre à un émetteur déclaré.
- * 3. Un émetteur ne doit pas être référencé plusieurs fois dans le même système.
- * 4. Un système central doit référencer un générateur de chauffage central.
- * 5. Un système divisé doit référencer un générateur de chauffage divisé.
- * 6. Un système hydraulique doit référencer un générateur compatible.
- * 7. Un système aéraulique doit référencer un générateur compatible.
- * 8. Un système divisé doit référencer un générateur compatible.
- *
- * @throws {ParseError}
+ * @assert référence de l'émetteur pointe vers un émetteur existant
  */
-export const parseSysteme = (
-	val: SystemeSchema,
-	ctx: Context & { emetteurs: readonly Emetteur[] },
-): Systeme => {
-	const { emetteurs, generateurs, issues, path } = ctx;
+const parseEmission = (val: EmissionDto, ctx: Context): Emission => {
+	const emetteur = checkEntityExists(
+		val.reference_emetteur,
+		ctx.payload.chauffage.emetteurs,
+		{
+			...ctx,
+			path: [...ctx.path, "reference_emetteur"],
+		},
+	);
+	return emetteur ? { ...val, emetteur } : z.NEVER;
+};
 
-	const generateur = bind({
-		entities: generateurs,
-		reference: val.reference_generateur,
-		issues,
-		path: [...path, "reference_generateur"],
-		message: "Le générateur référencé n'existe pas",
-	});
+/**
+ * @assert référence du générateur pointe vers un générateur existant
+ * @assert générateur référencé avec usage chauffage
+ * @assert générateur référencé compatible avec le système (divisé, aéraulique ou hydraulique)
+ * @assert références des émetteurs uniques
+ */
+export const parseSysteme = (val: SystemeDto, ctx: Context): Systeme => {
+	const generateur = checkEntityExists(
+		val.reference_generateur,
+		ctx.payload.generateurs,
+		{
+			...ctx,
+			path: [...ctx.path, "reference_generateur"],
+		},
+	);
+
+	if (!generateur) return z.NEVER;
 
 	if (!isGenerateurChauffage(generateur)) {
-		addIssue({
-			issues,
-			code: ISSUE_CODES.UNPROCESSABLE,
-			path: [...path, "reference_generateur"],
-			message: "Le générateur référencé doit être un générateur de chauffage",
+		ctx.addIssue({
+			code: "custom",
+			path: [...ctx.path, "reference_generateur"],
+			message: "générateur référencé sans usage chauffage",
 		});
-		throw new ParseError();
+		return z.NEVER;
 	}
 
 	// Système divisé
 	if (!val.reseau) {
 		if (!isGenerateurChauffageDivise(generateur)) {
-			addIssue({
-				issues,
-				code: ISSUE_CODES.UNPROCESSABLE,
-				path: [...path, "reference_generateur"],
-				message:
-					"Le générateur référencé par le système divisé n'est pas un générateur de chauffage divisé",
+			ctx.addIssue({
+				code: "custom",
+				path: [...ctx.path, "reference_generateur"],
+				message: "générateur référencé incompatible avec un système divisé",
 			});
-			throw new ParseError();
+			return z.NEVER;
 		}
 
 		return { ...val, generateur, reseau: null };
@@ -324,54 +435,46 @@ export const parseSysteme = (
 	switch (reseau.type_distribution) {
 		case TypeDistribution.aeraulique: {
 			if (!isGenerateurChauffageAerothermique(generateur)) {
-				addIssue({
-					issues,
-					code: ISSUE_CODES.UNPROCESSABLE,
-					path: [...path, "reference_generateur"],
+				ctx.addIssue({
+					code: "custom",
+					path: [...ctx.path, "reference_generateur"],
 					message:
-						"Le générateur référencé par le système aéraulique n'est pas un générateur de chauffage aéraulique",
+						"générateur référencé incompatible avec un système aéraulique",
 				});
-				throw new ParseError();
+				return z.NEVER;
 			}
 			return { ...val, generateur, reseau: { ...reseau } };
 		}
 
 		case TypeDistribution.hydraulique: {
 			if (!isGenerateurChauffageHydraulique(generateur)) {
-				addIssue({
-					issues,
-					code: ISSUE_CODES.UNPROCESSABLE,
-					path: [...path, "reference_generateur"],
+				ctx.addIssue({
+					code: "custom",
+					path: [...ctx.path, "reference_generateur"],
 					message:
-						"Le générateur référencé par le système hydraulique n'est pas un générateur de chauffage hydraulique",
+						"générateur référencé incompatible avec un système hydraulique",
 				});
-				throw new ParseError();
+				return z.NEVER;
 			}
-			const references = new Set<string>();
-			reseau.emissions.forEach((emission, index) => {
-				if (references.has(emission.reference_emetteur)) {
-					addIssue({
-						issues,
-						code: ISSUE_CODES.UNPROCESSABLE,
-						path: [...path, "reseau", "emissions", index, "reference_emetteur"],
-						message: "L'émetteur est déjà référencé par le réseau",
-					});
-				}
-				references.add(emission.reference_emetteur);
+
+			checkUniqueItems(reseau.emissions, (item) => item.reference_emetteur, {
+				...ctx,
+				path: [...ctx.path, "reseau", "emissions"],
 			});
 
-			const emissions = parseAll(reseau.emissions, (emission, index) => ({
-				...emission,
-				emetteur: bind({
-					entities: emetteurs,
-					reference: emission.reference_emetteur,
-					issues,
-					path: [...path, "reseau", "emissions", index, "reference_emetteur"],
-					message: "L'émetteur référencé n'existe pas",
-				}),
-			}));
-
-			return { ...val, generateur, reseau: { ...reseau, emissions } };
+			return {
+				...val,
+				generateur,
+				reseau: {
+					...reseau,
+					emissions: reseau.emissions.map((emission, index) =>
+						parseEmission(emission, {
+							...ctx,
+							path: [...ctx.path, "reseau", "emissions", index],
+						}),
+					),
+				},
+			};
 		}
 	}
 };

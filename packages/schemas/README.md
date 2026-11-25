@@ -11,71 +11,78 @@ npm i @open-dpe-logement/schemas
 ## Usage
 
 ```ts
-import { parse, ValidationError } from "@open-dpe-logement/schemas";
+import { parseDiagnostic, ValidationError } from "@open-dpe-logement/schemas";
 
-const result = parse(data); // data: unknown
-
-if (result.success) {
-	console.log(result.data.batiment.type); // Diagnostic validé et normalisé
-} else if (result.error instanceof ValidationError) {
-	console.log(result.error.issues); // Issues de structure et de règles métier
+try {
+  const diagnostic = parseDiagnostic(data); // data: unknown
+  console.log(diagnostic.batiment.type); // Diagnostic validé et normalisé
+  } catch (error) {
+  if (error instanceof ValidationError) {
+    console.log(error.issues); // Issues de structure et de règles métier
+  } else {
+    throw error;
+  }
 }
 ```
 
-`parse` ne lève jamais d'exception sur une donnée invalide : le résultat est un `Result<Diagnostic>` (`@open-dpe-logement/common`).
+| Fonction              | Entrée       | Retour                                                    |
+| --------------------- | ------------ | --------------------------------------------------------- |
+| `parseDiagnostic`     | `unknown`    | `Diagnostic` : donnée validée, entités liées (normalisée) |
+| `parseDiagnosticDto`  | `unknown`    | `DiagnosticDto` : donnée validée, références non liées    |
+| `serializeDiagnostic` | `Diagnostic` | `DiagnosticDto` : donnée d'échange, sérialisable en JSON  |
+
+Les trois fonctions lèvent une `ValidationError` si la donnée n'est pas valide. `parseDiagnostic` et `parseDiagnosticDto` appliquent les mêmes contrôles.
 
 ### Sérialisation
 
 ```ts
-import {
-	parse,
-	serialize,
-	type DiagnosticData,
-} from "@open-dpe-logement/schemas";
+import { serializeDiagnostic, type DiagnosticDto } from "@open-dpe-logement/schemas";
 
-const data: DiagnosticData = serialize(diagnostic); // Diagnostic normalisé -> format d'échange
+const data: DiagnosticDto = serializeDiagnostic(diagnostic); // Diagnostic normalisé -> DTO
 const json = JSON.stringify(data);
 ```
 
-`serialize` est l'inverse de `parse` : les entités liées sont retirées, seules les références (`reference_xxx`) sont conservées. Le résultat est une donnée d'entrée valide de `parse`. `serialize` lève une `ZodError` si le diagnostic a été modifié et n'est plus valide.
+`serializeDiagnostic` est l'inverse de `parseDiagnostic` : les entités liées sont retirées, seules les références (`reference_xxx`) sont conservées. Le résultat est une donnée d'entrée valide de `parseDiagnostic`.
 
 ## Validation
 
 La validation s'effectue en deux temps :
 
-| Étape         | Contrôle                                                                 | Issues                                                       |
-| ------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| Structure     | Types, énumérations, bornes, champs requis                               | Issues Zod natives (`invalid_type`, `too_small`...)          |
-| Règles métier | Cohérence des années, unicité et existence des références, compatibilité | Issues `custom`, code métier dans `params.code` (ci-dessous) |
+| Étape         | Contrôle                                                                 |
+| ------------- | ------------------------------------------------------------------------ |
+| Structure     | Types, énumérations, bornes, champs requis                               |
+| Règles métier | Cohérence des années, unicité et existence des références, compatibilité |
 
-Les chemins des issues (`path`) partent de la racine de la donnée, pour les deux étapes. Les références sont uniques au sein de leur collection ; celles des systèmes, au sein de leur domaine (toutes installations confondues). Les règles métier ne sont évaluées que si la structure est valide. Elles sont alors toutes évaluées en une passe : chaque issue est remontée, même lorsque plusieurs domaines sont en erreur.
+Les règles d'une entité sont décrites par les annotations `@assert` de sa fonction `parseXxx`.
 
-| `params.code`   | Cas                                                                                          |
-| --------------- | -------------------------------------------------------------------------------------------- |
-| `NOT_FOUND`     | Référence inconnue (local non chauffé, paroi, mur, baie, générateur, émetteur)               |
-| `UNPROCESSABLE` | Règle métier non respectée (année incohérente, référence dupliquée, générateur incompatible) |
+| Cas                                   | Règles métier                                                                                                     |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Structure valide                      | Évaluées en une passe, sur tous les domaines                                                                      |
+| Type ou énumération invalide          | Non évaluées                                                                                                      |
+| Valeur hors bornes ou format invalide | Évaluées : une issue peut découler de la valeur invalide (ex. référence vide, donc non trouvée)                   |
+| Référence non trouvée                 | Les règles qui dépendent de l'entité référencée ne sont pas évaluées (ex. émetteurs d'un système sans générateur) |
 
-Les codes sont exportés par `ISSUE_CODES` (type `IssueCode`) :
+Les références sont uniques au sein de leur collection : celles des systèmes, au sein de leur installation.
 
-```ts
-import { ISSUE_CODES, ValidationError } from "@open-dpe-logement/schemas";
+### Erreurs
 
-const introuvables = error.issues.filter(
-	(issue) =>
-		issue.code === "custom" && issue.params?.code === ISSUE_CODES.NOT_FOUND,
-);
-```
+| `ValidationError` | Contenu                                                                                            |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| `issues`          | Liste `{ path, message }` : chemin depuis la racine de la donnée, pour les deux étapes, et message |
+| `cause`           | `ZodError` d'origine                                                                               |
+
+Le message d'une règle métier est en français et décrit le défaut constaté (ex. `référence non trouvée`). Celui d'une issue de structure est le message Zod natif. Les messages ne font pas partie du contrat public.
 
 ## Normalisation
 
-| Donnée              | Normalisation                                                                                                                 |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Références          | Espaces de bord retirés, minuscules, espaces internes multiples réduits à un seul                                             |
-| Références internes | Chaque `reference_xxx` est conservée et l'entité référencée est liée (ex. `position.local_non_chauffe`, `systeme.generateur`) |
-| Générateurs         | Tous les générateurs sont conservés, y compris ceux qu'aucun système ne référence                                             |
+| Donnée              | Normalisation                                                                                                                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Références          | Espaces de bord retirés, minuscules, espaces internes multiples réduits à un seul                                               |
+| Références internes | Chaque `reference_xxx` est conservée et l'entité référencée est liée (ex. `position.local_non_chauffe`, `systeme.generateur`)   |
+| Générateurs         | Tous les générateurs sont conservés, y compris ceux qu'aucun système ne référence                                               |
 | Parois déperditives | Discriminant `_kind` (`TypeParoi`) ajouté à chaque mur, plancher, baie et porte : union `enveloppe.paroi.Paroi`, gardes `isXxx` |
 
-Le discriminant `_kind` n'existe que dans le diagnostic normalisé : ignoré en entrée de `parse`, retiré par `serialize`.
+Le discriminant `_kind` n'existe que dans le diagnostic normalisé : ignoré en entrée de `parseDiagnostic`, retiré par `serializeDiagnostic`.
 
 Les entités liées sont partagées et non dupliquées : `pont_thermique.mur` est le même objet que l'élément de `enveloppe.murs`.
 
@@ -83,12 +90,12 @@ Les entités liées sont partagées et non dupliquées : `pont_thermique.mur` es
 
 L'API est namespacée par domaine, puis par entité. Chaque domaine expose les types de son entité racine (ex. `enveloppe.Enveloppe`) et un espace de noms par entité. Chaque entité regroupe :
 
-| Export         | Contenu                                                           |
-| -------------- | ----------------------------------------------------------------- |
-| Types          | Entité normalisée (`Mur`), variantes (`Maison`, `SystemeCentral`) |
-| Types `Schema` | Format d'entrée de l'entité, références non liées (`MurSchema`)   |
-| Gardes         | Fonctions `isXxx` de discrimination des variantes                 |
-| Énumérations   | Objet de valeurs homonyme de son type (`TypeBatiment`)            |
+| Export       | Contenu                                                           |
+| ------------ | ----------------------------------------------------------------- |
+| Types        | Entité normalisée (`Mur`), variantes (`Maison`, `SystemeCentral`) |
+| Types `Dto`  | Format d'échange de l'entité, références non liées (`MurDto`)     |
+| Gardes       | Fonctions `isXxx` de discrimination des variantes, métier et DTO  |
+| Énumérations | Objet de valeurs homonyme de son type (`TypeBatiment`)            |
 
 Une énumération est un objet métier pur, sans Zod : le même identifiant désigne la valeur (`TypeBatiment.maison`) et le type (`TypeBatiment`, union de ses valeurs).
 
@@ -100,9 +107,11 @@ const murs: enveloppe.mur.Mur[] = diagnostic.enveloppe.murs;
 const type: batiment.TypeBatiment = batiment.TypeBatiment.maison; // "maison"
 
 const centraux = diagnostic.chauffage.installations
-	.flatMap((installation) => installation.systemes)
-	.filter(chauffage.systeme.isSystemeCentral);
+  .flatMap((installation) => installation.systemes)
+  .filter(chauffage.systeme.isSystemeCentral);
 ```
+
+Une garde s'applique à l'entité normalisée comme à son DTO. Passée à `filter`, elle type une collection d'entités normalisées ; pour une collection de DTO, l'appeler dans une condition. Les gardes d'`enveloppe.paroi`, fondées sur `_kind`, ne s'appliquent qu'aux entités normalisées.
 
 | Domaine           | Entités                                                                                                                                                         |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -145,8 +154,3 @@ npm run build
 npm run check-types
 npm run test
 ```
-
-## Todo
-
-- [ ] Assert : référence unique pour toutes les entités
-- [ ] Assert : relation one to one bidirectionnelle

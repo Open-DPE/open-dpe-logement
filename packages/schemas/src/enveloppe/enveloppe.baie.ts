@@ -1,25 +1,31 @@
 import * as z from "zod";
-import { addIssue, bind, ISSUE_CODES, checkAnnee } from "../issues.js";
 import type { EnumValues, Override } from "../utils.js";
+
+import {
+	type Context,
+	checkAnnee,
+	checkEntityExists,
+	checkUniqueReferences,
+} from "../parser.js";
+
 import {
 	reference,
 	description,
 	inclinaison,
 	annee,
 } from "../common/common.js";
+import { parsePosition } from "./enveloppe.paroi.js";
 
-import { MasqueSchema } from "./enveloppe.masque.js";
+import { MasqueDto } from "./enveloppe.masque.js";
 
 import {
 	MateriauMenuiserie,
 	Orientation,
 	TypePose,
 	TypeVitrage,
-	PositionLocalNonChauffeSchema,
-	PositionAutresSchema,
+	PositionLocalNonChauffeDto,
+	PositionAutresDto,
 	type PositionLiee,
-	type ParoiContext,
-	parsePosition,
 	TypeParoi,
 } from "./enveloppe.paroi.common.js";
 
@@ -76,41 +82,41 @@ export const TypeSurvitrage = {
 
 export type TypeSurvitrage = EnumValues<typeof TypeSurvitrage>;
 
-const _PositionSchema = z.object({
+const PositionBaseDto = z.object({
 	surface: z.number().positive().meta({ title: "Surface", unit: "m²" }),
 	type_pose: z.enum(TypePose).meta({ title: "Type de pose" }),
 	reference_baie: reference.nullable().meta({ title: "Référence de la baie" }),
 	inclinaison,
 	orientation: z.enum(Orientation).meta({ title: "Orientation" }),
-	masques: z.array(MasqueSchema).meta({ title: "Masques" }),
+	masques: z.array(MasqueDto).meta({ title: "Masques" }),
 });
 
 // Deux axes indépendants : l'orientation (et son inclinaison) et la mitoyenneté.
-const PositionSchema = z.intersection(
+const PositionDto = z.intersection(
 	z.discriminatedUnion("orientation", [
-		_PositionSchema.extend({
+		PositionBaseDto.extend({
 			inclinaison: inclinaison.positive(),
-			orientation: _PositionSchema.shape.orientation.exclude([
+			orientation: PositionBaseDto.shape.orientation.exclude([
 				Orientation.horizontale,
 			]),
 		}),
-		_PositionSchema.extend({
+		PositionBaseDto.extend({
 			inclinaison: z.literal(0),
-			orientation: _PositionSchema.shape.orientation.extract([
+			orientation: PositionBaseDto.shape.orientation.extract([
 				Orientation.horizontale,
 			]),
 		}),
 	]),
 	z.discriminatedUnion("mitoyennete", [
-		PositionLocalNonChauffeSchema,
-		PositionAutresSchema,
+		PositionLocalNonChauffeDto,
+		PositionAutresDto,
 	]),
 );
 
-export type PositionSchema = z.infer<typeof PositionSchema>;
-export type Position = PositionLiee<PositionSchema>;
+export type PositionDto = z.infer<typeof PositionDto>;
+export type Position = PositionLiee<PositionDto>;
 
-const MenuiserieSchema = z.object({
+const MenuiserieDto = z.object({
 	materiau: z.enum(MateriauMenuiserie).nullable().meta({
 		title: "Matériau de la menuiserie",
 	}),
@@ -131,10 +137,10 @@ const MenuiserieSchema = z.object({
 		.meta({ title: "Présence d'un rupteur de pont thermique" }),
 });
 
-export type MenuiserieSchema = z.infer<typeof MenuiserieSchema>;
-export type Menuiserie = MenuiserieSchema;
+export type MenuiserieDto = z.infer<typeof MenuiserieDto>;
+export type Menuiserie = MenuiserieDto;
 
-const _VitrageSchema = z.object({
+const VitrageBaseDto = z.object({
 	type: z.enum(TypeVitrage).meta({ title: "Type de vitrage" }),
 	nature_lame: z
 		.enum(NatureLameAir)
@@ -147,31 +153,29 @@ const _VitrageSchema = z.object({
 		.meta({ title: "Épaisseur de la lame", unit: "mm" }),
 });
 
-const VitragePolycarbonateSchema = _VitrageSchema.pick({ type: true }).extend({
-	type: _VitrageSchema.shape.type.extract([TypeVitrage.polycarbonate]),
+const VitragePolycarbonateDto = VitrageBaseDto.pick({ type: true }).extend({
+	type: VitrageBaseDto.shape.type.extract([TypeVitrage.polycarbonate]),
 });
 
-export type VitragePolycarbonateSchema = z.infer<
-	typeof VitragePolycarbonateSchema
->;
-export type VitragePolycarbonate = VitragePolycarbonateSchema;
+export type VitragePolycarbonateDto = z.infer<typeof VitragePolycarbonateDto>;
+export type VitragePolycarbonate = VitragePolycarbonateDto;
 
-const VitrageBriqueVerreSchema = _VitrageSchema.pick({ type: true }).extend({
-	type: _VitrageSchema.shape.type.extract([TypeVitrage.brique_verre]),
+const VitrageBriqueVerreDto = VitrageBaseDto.pick({ type: true }).extend({
+	type: VitrageBaseDto.shape.type.extract([TypeVitrage.brique_verre]),
 });
 
-export type VitrageBriqueVerreSchema = z.infer<typeof VitrageBriqueVerreSchema>;
-export type VitrageBriqueVerre = VitrageBriqueVerreSchema;
+export type VitrageBriqueVerreDto = z.infer<typeof VitrageBriqueVerreDto>;
+export type VitrageBriqueVerre = VitrageBriqueVerreDto;
 
-const VitrageSimpleSchema = _VitrageSchema.pick({ type: true }).extend({
-	type: _VitrageSchema.shape.type.extract([TypeVitrage.simple_vitrage]),
+const VitrageSimpleDto = VitrageBaseDto.pick({ type: true }).extend({
+	type: VitrageBaseDto.shape.type.extract([TypeVitrage.simple_vitrage]),
 });
 
-export type VitrageSimpleSchema = z.infer<typeof VitrageSimpleSchema>;
-export type VitrageSimple = VitrageSimpleSchema;
+export type VitrageSimpleDto = z.infer<typeof VitrageSimpleDto>;
+export type VitrageSimple = VitrageSimpleDto;
 
-const VitrageComplexeSchema = _VitrageSchema.extend({
-	type: _VitrageSchema.shape.type.extract([
+const VitrageComplexeDto = VitrageBaseDto.extend({
+	type: VitrageBaseDto.shape.type.extract([
 		TypeVitrage.double_vitrage,
 		TypeVitrage.double_vitrage_fe,
 		TypeVitrage.triple_vitrage,
@@ -179,27 +183,27 @@ const VitrageComplexeSchema = _VitrageSchema.extend({
 	]),
 });
 
-export type VitrageComplexeSchema = z.infer<typeof VitrageComplexeSchema>;
-export type VitrageComplexe = VitrageComplexeSchema;
+export type VitrageComplexeDto = z.infer<typeof VitrageComplexeDto>;
+export type VitrageComplexe = VitrageComplexeDto;
 
-const VitrageFenetreSchema = z.discriminatedUnion("type", [
-	VitrageSimpleSchema,
-	VitrageComplexeSchema,
+const VitrageFenetreDto = z.discriminatedUnion("type", [
+	VitrageSimpleDto,
+	VitrageComplexeDto,
 ]);
 
-export type VitrageFenetreSchema = z.infer<typeof VitrageFenetreSchema>;
-export type VitrageFenetre = VitrageFenetreSchema;
+export type VitrageFenetreDto = z.infer<typeof VitrageFenetreDto>;
+export type VitrageFenetre = VitrageFenetreDto;
 
-const VitrageSchema = z.discriminatedUnion("type", [
-	VitragePolycarbonateSchema,
-	VitrageBriqueVerreSchema,
-	VitrageFenetreSchema,
+const VitrageDto = z.discriminatedUnion("type", [
+	VitragePolycarbonateDto,
+	VitrageBriqueVerreDto,
+	VitrageFenetreDto,
 ]);
 
-export type VitrageSchema = z.infer<typeof VitrageSchema>;
-export type Vitrage = VitrageSchema;
+export type VitrageDto = z.infer<typeof VitrageDto>;
+export type Vitrage = VitrageDto;
 
-const SurvitrageSchema = z.object({
+const SurvitrageDto = z.object({
 	type: z.enum(TypeSurvitrage).meta({ title: "Type de survitrage" }),
 	epaisseur_lame: z
 		.number()
@@ -208,10 +212,10 @@ const SurvitrageSchema = z.object({
 		.meta({ title: "Épaisseur du survitrage", unit: "mm" }),
 });
 
-export type SurvitrageSchema = z.infer<typeof SurvitrageSchema>;
-export type Survitrage = SurvitrageSchema;
+export type SurvitrageDto = z.infer<typeof SurvitrageDto>;
+export type Survitrage = SurvitrageDto;
 
-const _BaieSchema = z.object({
+const BaieBaseDto = z.object({
 	reference,
 	description,
 	type: z.enum(TypeBaie).meta({ title: "Type de baie" }),
@@ -239,144 +243,157 @@ const _BaieSchema = z.object({
 		.lte(1)
 		.nullable()
 		.meta({ title: "Facteur d'ensoleillement solaire connu et justifié" }),
-	position: PositionSchema.meta({ title: "Position" }),
-	vitrage: VitrageSchema.meta({ title: "Vitrage" }),
-	menuiserie: MenuiserieSchema.meta({ title: "Menuiserie" }),
-	survitrage: SurvitrageSchema.nullable().meta({ title: "Survitrage" }),
+	position: PositionDto.meta({ title: "Position" }),
+	vitrage: VitrageDto.meta({ title: "Vitrage" }),
+	menuiserie: MenuiserieDto.meta({ title: "Menuiserie" }),
+	survitrage: SurvitrageDto.nullable().meta({ title: "Survitrage" }),
 });
 
-const BriqueVerreSchema = _BaieSchema.omit({ menuiserie: true }).extend({
-	type: _BaieSchema.shape.type.extract([
+const BriqueVerreDto = BaieBaseDto.omit({ menuiserie: true }).extend({
+	type: BaieBaseDto.shape.type.extract([
 		TypeBaie.brique_verre_pleine,
 		TypeBaie.brique_verre_creuse,
 	]),
-	vitrage: VitrageBriqueVerreSchema,
+	vitrage: VitrageBriqueVerreDto,
 });
 
-export type BriqueVerreSchema = z.infer<typeof BriqueVerreSchema>;
-export type BriqueVerre = Override<
-	BriqueVerreSchema,
-	{ position: Position }
-> & {
+export type BriqueVerreDto = z.infer<typeof BriqueVerreDto>;
+export type BriqueVerre = Override<BriqueVerreDto, { position: Position }> & {
 	_kind: typeof TypeParoi.baie;
 };
 
-const PolycarbonateSchema = _BaieSchema.omit({ menuiserie: true }).extend({
-	type: _BaieSchema.shape.type.extract([TypeBaie.polycarbonate]),
-	vitrage: VitragePolycarbonateSchema,
+const PolycarbonateDto = BaieBaseDto.omit({ menuiserie: true }).extend({
+	type: BaieBaseDto.shape.type.extract([TypeBaie.polycarbonate]),
+	vitrage: VitragePolycarbonateDto,
 });
 
-export type PolycarbonateSchema = z.infer<typeof PolycarbonateSchema>;
+export type PolycarbonateDto = z.infer<typeof PolycarbonateDto>;
 export type Polycarbonate = Override<
-	PolycarbonateSchema,
+	PolycarbonateDto,
 	{ position: Position }
 > & {
 	_kind: typeof TypeParoi.baie;
 };
 
-const FenetreSchema = _BaieSchema.extend({
-	type: _BaieSchema.shape.type.extract([
+const FenetreDto = BaieBaseDto.extend({
+	type: BaieBaseDto.shape.type.extract([
 		TypeBaie.fenetre_battante,
 		TypeBaie.fenetre_coulissante,
 		TypeBaie.porte_fenetre_coulissante,
 		TypeBaie.porte_fenetre_battante,
 	]),
-	vitrage: VitrageFenetreSchema,
+	vitrage: VitrageFenetreDto,
 });
 
-export type FenetreSchema = z.infer<typeof FenetreSchema>;
-export type Fenetre = Override<FenetreSchema, { position: Position }> & {
+export type FenetreDto = z.infer<typeof FenetreDto>;
+export type Fenetre = Override<FenetreDto, { position: Position }> & {
 	_kind: typeof TypeParoi.baie;
 };
 
-export const BaieSchema = z
-	.discriminatedUnion("type", [
-		BriqueVerreSchema,
-		PolycarbonateSchema,
-		FenetreSchema,
-	])
+export const BaieDto = z
+	.discriminatedUnion("type", [BriqueVerreDto, PolycarbonateDto, FenetreDto])
 	.meta({ title: "Baie" });
 
-export type BaieSchema = z.infer<typeof BaieSchema>;
+export type BaieDto = z.infer<typeof BaieDto>;
 export type Baie = BriqueVerre | Polycarbonate | Fenetre;
 
-export const isBriqueVerre = (value: Baie): value is BriqueVerre =>
-	value.type === TypeBaie.brique_verre_pleine ||
-	value.type === TypeBaie.brique_verre_creuse;
+export function isBriqueVerre(value: BaieDto): value is BriqueVerreDto;
+export function isBriqueVerre(value: Baie): value is BriqueVerre;
+export function isBriqueVerre(
+	value: Baie | BaieDto,
+): value is BriqueVerre | BriqueVerreDto {
+	return (
+		value.type === TypeBaie.brique_verre_pleine ||
+		value.type === TypeBaie.brique_verre_creuse
+	);
+}
 
-export const isPolycarbonate = (value: Baie): value is Polycarbonate =>
-	value.type === TypeBaie.polycarbonate;
+export function isPolycarbonate(value: BaieDto): value is PolycarbonateDto;
+export function isPolycarbonate(value: Baie): value is Polycarbonate;
+export function isPolycarbonate(
+	value: Baie | BaieDto,
+): value is Polycarbonate | PolycarbonateDto {
+	return value.type === TypeBaie.polycarbonate;
+}
 
-export const isFenetre = (value: Baie): value is Fenetre =>
-	value.type === TypeBaie.fenetre_battante ||
-	value.type === TypeBaie.fenetre_coulissante ||
-	value.type === TypeBaie.porte_fenetre_coulissante ||
-	value.type === TypeBaie.porte_fenetre_battante;
+export function isFenetre(value: BaieDto): value is FenetreDto;
+export function isFenetre(value: Baie): value is Fenetre;
+export function isFenetre(
+	value: Baie | BaieDto,
+): value is Fenetre | FenetreDto {
+	return (
+		value.type === TypeBaie.fenetre_battante ||
+		value.type === TypeBaie.fenetre_coulissante ||
+		value.type === TypeBaie.porte_fenetre_coulissante ||
+		value.type === TypeBaie.porte_fenetre_battante
+	);
+}
 
-export const isVitrageComplexe = (value: Vitrage): value is VitrageComplexe =>
-	value.type === TypeVitrage.double_vitrage ||
-	value.type === TypeVitrage.double_vitrage_fe ||
-	value.type === TypeVitrage.triple_vitrage ||
-	value.type === TypeVitrage.triple_vitrage_fe;
+export function isVitrageComplexe(
+	value: VitrageDto,
+): value is VitrageComplexeDto;
+
+export function isVitrageComplexe(value: Vitrage): value is VitrageComplexe;
+
+export function isVitrageComplexe(
+	value: Vitrage | VitrageDto,
+): value is VitrageComplexe | VitrageComplexeDto {
+	return (
+		value.type === TypeVitrage.double_vitrage ||
+		value.type === TypeVitrage.double_vitrage_fe ||
+		value.type === TypeVitrage.triple_vitrage ||
+		value.type === TypeVitrage.triple_vitrage_fe
+	);
+}
 
 /**
- * Règles :
- * - L'année d'installation doit être supérieure ou égale à l'année de construction du bâtiment
- * - L'année d'installation doit être inférieure ou égale à l'année d'établissement du diagnostic
- * - La baie référencée (double fenêtre) doit correspondre à une autre baie déclarée
- * - La baie référencée (double fenêtre) doit référencer la baie en retour
- * - Le local non chauffé référencé doit correspondre à un local non chauffé déclaré
- *
- * @throws {ParseError}
+ * @assert références des masques uniques
+ * @assert année d'installation supérieure ou égale à l'année de construction du bâtiment
+ * @assert année d'installation inférieure ou égale à l'année de visite
+ * @assert référence de la baie pointe vers une autre baie existante
+ * @assert baie référencée avec référence en retour
  */
-export const parseBaie = (
-	val: BaieSchema,
-	ctx: ParoiContext & { baies: readonly BaieSchema[] },
-): Baie => {
-	const { baies, issues, path } = ctx;
+export const parseBaie = (val: BaieDto, ctx: Context): Baie => {
+	checkUniqueReferences(val.position.masques, {
+		...ctx,
+		path: [...ctx.path, "position", "masques"],
+	});
 
 	checkAnnee(val.annee_installation, {
 		...ctx,
-		path: [...path, "annee_installation"],
+		path: [...ctx.path, "annee_installation"],
 	});
 
-	// La baie liée (double fenêtre) n'est pas résolue dans le modèle, la relation
-	// étant réciproque : seules l'existence et la réciprocité sont contrôlées.
-	if (val.position.reference_baie !== null) {
-		const reference_path = [...path, "position", "reference_baie"];
+	if (val.position.reference_baie) {
+		const path = [...ctx.path, "position", "reference_baie"];
 
 		if (val.position.reference_baie === val.reference) {
-			addIssue({
-				issues,
-				code: ISSUE_CODES.UNPROCESSABLE,
-				path: reference_path,
-				message: "Une baie ne peut pas se référencer elle-même",
+			ctx.addIssue({
+				code: "custom",
+				path,
+				message: "baie référencée par elle-même",
 			});
 		} else {
-			const liee = bind({
-				entities: baies,
-				reference: val.position.reference_baie,
-				issues,
-				path: reference_path,
-				message: "La baie référencée n'existe pas",
-			});
-			if (liee.position.reference_baie !== val.reference) {
-				addIssue({
-					issues,
-					code: ISSUE_CODES.UNPROCESSABLE,
-					path: reference_path,
-					message: "La baie référencée doit référencer cette baie en retour",
+			const entity = checkEntityExists(
+				val.position.reference_baie,
+				ctx.payload.enveloppe.baies,
+				{ ...ctx, path },
+			);
+			if (entity && entity.position.reference_baie !== val.reference) {
+				ctx.addIssue({
+					code: "custom",
+					path,
+					message: "baie référencée sans référence en retour",
 				});
 			}
 		}
 	}
-
 	return {
 		...val,
 		_kind: TypeParoi.baie,
 		position: parsePosition(val.position, {
 			...ctx,
-			path: [...path, "position"],
+			path: [...ctx.path, "position"],
 		}),
 	};
 };

@@ -20,23 +20,23 @@ npm run test
 
 ```ts
 import { parseXML } from "@open-dpe-logement/ademe-parser";
-import { parse } from "@open-dpe-logement/ademe-models";
+import { parse } from "@open-dpe-logement/ademe-schemas";
 
 const xml = "<dpe>...</dpe>"; // ou <audit>...</audit>
 const data = parseXML(xml); // unknown : objet JS brut, non validé
-const result = parse("dpe", data); // Validation par ademe-models
+const result = parse("dpe", data); // Validation par ademe-schemas
 ```
 
-Le retour n'est pas typé : le contenu du XML n'est pas contrôlé, sa conformité relève de `@open-dpe-logement/ademe-models`.
+Le retour n'est pas typé : le contenu du XML n'est pas contrôlé, sa conformité relève de `@open-dpe-logement/ademe-schemas`.
 
 ## Erreurs
 
 Seule la syntaxe XML est contrôlée.
 
-| Cas                                                                          | Comportement                                                                  |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| XML mal formé : vide, tronqué, balise non fermée, texte hors racine          | Lève une `Error`, `message` au format `<motif>:<ligne>:<colonne>`             |
-| XML bien formé, contenu non conforme (racine vide, texte seul, autre racine) | Retourné sans contrôle (`null`, chaîne, objet) : à valider par `ademe-models` |
+| Cas                                                                          | Comportement                                                                   |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| XML mal formé : vide, tronqué, balise non fermée, texte hors racine          | Lève une `Error`, `message` au format `<motif>:<ligne>:<colonne>`              |
+| XML bien formé, contenu non conforme (racine vide, texte seul, autre racine) | Retourné sans contrôle (`null`, chaîne, objet) : à valider par `ademe-schemas` |
 
 ## Convention de normalisation
 

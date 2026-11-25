@@ -151,6 +151,8 @@
 		"build": "tsc -p tsconfig.json",
 		"prepack": "npm run build",
 		"check-types": "tsc --noEmit",
+		"format": "prettier --write . --ignore-path ../../.prettierignore",
+		"format:check": "prettier --check . --ignore-path ../../.prettierignore",
 		"test": "vitest run --passWithNoTests",
 		"coverage": "vitest run --coverage"
 	},
@@ -175,7 +177,6 @@
 		"vitest": "^4.1.6"
 	},
 	"dependencies": {
-		"@open-dpe-logement/utils": "^1.0.0",
 		"zod": "^4.5.4"
 	}
 }

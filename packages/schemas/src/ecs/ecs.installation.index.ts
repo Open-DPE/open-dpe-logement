@@ -1,7 +1,7 @@
 export {
 	UsageSolaire,
-	type InstallationSchema,
+	type InstallationDto,
 	type Installation,
-	type SolaireThermiqueSchema,
+	type SolaireThermiqueDto,
 	type SolaireThermique,
 } from "./ecs.installation.js";

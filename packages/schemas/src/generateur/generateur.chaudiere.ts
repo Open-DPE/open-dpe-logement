@@ -1,31 +1,29 @@
 import * as z from "zod";
-import type { Generateur } from "./generateur.js";
+import type { Generateur, GenerateurDto } from "./generateur.js";
 import {
 	TypeGenerateur,
-	TypeGenerateurSchema,
 	EnergieGenerateur,
-	EnergieGenerateurSchema,
-	PositionSchema,
-	SignaletiqueSchema,
-	StockageSchema,
-	GenerateurBaseSchema,
+	PositionDto,
+	SignaletiqueDto,
+	StockageDto,
+	GenerateurBaseDto,
 } from "./generateur.common.js";
 
-const ChaudiereBaseSchema = GenerateurBaseSchema.extend({
-	type: TypeGenerateurSchema.extract([
+const ChaudiereBaseDto = GenerateurBaseDto.extend({
+	type: GenerateurBaseDto.shape.type.extract([
 		TypeGenerateur.chaudiere,
 		TypeGenerateur.chaudiere_murale,
 	]),
-	position: PositionSchema.omit({ reseau_urbain_id: true }),
-	stockage: StockageSchema.omit({ ballon_vertical: true }).nullable(),
+	position: PositionDto.omit({ reseau_urbain_id: true }),
+	stockage: StockageDto.omit({ ballon_vertical: true }).nullable(),
 });
 
-export const ChaudiereGazSchema = ChaudiereBaseSchema.extend({
-	energie: EnergieGenerateurSchema.extract([
+export const ChaudiereGazDto = ChaudiereBaseDto.extend({
+	energie: GenerateurBaseDto.shape.energie.extract([
 		EnergieGenerateur.gaz_naturel,
 		EnergieGenerateur.gpl,
 	]),
-	signaletique: SignaletiqueSchema.pick({
+	signaletique: SignaletiqueDto.pick({
 		pn: true,
 		mode_combustion: true,
 		ventouse: true,
@@ -39,23 +37,25 @@ export const ChaudiereGazSchema = ChaudiereBaseSchema.extend({
 	}),
 }).meta({ title: "Chaudière gaz" });
 
-export type ChaudiereGazSchema = z.infer<typeof ChaudiereGazSchema>;
-export type ChaudiereGaz = ChaudiereGazSchema;
+export type ChaudiereGazDto = z.infer<typeof ChaudiereGazDto>;
+export type ChaudiereGaz = ChaudiereGazDto;
 
-export const ChaudiereFioulSchema = ChaudiereGazSchema.extend({
-	energie: EnergieGenerateurSchema.extract([EnergieGenerateur.fioul]),
+export const ChaudiereFioulDto = ChaudiereGazDto.extend({
+	energie: GenerateurBaseDto.shape.energie.extract([
+		EnergieGenerateur.fioul,
+	]),
 }).meta({ title: "Chaudière fioul" });
 
-export type ChaudiereFioulSchema = z.infer<typeof ChaudiereFioulSchema>;
-export type ChaudiereFioul = ChaudiereFioulSchema;
+export type ChaudiereFioulDto = z.infer<typeof ChaudiereFioulDto>;
+export type ChaudiereFioul = ChaudiereFioulDto;
 
-export const ChaudiereBoisSchema = ChaudiereBaseSchema.extend({
-	energie: EnergieGenerateurSchema.extract([
+export const ChaudiereBoisDto = ChaudiereBaseDto.extend({
+	energie: GenerateurBaseDto.shape.energie.extract([
 		EnergieGenerateur.bois_buche,
 		EnergieGenerateur.bois_plaquette,
 		EnergieGenerateur.bois_granule,
 	]),
-	signaletique: SignaletiqueSchema.pick({
+	signaletique: SignaletiqueDto.pick({
 		pn: true,
 		mode_combustion: true,
 		ventouse: true,
@@ -67,75 +67,152 @@ export const ChaudiereBoisSchema = ChaudiereBaseSchema.extend({
 	}),
 }).meta({ title: "Chaudière bois" });
 
-export type ChaudiereBoisSchema = z.infer<typeof ChaudiereBoisSchema>;
-export type ChaudiereBois = ChaudiereBoisSchema;
+export type ChaudiereBoisDto = z.infer<typeof ChaudiereBoisDto>;
+export type ChaudiereBois = ChaudiereBoisDto;
 
-export const ChaudiereCharbonSchema = ChaudiereBoisSchema.extend({
-	energie: EnergieGenerateurSchema.extract([EnergieGenerateur.charbon]),
+export const ChaudiereCharbonDto = ChaudiereBoisDto.extend({
+	energie: GenerateurBaseDto.shape.energie.extract([
+		EnergieGenerateur.charbon,
+	]),
 }).meta({ title: "Chaudière charbon" });
 
-export type ChaudiereCharbonSchema = z.infer<typeof ChaudiereCharbonSchema>;
-export type ChaudiereCharbon = ChaudiereCharbonSchema;
+export type ChaudiereCharbonDto = z.infer<typeof ChaudiereCharbonDto>;
+export type ChaudiereCharbon = ChaudiereCharbonDto;
 
-export type ChaudiereCombustion =
-	ChaudiereGaz | ChaudiereFioul | ChaudiereBois | ChaudiereCharbon;
+export const ChaudiereCombustionDto = z
+	.discriminatedUnion("energie", [
+		ChaudiereGazDto,
+		ChaudiereFioulDto,
+		ChaudiereBoisDto,
+		ChaudiereCharbonDto,
+	])
+	.meta({ title: "Chaudière combustion" });
 
-export const ChaudiereElectriqueSchema = ChaudiereBaseSchema.extend({
-	energie: EnergieGenerateurSchema.extract([EnergieGenerateur.electricite]),
-	signaletique: SignaletiqueSchema.pick({ pn: true }),
+export type ChaudiereCombustionDto = z.infer<typeof ChaudiereCombustionDto>;
+export type ChaudiereCombustion = ChaudiereCombustionDto;
+
+export const ChaudiereElectriqueDto = ChaudiereBaseDto.extend({
+	energie: GenerateurBaseDto.shape.energie.extract([
+		EnergieGenerateur.electricite,
+	]),
+	signaletique: SignaletiqueDto.pick({ pn: true }),
 }).meta({ title: "Chaudière électrique" });
 
-export type ChaudiereElectriqueSchema = z.infer<
-	typeof ChaudiereElectriqueSchema
->;
+export type ChaudiereElectriqueDto = z.infer<typeof ChaudiereElectriqueDto>;
 
-export type ChaudiereElectrique = ChaudiereElectriqueSchema;
+export type ChaudiereElectrique = ChaudiereElectriqueDto;
 
-export const ChaudiereSchema = z
+export const ChaudiereDto = z
 	.discriminatedUnion("energie", [
-		ChaudiereGazSchema,
-		ChaudiereFioulSchema,
-		ChaudiereBoisSchema,
-		ChaudiereCharbonSchema,
-		ChaudiereElectriqueSchema,
+		ChaudiereGazDto,
+		ChaudiereFioulDto,
+		ChaudiereBoisDto,
+		ChaudiereCharbonDto,
+		ChaudiereElectriqueDto,
 	])
 	.meta({ title: "Chaudière" });
 
-export type ChaudiereSchema = z.infer<typeof ChaudiereSchema>;
-export type Chaudiere = ChaudiereSchema;
+export type ChaudiereDto = z.infer<typeof ChaudiereDto>;
+export type Chaudiere = ChaudiereDto;
 
-export const isChaudiere = (value: Generateur): value is Chaudiere =>
-	value.type === TypeGenerateur.chaudiere ||
-	value.type === TypeGenerateur.chaudiere_murale;
+export function isChaudiere(value: GenerateurDto): value is ChaudiereDto;
+export function isChaudiere(value: Generateur): value is Chaudiere;
+export function isChaudiere(
+	value: Generateur | GenerateurDto,
+): value is Chaudiere | ChaudiereDto {
+	return (
+		value.type === TypeGenerateur.chaudiere ||
+		value.type === TypeGenerateur.chaudiere_murale
+	);
+}
 
-export const isChaudiereCombustion = (
+export function isChaudiereCombustion(
+	value: GenerateurDto,
+): value is ChaudiereCombustionDto;
+
+export function isChaudiereCombustion(
 	value: Generateur,
-): value is ChaudiereCombustion =>
-	isChaudiereGaz(value) ||
-	isChaudiereFioul(value) ||
-	isChaudiereBois(value) ||
-	isChaudiereCharbon(value);
+): value is ChaudiereCombustion;
 
-export const isChaudiereGaz = (value: Generateur): value is ChaudiereGaz =>
-	isChaudiere(value) &&
-	(value.energie === EnergieGenerateur.gaz_naturel ||
-		value.energie === EnergieGenerateur.gpl);
+export function isChaudiereCombustion(
+	value: Generateur | GenerateurDto,
+): value is ChaudiereCombustion | ChaudiereCombustionDto {
+	return (
+		isChaudiereGaz(value) ||
+		isChaudiereFioul(value) ||
+		isChaudiereBois(value) ||
+		isChaudiereCharbon(value)
+	);
+}
 
-export const isChaudiereFioul = (value: Generateur): value is ChaudiereFioul =>
-	isChaudiere(value) && value.energie === EnergieGenerateur.fioul;
+export function isChaudiereGaz(value: GenerateurDto): value is ChaudiereGazDto;
+export function isChaudiereGaz(value: Generateur): value is ChaudiereGaz;
+export function isChaudiereGaz(
+	value: Generateur | GenerateurDto,
+): value is ChaudiereGaz | ChaudiereGazDto {
+	return (
+		isChaudiere(value) &&
+		(value.energie === EnergieGenerateur.gaz_naturel ||
+			value.energie === EnergieGenerateur.gpl)
+	);
+}
 
-export const isChaudiereBois = (value: Generateur): value is ChaudiereBois =>
-	isChaudiere(value) &&
-	(value.energie === EnergieGenerateur.bois_buche ||
-		value.energie === EnergieGenerateur.bois_granule ||
-		value.energie === EnergieGenerateur.bois_plaquette);
+export function isChaudiereFioul(
+	value: GenerateurDto,
+): value is ChaudiereFioulDto;
 
-export const isChaudiereCharbon = (
+export function isChaudiereFioul(value: Generateur): value is ChaudiereFioul;
+
+export function isChaudiereFioul(
+	value: Generateur | GenerateurDto,
+): value is ChaudiereFioul | ChaudiereFioulDto {
+	return isChaudiere(value) && value.energie === EnergieGenerateur.fioul;
+}
+
+export function isChaudiereBois(
+	value: GenerateurDto,
+): value is ChaudiereBoisDto;
+
+export function isChaudiereBois(value: Generateur): value is ChaudiereBois;
+
+export function isChaudiereBois(
+	value: Generateur | GenerateurDto,
+): value is ChaudiereBois | ChaudiereBoisDto {
+	return (
+		isChaudiere(value) &&
+		(value.energie === EnergieGenerateur.bois_buche ||
+			value.energie === EnergieGenerateur.bois_granule ||
+			value.energie === EnergieGenerateur.bois_plaquette)
+	);
+}
+
+export function isChaudiereCharbon(
+	value: GenerateurDto,
+): value is ChaudiereCharbonDto;
+
+export function isChaudiereCharbon(
 	value: Generateur,
-): value is ChaudiereCharbon =>
-	isChaudiere(value) && value.energie === EnergieGenerateur.charbon;
+): value is ChaudiereCharbon;
 
-export const isChaudiereElectrique = (
+export function isChaudiereCharbon(
+	value: Generateur | GenerateurDto,
+): value is ChaudiereCharbon | ChaudiereCharbonDto {
+	return isChaudiere(value) && value.energie === EnergieGenerateur.charbon;
+}
+
+export function isChaudiereElectrique(
+	value: GenerateurDto,
+): value is ChaudiereElectriqueDto;
+
+export function isChaudiereElectrique(
 	value: Generateur,
-): value is ChaudiereElectrique =>
-	isChaudiere(value) && value.energie === EnergieGenerateur.electricite;
+): value is ChaudiereElectrique;
+
+export function isChaudiereElectrique(
+	value: Generateur | GenerateurDto,
+): value is ChaudiereElectrique | ChaudiereElectriqueDto {
+	return (
+		isChaudiere(value) &&
+		value.energie === EnergieGenerateur.electricite
+	);
+}

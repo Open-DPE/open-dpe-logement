@@ -1,26 +1,36 @@
 import * as z from "zod";
-import type { Generateur } from "./generateur.js";
+import type { Generateur, GenerateurDto } from "./generateur.js";
 import {
-	PositionSchema,
-	SignaletiqueSchema,
-	StockageSchema,
-	GenerateurBaseSchema,
+	PositionDto,
+	SignaletiqueDto,
+	StockageDto,
+	GenerateurBaseDto,
 } from "./generateur.common.js";
 
-export const GenerateurInconnuSchema = GenerateurBaseSchema.extend({
+export const GenerateurInconnuDto = GenerateurBaseDto.extend({
 	type: z.literal(null),
 	energie: z.literal(null),
-	position: PositionSchema.omit({ reseau_urbain_id: true }).extend({
-		generateur_collectif: z.literal(true).default(true),
-		position_volume_chauffe: z.literal(false).default(false),
+	position: PositionDto.omit({ reseau_urbain_id: true }).extend({
+		generateur_collectif: z.literal(true),
+		position_volume_chauffe: z.literal(false),
 	}),
-	signaletique: SignaletiqueSchema.pick({ pn: true }),
-	stockage: StockageSchema.omit({ ballon_vertical: true }).nullable(),
+	signaletique: SignaletiqueDto.pick({ pn: true }),
+	stockage: StockageDto.omit({ ballon_vertical: true }).nullable(),
 }).meta({ title: "Générateur inconnu" });
 
-export type GenerateurInconnuSchema = z.infer<typeof GenerateurInconnuSchema>;
-export type GenerateurInconnu = GenerateurInconnuSchema;
+export type GenerateurInconnuDto = z.infer<typeof GenerateurInconnuDto>;
+export type GenerateurInconnu = GenerateurInconnuDto;
 
-export const isGenerateurInconnu = (
+export function isGenerateurInconnu(
+	value: GenerateurDto,
+): value is GenerateurInconnuDto;
+
+export function isGenerateurInconnu(
 	value: Generateur,
-): value is GenerateurInconnu => value.type === null;
+): value is GenerateurInconnu;
+
+export function isGenerateurInconnu(
+	value: Generateur | GenerateurDto,
+): value is GenerateurInconnu | GenerateurInconnuDto {
+	return value.type === null;
+}

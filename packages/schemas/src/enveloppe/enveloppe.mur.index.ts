@@ -1,10 +1,10 @@
 export {
 	Materiau,
 	Doublage,
-	type PositionSchema,
+	type PositionDto,
 	type Position,
-	type ComposantSchema,
+	type ComposantDto,
 	type Composant,
-	type MurSchema,
+	type MurDto,
 	type Mur,
 } from "./enveloppe.mur.js";

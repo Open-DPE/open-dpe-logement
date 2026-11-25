@@ -1,6 +1,5 @@
 import * as z from "zod";
-
-import { type EnumValues } from "../utils.js";
+import type { EnumValues } from "../utils.js";
 
 export const Mois = {
 	janvier: "01",

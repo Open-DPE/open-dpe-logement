@@ -1,7 +1,7 @@
 export {
 	TypePlancherBas,
-	type PositionSchema,
+	type PositionDto,
 	type Position,
-	type PlancherBasSchema,
+	type PlancherBasDto,
 	type PlancherBas,
 } from "./enveloppe.plancher-bas.js";

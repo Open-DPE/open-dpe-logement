@@ -1,6 +1,6 @@
 import * as z from "zod";
 import type { EnumValues } from "../utils.js";
-import { reference, description, annee } from "../common/common.js";
+import { reference, description } from "../common/common.js";
 
 export const TypeVentilationNaturelle = {
 	ventilation_ouverture_fenetres: "ventilation_ouverture_fenetres",
@@ -15,16 +15,13 @@ export type TypeVentilationNaturelle = EnumValues<
 	typeof TypeVentilationNaturelle
 >;
 
-export const InstallationNaturelleSchema = z
+export const InstallationNaturelleDto = z
 	.object({
 		reference,
 		description,
 		type: z
 			.enum(TypeVentilationNaturelle)
 			.meta({ title: "Type de ventilation" }),
-		annee_installation: annee
-			.nullable()
-			.meta({ title: "Année d'installation" }),
 		surface: z
 			.number()
 			.positive()
@@ -32,8 +29,8 @@ export const InstallationNaturelleSchema = z
 	})
 	.meta({ title: "Installation naturelle" });
 
-export type InstallationNaturelleSchema = z.infer<
-	typeof InstallationNaturelleSchema
+export type InstallationNaturelleDto = z.infer<
+	typeof InstallationNaturelleDto
 >;
 
-export type InstallationNaturelle = InstallationNaturelleSchema;
+export type InstallationNaturelle = InstallationNaturelleDto;

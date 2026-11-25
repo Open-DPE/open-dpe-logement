@@ -1,26 +1,26 @@
 import * as z from "zod";
-import type { Generateur } from "./generateur.js";
+import type { Generateur, GenerateurDto } from "./generateur.js";
 import {
 	TypeGenerateur,
-	TypeGenerateurSchema,
 	EnergieGenerateur,
-	EnergieGenerateurSchema,
-	PositionSchema,
-	SignaletiqueSchema,
-	StockageSchema,
-	GenerateurBaseSchema,
+	PositionDto,
+	SignaletiqueDto,
+	StockageDto,
+	GenerateurBaseDto,
 } from "./generateur.common.js";
 
-export const PoeleBouilleurSchema = GenerateurBaseSchema.extend({
-	type: TypeGenerateurSchema.extract([TypeGenerateur.poele_bouilleur]),
-	energie: EnergieGenerateurSchema.extract([
+export const PoeleBouilleurDto = GenerateurBaseDto.extend({
+	type: GenerateurBaseDto.shape.type.extract([
+		TypeGenerateur.poele_bouilleur,
+	]),
+	energie: GenerateurBaseDto.shape.energie.extract([
 		EnergieGenerateur.bois_buche,
 		EnergieGenerateur.bois_plaquette,
 		EnergieGenerateur.bois_granule,
 	]),
-	position: PositionSchema.omit({ reseau_urbain_id: true }),
-	stockage: StockageSchema.omit({ ballon_vertical: true }).nullable(),
-	signaletique: SignaletiqueSchema.pick({
+	position: PositionDto.omit({ reseau_urbain_id: true }),
+	stockage: StockageDto.omit({ ballon_vertical: true }).nullable(),
+	signaletique: SignaletiqueDto.pick({
 		pn: true,
 		mode_combustion: true,
 		pveilleuse: true,
@@ -31,8 +31,17 @@ export const PoeleBouilleurSchema = GenerateurBaseSchema.extend({
 	}),
 }).meta({ title: "Poêle bouilleur" });
 
-export type PoeleBouilleurSchema = z.infer<typeof PoeleBouilleurSchema>;
-export type PoeleBouilleur = PoeleBouilleurSchema;
+export type PoeleBouilleurDto = z.infer<typeof PoeleBouilleurDto>;
+export type PoeleBouilleur = PoeleBouilleurDto;
 
-export const isPoeleBouilleur = (value: Generateur): value is PoeleBouilleur =>
-	value.type === TypeGenerateur.poele_bouilleur;
+export function isPoeleBouilleur(
+	value: GenerateurDto,
+): value is PoeleBouilleurDto;
+
+export function isPoeleBouilleur(value: Generateur): value is PoeleBouilleur;
+
+export function isPoeleBouilleur(
+	value: Generateur | GenerateurDto,
+): value is PoeleBouilleur | PoeleBouilleurDto {
+	return value.type === TypeGenerateur.poele_bouilleur;
+}

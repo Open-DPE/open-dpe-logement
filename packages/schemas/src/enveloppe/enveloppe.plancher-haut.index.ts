@@ -1,8 +1,8 @@
 export {
 	Configuration,
 	TypePlancherHaut,
-	type PositionSchema,
+	type PositionDto,
 	type Position,
-	type PlancherHautSchema,
+	type PlancherHautDto,
 	type PlancherHaut,
 } from "./enveloppe.plancher-haut.js";

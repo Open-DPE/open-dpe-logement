@@ -132,8 +132,6 @@ Chaque énumération de `@open-dpe-logement/schemas` a un `name` (exhaustivité 
 | `generateur.BienergieGenerateur`                    | `energie`                                       |
 | `generateur.EnergieGenerateur`                      | `energie`                                       |
 | `generateur.Label`                                  | `generateur:label`                              |
-| `generateur.LabelChauffage`                         | `generateur:label`                              |
-| `generateur.LabelEcs`                               | `generateur:label`                              |
 | `generateur.ModeCombustion`                         | `generateur:mode-combustion`                    |
 | `generateur.TypeGenerateur`                         | `generateur:type`                               |
 | `generateur.TypeGenerateurChauffage`                | `generateur:type`                               |

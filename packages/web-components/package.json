@@ -17,6 +17,8 @@
     "build": "tsc -p tsconfig.json",
     "prepack": "npm run build",
     "check-types": "tsc --noEmit",
+    "format": "prettier --write . --ignore-path ../../.prettierignore",
+    "format:check": "prettier --check . --ignore-path ../../.prettierignore",
     "test": "vitest run --passWithNoTests"
   },
   "keywords": [

@@ -1,7 +1,7 @@
 export type {
-	DiagnosticSchema,
+	DiagnosticDto,
 	Diagnostic,
-	LogementSchema,
+	LogementDto,
 } from "./diagnostic.js";
 
 export { Methode, Etiquette } from "./diagnostic.js";

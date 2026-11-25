@@ -1,1 +1,1 @@
-export type { NiveauSchema, Niveau } from "./enveloppe.niveau.js";
+export type { NiveauDto, Niveau } from "./enveloppe.niveau.js";

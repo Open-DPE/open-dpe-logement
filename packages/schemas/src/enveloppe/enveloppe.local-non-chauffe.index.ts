@@ -1,8 +1,8 @@
 export {
 	TypeLocalNonChauffe,
-	type LocalNonChauffeSchema,
-	type EspaceTamponSolariseSchema,
-	type AutreLocalNonChauffeSchema,
+	type LocalNonChauffeDto,
+	type EspaceTamponSolariseDto,
+	type AutreLocalNonChauffeDto,
 	type LocalNonChauffe,
 	type EspaceTamponSolarise,
 	type AutreLocalNonChauffe,

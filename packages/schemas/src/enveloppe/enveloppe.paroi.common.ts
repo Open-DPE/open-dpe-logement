@@ -1,6 +1,4 @@
 import * as z from "zod";
-import { bind, checkAnnee } from "../issues.js";
-import type { Context } from "../context.js";
 import type { EnumValues } from "../utils.js";
 import { reference, annee } from "../common/common.js";
 import type { LocalNonChauffe } from "./enveloppe.local-non-chauffe.js";
@@ -87,21 +85,21 @@ export const TypeVitrage = {
 
 export type TypeVitrage = EnumValues<typeof TypeVitrage>;
 
-const IsolationAbsenteSchema = z.object({
+const IsolationAbsenteDto = z.object({
 	etat: z.literal(false).meta({ title: "État de l'isolation" }),
 });
 
-export type IsolationAbsenteSchema = z.infer<typeof IsolationAbsenteSchema>;
-export type IsolationAbsente = IsolationAbsenteSchema;
+export type IsolationAbsenteDto = z.infer<typeof IsolationAbsenteDto>;
+export type IsolationAbsente = IsolationAbsenteDto;
 
-const IsolationInconnueSchema = z.object({
+const IsolationInconnueDto = z.object({
 	etat: z.null().meta({ title: "État de l'isolation" }),
 });
 
-export type IsolationInconnueSchema = z.infer<typeof IsolationInconnueSchema>;
-export type IsolationInconnue = IsolationInconnueSchema;
+export type IsolationInconnueDto = z.infer<typeof IsolationInconnueDto>;
+export type IsolationInconnue = IsolationInconnueDto;
 
-const IsolationConnueSchema = z.object({
+const IsolationConnueDto = z.object({
 	etat: z.literal(true).meta({ title: "État de l'isolation" }),
 	type: z.enum(TypeIsolation).nullable().meta({ title: "Type d'isolation" }),
 	annee_installation: annee.nullable().meta({ title: "Année d'installation" }),
@@ -117,19 +115,19 @@ const IsolationConnueSchema = z.object({
 		.meta({ title: "Résistance thermique connu et justifié", unit: "m².K/W" }),
 });
 
-export type IsolationConnueSchema = z.infer<typeof IsolationConnueSchema>;
-export type IsolationConnue = IsolationConnueSchema;
+export type IsolationConnueDto = z.infer<typeof IsolationConnueDto>;
+export type IsolationConnue = IsolationConnueDto;
 
-export const IsolationSchema = z.discriminatedUnion("etat", [
-	IsolationAbsenteSchema,
-	IsolationInconnueSchema,
-	IsolationConnueSchema,
+export const IsolationDto = z.discriminatedUnion("etat", [
+	IsolationAbsenteDto,
+	IsolationInconnueDto,
+	IsolationConnueDto,
 ]);
 
-export type IsolationSchema = z.infer<typeof IsolationSchema>;
-export type Isolation = IsolationSchema;
+export type IsolationDto = z.infer<typeof IsolationDto>;
+export type Isolation = IsolationDto;
 
-export const PositionLocalNonChauffeSchema = z.object({
+export const PositionLocalNonChauffeDto = z.object({
 	mitoyennete: z
 		.enum(Mitoyennete)
 		.extract([Mitoyennete.local_non_chauffe])
@@ -141,11 +139,11 @@ export const PositionLocalNonChauffeSchema = z.object({
 	}),
 });
 
-export type PositionLocalNonChauffeSchema = z.infer<
-	typeof PositionLocalNonChauffeSchema
+export type PositionLocalNonChauffeDto = z.infer<
+	typeof PositionLocalNonChauffeDto
 >;
 
-export const PositionAutresSchema = z.object({
+export const PositionAutresDto = z.object({
 	mitoyennete: z
 		.enum(Mitoyennete)
 		.exclude([Mitoyennete.local_non_chauffe])
@@ -155,91 +153,11 @@ export const PositionAutresSchema = z.object({
 	reference_local_non_chauffe: z.null(),
 });
 
-export type PositionAutresSchema = z.infer<typeof PositionAutresSchema>;
+export type PositionAutresDto = z.infer<typeof PositionAutresDto>;
+export type PositionDto = PositionLocalNonChauffeDto | PositionAutresDto;
 
-export type PositionSchema =
-	PositionLocalNonChauffeSchema | PositionAutresSchema;
-
-export type PositionLiee<P extends PositionSchema> = P extends {
+export type PositionLiee<P extends PositionDto> = P extends {
 	reference_local_non_chauffe: string;
 }
 	? P & { local_non_chauffe: LocalNonChauffe }
 	: P & { local_non_chauffe: null };
-
-/**
- * Contexte de normalisation des parois : locaux non chauffés déjà normalisés.
- */
-export type ParoiContext = Context & {
-	locaux_non_chauffes: readonly LocalNonChauffe[];
-};
-
-/**
- * Règles :
- * - Le local non chauffé référencé doit correspondre à un local non chauffé déclaré.
- *
- * @throws {ParseError}
- */
-export const parsePosition = <P extends PositionSchema>(
-	val: P,
-	ctx: ParoiContext,
-): PositionLiee<P> => {
-	const { locaux_non_chauffes, issues, path } = ctx;
-
-	// Assertions : TypeScript ne résout pas un type conditionnel sur un `P` générique.
-	if (val.reference_local_non_chauffe === null)
-		return { ...val, local_non_chauffe: null } as PositionLiee<P>;
-
-	const local_non_chauffe = bind({
-		entities: locaux_non_chauffes,
-		reference: val.reference_local_non_chauffe,
-		issues,
-		path: [...path, "reference_local_non_chauffe"],
-		message: "Le local non chauffé référencé n'existe pas",
-	});
-
-	return { ...val, local_non_chauffe } as PositionLiee<P>;
-};
-
-/**
- * Règles :
- * - L'année de construction est comprise entre l'année de construction du bâtiment et l'année de la visite
- * - L'année de rénovation est comprise entre l'année de construction (bâtiment et paroi) et l'année de la visite
- * - L'année d'installation de l'isolation est comprise entre l'année de construction (bâtiment et paroi) ou de rénovation de la paroi, et l'année de la visite
- *
- * Chaque année n'est vérifiée qu'une fois, contre sa borne inférieure la plus
- * contraignante, pour ne jamais dupliquer une issue.
- */
-export const checkAnneesParoi = (
-	val: {
-		annee_construction: number | null;
-		annee_renovation: number | null;
-		isolation: IsolationSchema;
-	},
-	ctx: Context,
-): void => {
-	const { path } = ctx;
-	const construction = Math.max(
-		ctx.annee_construction,
-		val.annee_construction ?? 0,
-	);
-	const renovation = Math.max(construction, val.annee_renovation ?? 0);
-
-	checkAnnee(val.annee_construction, {
-		...ctx,
-		path: [...path, "annee_construction"],
-	});
-
-	checkAnnee(val.annee_renovation, {
-		...ctx,
-		path: [...path, "annee_renovation"],
-		annee_construction: construction,
-	});
-
-	if (val.isolation.etat && val.isolation.type) {
-		checkAnnee(val.isolation.annee_installation, {
-			...ctx,
-			path: [...path, "isolation", "annee_installation"],
-			annee_construction: renovation,
-		});
-	}
-};

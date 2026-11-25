@@ -1,34 +1,28 @@
 import * as z from "zod";
-import type { Context } from "../context.js";
-import { checkReferences } from "../issues.js";
-import { PanneauPhotovoltaiqueSchema } from "./production.panneau-photovoltaique.js";
+import { type Context, checkUniqueReferences } from "../parser.js";
+import { PanneauPhotovoltaiqueDto } from "./production.panneau-photovoltaique.js";
 
-export const ProductionSchema = z
+export const ProductionDto = z
 	.object({
 		panneaux_photovoltaiques: z
-			.array(PanneauPhotovoltaiqueSchema)
+			.array(PanneauPhotovoltaiqueDto)
 			.meta({ title: "Panneaux photovoltaïques" }),
 	})
 	.meta({ title: "Production" });
 
-export type ProductionSchema = z.infer<typeof ProductionSchema>;
-
-export type Production = ProductionSchema;
+export type ProductionDto = z.infer<typeof ProductionDto>;
+export type Production = ProductionDto;
 
 /**
- * Règles :
- * - Unicité des références des panneaux photovoltaïques
+ * @assert références des panneaux photovoltaïques uniques
  */
 export const parseProduction = (
-	val: ProductionSchema,
+	val: ProductionDto,
 	ctx: Context,
 ): Production => {
-	const { issues, path } = ctx;
-
-	checkReferences({
-		entities: val.panneaux_photovoltaiques,
-		issues,
-		path: [...path, "panneaux_photovoltaiques"],
+	checkUniqueReferences(val.panneaux_photovoltaiques, {
+		...ctx,
+		path: [...ctx.path, "panneaux_photovoltaiques"],
 	});
 
 	return val;

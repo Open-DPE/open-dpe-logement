@@ -1,5 +1,5 @@
 export {
-	type EnveloppeSchema,
+	type EnveloppeDto,
 	type Enveloppe,
 	ConfortEte,
 	Inertie,

@@ -1,17 +1,16 @@
 import * as z from "zod";
+import type { Context } from "../parser.js";
 import type { EnumValues, Override } from "../utils.js";
 import { reference, description, annee } from "../common/common.js";
+import { parseParoiOpaque, parsePosition } from "./enveloppe.paroi.js";
 
 import {
 	Mitoyennete,
 	Inertie,
-	IsolationSchema,
-	PositionLocalNonChauffeSchema,
-	PositionAutresSchema,
+	IsolationDto,
+	PositionLocalNonChauffeDto,
+	PositionAutresDto,
 	type PositionLiee,
-	type ParoiContext,
-	parsePosition,
-	checkAnneesParoi,
 	TypeParoi,
 } from "./enveloppe.paroi.common.js";
 
@@ -31,16 +30,14 @@ export const TypePlancherBas = {
 	plancher_entrevous_isolant: "plancher_entrevous_isolant",
 } as const;
 
-export const TypePlancherBasSchema = z.enum(TypePlancherBas);
-
 export type TypePlancherBas = EnumValues<typeof TypePlancherBas>;
 
-const _PositionSchema = z.object({
+const PositionBaseDto = z.object({
 	surface: z.number().positive(),
 });
 
-const PositionTerrePleinSchema = PositionAutresSchema.extend({
-	..._PositionSchema.shape,
+const PositionTerrePleinDto = PositionAutresDto.extend({
+	...PositionBaseDto.shape,
 	mitoyennete: z
 		.enum(Mitoyennete)
 		.extract([
@@ -59,11 +56,11 @@ const PositionTerrePleinSchema = PositionAutresSchema.extend({
 		.meta({ title: "Périmètre du terre plein", unit: "m" }),
 });
 
-const PositionSchema = z.discriminatedUnion("mitoyennete", [
-	PositionTerrePleinSchema,
-	PositionLocalNonChauffeSchema.extend(_PositionSchema.shape),
-	PositionAutresSchema.extend({
-		..._PositionSchema.shape,
+const PositionDto = z.discriminatedUnion("mitoyennete", [
+	PositionTerrePleinDto,
+	PositionLocalNonChauffeDto.extend(PositionBaseDto.shape),
+	PositionAutresDto.extend({
+		...PositionBaseDto.shape,
 		mitoyennete: z
 			.enum(Mitoyennete)
 			.exclude([
@@ -76,14 +73,14 @@ const PositionSchema = z.discriminatedUnion("mitoyennete", [
 	}),
 ]);
 
-export type PositionSchema = z.infer<typeof PositionSchema>;
-export type Position = PositionLiee<PositionSchema>;
+export type PositionDto = z.infer<typeof PositionDto>;
+export type Position = PositionLiee<PositionDto>;
 
-export const PlancherBasSchema = z
+export const PlancherBasDto = z
 	.object({
 		reference,
 		description,
-		type: TypePlancherBasSchema.nullable(),
+		type: z.enum(TypePlancherBas).nullable().meta({ title: "Type" }),
 		inertie: z.enum(Inertie).nullable().meta({ title: "Inertie" }),
 		annee_construction: annee
 			.nullable()
@@ -97,37 +94,22 @@ export const PlancherBasSchema = z
 			title: "Coefficient de transmission thermique connu et justifié",
 			unit: "W/m².K",
 		}),
-		position: PositionSchema.meta({ title: "Position" }),
-		isolation: IsolationSchema.meta({ title: "Isolation" }),
+		position: PositionDto.meta({ title: "Position" }),
+		isolation: IsolationDto.meta({ title: "Isolation" }),
 	})
 	.meta({ title: "Plancher bas" });
 
-export type PlancherBasSchema = z.infer<typeof PlancherBasSchema>;
+export type PlancherBasDto = z.infer<typeof PlancherBasDto>;
 
-export type PlancherBas = Override<
-	PlancherBasSchema,
-	{ position: Position }
-> & {
+export type PlancherBas = Override<PlancherBasDto, { position: Position }> & {
 	_kind: typeof TypeParoi.plancher_bas;
 };
 
-/**
- * Règles :
- * - L'année de construction doit être supérieure ou égale à l'année de construction du bâtiment
- * - L'année de construction doit être inférieure ou égale à l'année d'établissement du diagnostic
- * - L'année de rénovation doit être supérieure ou égale à l'année de construction du plancher bas
- * - L'année de rénovation doit être inférieure ou égale à l'année d'établissement du diagnostic
- * - L'année d'installation de l'isolation doit être supérieure ou égale à l'année de construction du bâtiment et du plancher bas
- * - L'année d'installation de l'isolation doit être inférieure ou égale à l'année d'établissement du diagnostic
- * - Le local non chauffé référencé doit correspondre à un local non chauffé déclaré
- *
- * @throws {ParseError}
- */
 export const parsePlancherBas = (
-	val: PlancherBasSchema,
-	ctx: ParoiContext,
+	val: PlancherBasDto,
+	ctx: Context,
 ): PlancherBas => {
-	checkAnneesParoi(val, ctx);
+	parseParoiOpaque(val, ctx);
 
 	return {
 		...val,

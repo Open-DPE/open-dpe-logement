@@ -22,7 +22,7 @@ export const Position = {
 
 export type Position = EnumValues<typeof Position>;
 
-export const AppartementSchema = z
+export const AppartementDto = z
 	.object({
 		reference,
 		description,
@@ -39,6 +39,5 @@ export const AppartementSchema = z
 	})
 	.meta({ title: "Appartement" });
 
-export type AppartementSchema = z.infer<typeof AppartementSchema>;
-
-export type Appartement = AppartementSchema;
+export type AppartementDto = z.infer<typeof AppartementDto>;
+export type Appartement = AppartementDto;

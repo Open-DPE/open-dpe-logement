@@ -1,58 +1,42 @@
 import * as z from "zod";
-import type { Context } from "../context.js";
-import { checkNestedReferences, checkReferences, parseAll } from "../issues.js";
+import { type Context, checkUniqueReferences } from "../parser.js";
 import { type Override } from "../utils.js";
 
 import {
 	type Installation,
-	InstallationSchema,
+	InstallationDto,
 	parseInstallation,
 } from "./refroidissement.installation.js";
 
-export const RefroidissementSchema = z
+export const RefroidissementDto = z
 	.object({
-		installations: z.array(InstallationSchema).meta({ title: "Installations" }),
+		installations: z.array(InstallationDto).meta({ title: "Installations" }),
 	})
 	.meta({ title: "Refroidissement" });
 
-export type RefroidissementSchema = z.infer<typeof RefroidissementSchema>;
+export type RefroidissementDto = z.infer<typeof RefroidissementDto>;
 
 export type Refroidissement = Override<
-	RefroidissementSchema,
+	RefroidissementDto,
 	{ installations: Installation[] }
 >;
 
 /**
- * Règles :
- * - Unicité des références des installations et des systèmes
- *
- * @throws {ParseError}
+ * @assert références des installations uniques
  */
 export const parseRefroidissement = (
-	val: RefroidissementSchema,
+	val: RefroidissementDto,
 	ctx: Context,
 ): Refroidissement => {
-	const { issues, path } = ctx;
-
-	// Contrôlée avant les liaisons : `bind` retient la première entité trouvée.
-	checkReferences({
-		entities: val.installations,
-		issues,
-		path: [...path, "installations"],
+	checkUniqueReferences(val.installations, {
+		path: [...ctx.path, "installations"],
+		addIssue: ctx.addIssue,
 	});
-	checkNestedReferences({
-		collections: val.installations.map((installation, index) => ({
-			entities: installation.systemes,
-			path: [...path, "installations", index, "systemes"],
-		})),
-		issues,
-	});
-
 	return {
-		installations: parseAll(val.installations, (installation, index) =>
+		installations: val.installations.map((installation, index) =>
 			parseInstallation(installation, {
 				...ctx,
-				path: [...path, "installations", index],
+				path: [...ctx.path, "installations", index],
 			}),
 		),
 	};

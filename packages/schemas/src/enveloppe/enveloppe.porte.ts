@@ -1,18 +1,17 @@
 import * as z from "zod";
-import { addIssue, checkAnnee, ISSUE_CODES } from "../issues.js";
-import { type EnumValues, type Override } from "../utils.js";
+import { type Context, checkAnnee } from "../parser.js";
+import type { EnumValues, Override } from "../utils.js";
 import { reference, description, annee } from "../common/common.js";
+import { parsePosition } from "./enveloppe.paroi.js";
 
 import {
 	MateriauMenuiserie as _MateriauMenuiserie,
 	TypeVitrage as _TypeVitrage,
 	TypeParoi,
 	TypePose,
-	PositionLocalNonChauffeSchema,
-	PositionAutresSchema,
+	PositionLocalNonChauffeDto,
+	PositionAutresDto,
 	type PositionLiee,
-	type ParoiContext,
-	parsePosition,
 } from "./enveloppe.paroi.common.js";
 
 export const MateriauMenuiserie = {
@@ -31,21 +30,21 @@ export const TypeVitrage = {
 
 export type TypeVitrage = EnumValues<typeof TypeVitrage>;
 
-const _PositionSchema = z.object({
+const PositionBaseDto = z.object({
 	surface: z.number().positive().meta({ title: "Surface", unit: "m²" }),
 	sas: z.boolean().meta({ title: "Présence d'un sas d'entrée" }),
 	type_pose: z.enum(TypePose).meta({ title: "Type de pose" }),
 });
 
-const PositionSchema = z.discriminatedUnion("mitoyennete", [
-	PositionLocalNonChauffeSchema.extend(_PositionSchema.shape),
-	PositionAutresSchema.extend(_PositionSchema.shape),
+const PositionDto = z.discriminatedUnion("mitoyennete", [
+	PositionLocalNonChauffeDto.extend(PositionBaseDto.shape),
+	PositionAutresDto.extend(PositionBaseDto.shape),
 ]);
 
-export type PositionSchema = z.infer<typeof PositionSchema>;
-export type Position = PositionLiee<PositionSchema>;
+export type PositionDto = z.infer<typeof PositionDto>;
+export type Position = PositionLiee<PositionDto>;
 
-const MenuiserieSchema = z.object({
+const MenuiserieDto = z.object({
 	largeur_dormant: z
 		.number()
 		.positive()
@@ -58,18 +57,18 @@ const MenuiserieSchema = z.object({
 	joint: z.boolean().nullable().meta({ title: "Présence de joint" }),
 });
 
-export type MenuiserieSchema = z.infer<typeof MenuiserieSchema>;
-export type Menuiserie = MenuiserieSchema;
+export type MenuiserieDto = z.infer<typeof MenuiserieDto>;
+export type Menuiserie = MenuiserieDto;
 
-const VitrageSchema = z.object({
+const VitrageDto = z.object({
 	surface: z.number().positive().meta({ title: "Surface", unit: "m²" }),
 	type: z.enum(TypeVitrage).nullable().meta({ title: "Type de vitrage" }),
 });
 
-export type VitrageSchema = z.infer<typeof VitrageSchema>;
-export type Vitrage = VitrageSchema;
+export type VitrageDto = z.infer<typeof VitrageDto>;
+export type Vitrage = VitrageDto;
 
-export const PorteSchema = z
+export const PorteDto = z
 	.object({
 		reference,
 		description,
@@ -85,39 +84,35 @@ export const PorteSchema = z
 			title: "Coefficient de transmission thermique connu et justifié",
 			unit: "W/m².K",
 		}),
-		position: PositionSchema.meta({ title: "Position" }),
-		menuiserie: MenuiserieSchema.meta({ title: "Menuiserie" }),
-		vitrage: VitrageSchema.nullable().meta({ title: "Vitrage" }),
+		position: PositionDto.meta({ title: "Position" }),
+		menuiserie: MenuiserieDto.meta({ title: "Menuiserie" }),
+		vitrage: VitrageDto.nullable().meta({ title: "Vitrage" }),
 	})
 	.meta({ title: "Porte" });
 
-export type PorteSchema = z.infer<typeof PorteSchema>;
-export type Porte = Override<PorteSchema, { position: Position }> & {
+export type PorteDto = z.infer<typeof PorteDto>;
+export type Porte = Override<PorteDto, { position: Position }> & {
 	_kind: typeof TypeParoi.porte;
 };
 
 /**
- * Règles :
- * - L'année d'installation doit être supérieure ou égale à l'année de construction du bâtiment
- * - L'année d'installation doit être inférieure ou égale à l'année d'établissement du diagnostic
- * - Le local non chauffé référencé doit correspondre à un local non chauffé déclaré
- * - La surface vitrée doit être inférieur ou égale à 60% de la surface totale de la porte
- *
- * @throws {ParseError}
+ * @assert année d'installation supérieure ou égale à l'année de construction du bâtiment
+ * @assert année d'installation inférieure ou égale à l'année de visite
+ * @assert surface vitrée inférieure ou égale à 60 % de la surface de la porte
  */
-export const parsePorte = (val: PorteSchema, ctx: ParoiContext): Porte => {
+export const parsePorte = (val: PorteDto, ctx: Context): Porte => {
 	checkAnnee(val.annee_installation, {
 		...ctx,
 		path: [...ctx.path, "annee_installation"],
 	});
 
 	if (val.vitrage && val.vitrage.surface > 0.6 * val.position.surface) {
-		addIssue({
-			issues: ctx.issues,
-			code: ISSUE_CODES.UNPROCESSABLE,
+		ctx.addIssue({
+			code: "too_big",
+			origin: "number",
+			maximum: 0.6 * val.position.surface,
 			path: [...ctx.path, "vitrage", "surface"],
-			message:
-				"La surface vitrée ne doit pas dépasser 60% de la surface totale de la porte",
+			message: "surface vitrée supérieure à 60 % de la surface de la porte",
 		});
 	}
 

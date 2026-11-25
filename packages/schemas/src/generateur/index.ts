@@ -6,24 +6,22 @@ export {
 	TypeGenerateurEcs,
 	TypeGenerateurRefroidissement,
 	Label,
-	LabelChauffage,
-	LabelEcs,
 	ModeCombustion,
-	type SignaletiqueSchema,
+	type SignaletiqueDto,
 	type Signaletique,
-	type PositionSchema,
+	type PositionDto,
 	type Position,
-	type StockageSchema,
+	type StockageDto,
 	type Stockage,
 } from "./generateur.common.js";
 
 export {
 	type GenerateurAirChaud,
-	type GenerateurAirChaudSchema,
+	type GenerateurAirChaudDto,
 	type GenerateurAirChaudCombustion,
-	type GenerateurAirChaudCombustionSchema,
+	type GenerateurAirChaudCombustionDto,
 	type GenerateurAirChaudElectrique,
-	type GenerateurAirChaudElectriqueSchema,
+	type GenerateurAirChaudElectriqueDto,
 	isGenerateurAirChaud,
 	isGenerateurAirChaudCombustion,
 	isGenerateurAirChaudElectrique,
@@ -31,18 +29,19 @@ export {
 
 export {
 	type Chaudiere,
-	type ChaudiereSchema,
+	type ChaudiereDto,
 	type ChaudiereGaz,
-	type ChaudiereGazSchema,
+	type ChaudiereGazDto,
 	type ChaudiereFioul,
-	type ChaudiereFioulSchema,
+	type ChaudiereFioulDto,
 	type ChaudiereBois,
-	type ChaudiereBoisSchema,
+	type ChaudiereBoisDto,
 	type ChaudiereCharbon,
-	type ChaudiereCharbonSchema,
+	type ChaudiereCharbonDto,
 	type ChaudiereCombustion,
+	type ChaudiereCombustionDto,
 	type ChaudiereElectrique,
-	type ChaudiereElectriqueSchema,
+	type ChaudiereElectriqueDto,
 	isChaudiere,
 	isChaudiereGaz,
 	isChaudiereFioul,
@@ -54,13 +53,13 @@ export {
 
 export {
 	type ChauffeEau,
-	type ChauffeEauSchema,
+	type ChauffeEauDto,
 	type ChauffeEauGaz,
-	type ChauffeEauGazSchema,
+	type ChauffeEauGazDto,
 	type ChauffeEauElectrique,
-	type ChauffeEauElectriqueSchema,
+	type ChauffeEauElectriqueDto,
 	type ChauffeEauThermodynamique,
-	type ChauffeEauThermodynamiqueSchema,
+	type ChauffeEauThermodynamiqueDto,
 	isChauffeEau,
 	isChauffeEauGaz,
 	isChauffeEauElectrique,
@@ -69,39 +68,39 @@ export {
 
 export {
 	type Climatiseur,
-	type ClimatiseurSchema,
+	type ClimatiseurDto,
 	isClimatiseur,
 } from "./generateur.climatiseur.js";
 
 export {
 	type EmetteurElectrique,
-	type EmetteurElectriqueSchema,
+	type EmetteurElectriqueDto,
 	isEmetteurElectrique,
 } from "./generateur.emetteur-electrique.js";
 
 export {
 	type GenerateurInconnu,
-	type GenerateurInconnuSchema,
+	type GenerateurInconnuDto,
 	isGenerateurInconnu,
 } from "./generateur.inconnu.js";
 
 export {
 	type Pac,
-	type PacSchema,
+	type PacDto,
 	type PacAerothermique,
-	type PacAerothermiqueSchema,
+	type PacAerothermiqueDto,
 	type PacClassique,
-	type PacClassiqueSchema,
+	type PacClassiqueDto,
 	type PacGeothermique,
-	type PacGeothermiqueSchema,
+	type PacGeothermiqueDto,
 	type PacHybride,
-	type PacHybrideSchema,
+	type PacHybrideDto,
 	type PacHybrideGaz,
-	type PacHybrideGazSchema,
+	type PacHybrideGazDto,
 	type PacHybrideFioul,
-	type PacHybrideFioulSchema,
+	type PacHybrideFioulDto,
 	type PacHybrideBois,
-	type PacHybrideBoisSchema,
+	type PacHybrideBoisDto,
 	isPac,
 	isPacAerothermique,
 	isPacGeothermique,
@@ -114,34 +113,37 @@ export {
 
 export {
 	type PoeleBouilleur,
-	type PoeleBouilleurSchema,
+	type PoeleBouilleurDto,
 	isPoeleBouilleur,
 } from "./generateur.poele-bouilleur.js";
 
 export {
 	type PoeleOuInsert,
-	type PoeleOuInsertSchema,
+	type PoeleOuInsertDto,
 	isPoeleOuInsert,
 } from "./generateur.poele-insert.js";
 
 export {
 	type RadiateurGaz,
-	type RadiateurGazSchema,
+	type RadiateurGazDto,
 	isRadiateurGaz,
 } from "./generateur.radiateur-gaz.js";
 
 export {
 	type ReseauUrbain,
-	type ReseauUrbainSchema,
+	type ReseauUrbainDto,
 	isReseauUrbain,
 } from "./generateur.reseau-urbain.js";
 
 export {
 	type Generateur,
-	type GenerateurSchema,
+	type GenerateurDto,
 	type GenerateurChauffage,
+	type GenerateurChauffageDto,
 	type GenerateurEcs,
+	type GenerateurEcsDto,
 	type GenerateurRefroidissement,
+	type GenerateurRefroidissementDto,
 	isGenerateurChauffage,
 	isGenerateurEcs,
 	isGenerateurRefroidissement,

@@ -1,4 +1,4 @@
-import type { DiagnosticSchema } from "../../src/diagnostic/diagnostic.js";
+import type { DiagnosticDto } from "../../src/diagnostic/diagnostic.js";
 import { DIAGNOSTIC } from "./diagnostic.fixtures.js";
 import { GENERATEURS } from "../generateur/generateurs.fixtures.js";
 
@@ -21,7 +21,7 @@ const BAIE_LNC_POSITION = {
  * par la validation) : seul l'aller-retour d'une donnée déjà sérialisée est
  * stable à l'identique.
  */
-export const DIAGNOSTIC_COMPLET: DiagnosticSchema = {
+export const DIAGNOSTIC_COMPLET: DiagnosticDto = {
 	...structuredClone(DIAGNOSTIC),
 	reference: "diagnostic-complet",
 	batiment: {
@@ -133,7 +133,7 @@ export const DIAGNOSTIC_COMPLET: DiagnosticSchema = {
 				},
 			},
 		],
-	} as DiagnosticSchema["enveloppe"],
+	} as DiagnosticDto["enveloppe"],
 	chauffage: {
 		...structuredClone(DIAGNOSTIC.chauffage),
 		cascades: [
@@ -208,5 +208,5 @@ export const DIAGNOSTIC_COMPLET: DiagnosticSchema = {
 		},
 		...structuredClone(DIAGNOSTIC.generateurs.slice(1)),
 		...Object.values(structuredClone(GENERATEURS)),
-	] as DiagnosticSchema["generateurs"],
+	] as DiagnosticDto["generateurs"],
 };

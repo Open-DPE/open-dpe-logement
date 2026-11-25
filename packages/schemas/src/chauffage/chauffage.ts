@@ -1,26 +1,11 @@
 import * as z from "zod";
-import type { Context } from "../context.js";
+import { type Context, checkUniqueReferences } from "../parser.js";
 import type { Override, EnumValues } from "../utils.js";
-import {
-	ParseError,
-	capture,
-	checkNestedReferences,
-	checkReferences,
-	parseAll,
-} from "../issues.js";
-
-import { EmetteurSchema, parseEmetteur } from "./chauffage.emetteur.js";
-
-import {
-	type Cascade,
-	CascadeSchema,
-	parseCascade,
-	serializeCascade,
-} from "./chauffage.cascade.js";
-
+import { EmetteurDto, parseEmetteur } from "./chauffage.emetteur.js";
+import { type Cascade, CascadeDto, parseCascade } from "./chauffage.cascade.js";
 import {
 	type Installation,
-	InstallationSchema,
+	InstallationDto,
 	parseInstallation,
 } from "./chauffage.installation.js";
 
@@ -46,21 +31,21 @@ export const TypeChauffage = {
 
 export type TypeChauffage = EnumValues<typeof TypeChauffage>;
 
-export const ChauffageSchema = z
+export const ChauffageDto = z
 	.object({
-		emetteurs: z.array(EmetteurSchema).meta({ title: "Émetteurs" }),
-		cascades: z.array(CascadeSchema).meta({ title: "Cascades" }),
+		emetteurs: z.array(EmetteurDto).meta({ title: "Émetteurs" }),
+		cascades: z.array(CascadeDto).meta({ title: "Cascades" }),
 		installations: z
-			.array(InstallationSchema)
+			.array(InstallationDto)
 			.min(1)
 			.meta({ title: "Installations" }),
 	})
 	.meta({ title: "Chauffage" });
 
-export type ChauffageSchema = z.infer<typeof ChauffageSchema>;
+export type ChauffageDto = z.infer<typeof ChauffageDto>;
 
 export type Chauffage = Override<
-	ChauffageSchema,
+	ChauffageDto,
 	{
 		cascades: Cascade[];
 		installations: Installation[];
@@ -68,60 +53,42 @@ export type Chauffage = Override<
 >;
 
 /**
- * Règles :
- * - Unicité des références des émetteurs, cascades, installations et systèmes
- *
- * @throws {ParseError}
+ * @assert références des cascades uniques
+ * @assert références des émetteurs uniques
+ * @assert références des installations uniques
  */
-export const parseChauffage = (
-	val: ChauffageSchema,
-	ctx: Context,
-): Chauffage => {
-	const { issues, path } = ctx;
-
-	// Contrôlée avant les liaisons : `bind` retient la première entité trouvée.
-	(["emetteurs", "cascades", "installations"] as const).forEach((nom) =>
-		checkReferences({ entities: val[nom], issues, path: [...path, nom] }),
-	);
-	checkNestedReferences({
-		collections: val.installations.map((installation, index) => ({
-			entities: installation.systemes,
-			path: [...path, "installations", index, "systemes"],
-		})),
-		issues,
+export const parseChauffage = (val: ChauffageDto, ctx: Context): Chauffage => {
+	checkUniqueReferences(val.cascades, {
+		path: [...ctx.path, "cascades"],
+		addIssue: ctx.addIssue,
+	});
+	checkUniqueReferences(val.emetteurs, {
+		path: [...ctx.path, "emetteurs"],
+		addIssue: ctx.addIssue,
+	});
+	checkUniqueReferences(val.installations, {
+		path: [...ctx.path, "installations"],
+		addIssue: ctx.addIssue,
 	});
 
-	const emetteurs = parseAll(val.emetteurs, (emetteur, index) =>
-		parseEmetteur(emetteur, { ...ctx, path: [...path, "emetteurs", index] }),
-	);
-
-	// Cascades et installations sont normalisées indépendamment, pour
-	// enregistrer l'ensemble des issues en une passe.
-	const cascades = capture(() =>
-		parseAll(val.cascades, (cascade, index) =>
-			parseCascade(cascade, { ...ctx, path: [...path, "cascades", index] }),
-		),
-	);
-
-	const installations = capture(() =>
-		parseAll(val.installations, (installation, index) =>
-			parseInstallation(installation, {
+	return {
+		cascades: val.cascades.map((cascade, index) =>
+			parseCascade(cascade, {
 				...ctx,
-				emetteurs,
-				path: [...path, "installations", index],
+				path: [...ctx.path, "cascades", index],
 			}),
 		),
-	);
-
-	if (!cascades || !installations) throw new ParseError();
-
-	return { emetteurs, cascades, installations };
+		emetteurs: val.emetteurs.map((emetteur, index) =>
+			parseEmetteur(emetteur, {
+				...ctx,
+				path: [...ctx.path, "emetteurs", index],
+			}),
+		),
+		installations: val.installations.map((installation, index) =>
+			parseInstallation(installation, {
+				...ctx,
+				path: [...ctx.path, "installations", index],
+			}),
+		),
+	};
 };
-
-export const serializeChauffage = (data: Chauffage): ChauffageSchema => ({
-	emetteurs: data.emetteurs,
-	cascades: data.cascades.map(serializeCascade),
-	installations: data.installations.map((installation) =>
-		InstallationSchema.parse(installation),
-	),
-});

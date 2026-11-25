@@ -1,17 +1,16 @@
 import * as z from "zod";
+import type { Context } from "../parser.js";
 import type { EnumValues, Override } from "../utils.js";
 import { reference, description, annee } from "../common/common.js";
+import { parseParoiOpaque, parsePosition } from "./enveloppe.paroi.js";
 
 import {
 	Inertie,
-	IsolationSchema,
-	PositionLocalNonChauffeSchema,
-	PositionAutresSchema,
+	IsolationDto,
+	PositionLocalNonChauffeDto,
+	PositionAutresDto,
 	TypeParoi,
 	type PositionLiee,
-	type ParoiContext,
-	parsePosition,
-	checkAnneesParoi,
 } from "./enveloppe.paroi.common.js";
 
 export const Materiau = {
@@ -53,7 +52,7 @@ export const Doublage = {
 
 export type Doublage = EnumValues<typeof Doublage>;
 
-const ComposantSchema = z.object({
+const ComposantDto = z.object({
 	materiau: z.enum(Materiau).meta({ title: "Matériau" }),
 	epaisseur: z.number().positive().meta({ title: "Épaisseur", unit: "cm" }),
 	materiau_ancien: z.boolean().meta({ title: "Matériau ancien" }),
@@ -63,26 +62,26 @@ const ComposantSchema = z.object({
 	}),
 });
 
-export type ComposantSchema = z.infer<typeof ComposantSchema>;
-export type Composant = ComposantSchema;
+export type ComposantDto = z.infer<typeof ComposantDto>;
+export type Composant = ComposantDto;
 
-const _PositionSchema = z.object({
+const PositionBaseDto = z.object({
 	surface: z.number().positive().meta({ title: "Surface", unit: "m²" }),
 });
 
-export const PositionSchema = z.discriminatedUnion("mitoyennete", [
-	PositionLocalNonChauffeSchema.extend(_PositionSchema.shape),
-	PositionAutresSchema.extend(_PositionSchema.shape),
+export const PositionDto = z.discriminatedUnion("mitoyennete", [
+	PositionLocalNonChauffeDto.extend(PositionBaseDto.shape),
+	PositionAutresDto.extend(PositionBaseDto.shape),
 ]);
 
-export type PositionSchema = z.infer<typeof PositionSchema>;
-export type Position = PositionLiee<PositionSchema>;
+export type PositionDto = z.infer<typeof PositionDto>;
+export type Position = PositionLiee<PositionDto>;
 
-export const MurSchema = z
+export const MurDto = z
 	.object({
 		reference,
 		description,
-		composants: z.array(ComposantSchema),
+		composants: z.array(ComposantDto),
 		doublage: z.enum(Doublage).nullable().meta({ title: "Doublage" }),
 		enduit_isolant: z
 			.boolean()
@@ -101,29 +100,19 @@ export const MurSchema = z
 			title: "Coefficient de transmission thermique connu et justifié",
 			unit: "W/m².K",
 		}),
-		position: PositionSchema.meta({ title: "Position" }),
-		isolation: IsolationSchema.meta({ title: "Isolation" }),
+		position: PositionDto.meta({ title: "Position" }),
+		isolation: IsolationDto.meta({ title: "Isolation" }),
 	})
 	.meta({ title: "Mur" });
 
-export type MurSchema = z.infer<typeof MurSchema>;
+export type MurDto = z.infer<typeof MurDto>;
 
-export type Mur = Override<MurSchema, { position: Position }> & {
+export type Mur = Override<MurDto, { position: Position }> & {
 	_kind: typeof TypeParoi.mur;
 };
 
-/**
- * Règles :
- * - L'année de construction doit être supérieure ou égale à l'année de construction du bâtiment
- * - L'année de construction doit être inférieure ou égale à l'année d'établissement du diagnostic
- * - L'année de rénovation doit être supérieure ou égale à l'année de construction du mur
- * - L'année de rénovation doit être inférieure ou égale à l'année d'établissement du diagnostic
- * - L'année d'installation de l'isolation doit être supérieure ou égale à l'année de construction du bâtiment et du mur
- * - L'année d'installation de l'isolation doit être inférieure ou égale à l'année d'établissement du diagnostic
- * - Le local non chauffé référencé doit correspondre à un local non chauffé déclaré
- */
-export const parseMur = (val: MurSchema, ctx: ParoiContext): Mur => {
-	checkAnneesParoi(val, ctx);
+export const parseMur = (val: MurDto, ctx: Context): Mur => {
+	parseParoiOpaque(val, ctx);
 
 	return {
 		...val,

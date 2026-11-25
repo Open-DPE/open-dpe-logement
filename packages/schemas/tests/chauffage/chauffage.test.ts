@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { parseDiagnostic } from "../../src/diagnostic/diagnostic.js";
 import {
 	isSystemeAeraulique,
 	isSystemeCentral,
@@ -7,7 +6,7 @@ import {
 	isSystemeHydraulique,
 } from "../../src/chauffage/chauffage.systeme.js";
 import {
-	EmetteurSchema,
+	EmetteurDto,
 	isAutreEmetteur,
 	isPlafondChauffant,
 	isPlancherChauffant,
@@ -23,7 +22,10 @@ import {
 	expectIssue,
 	expectStructureIssue,
 	expectValid,
+	issuesOf,
 	type Path,
+	MESSAGES,
+	tryParse,
 } from "../helpers.js";
 
 const SYSTEME: Path = ["chauffage", "installations", 0, "systemes", 0];
@@ -49,14 +51,14 @@ const withGenerateurs = (
 const withSysteme = (
 	patch: Record<string, unknown>,
 	...generateurs: Record<string, unknown>[]
-) => parseDiagnostic(patchAt(withGenerateurs(...generateurs), SYSTEME, patch));
+) => tryParse(patchAt(withGenerateurs(...generateurs), SYSTEME, patch));
 
 /** Diagnostic contenant une cascade des générateurs référencés. */
 const withCascade = (
 	references: string[],
 	...generateurs: Record<string, unknown>[]
 ) =>
-	parseDiagnostic(
+	tryParse(
 		patchAt(withGenerateurs(...generateurs), ["chauffage"], {
 			cascades: [
 				{
@@ -71,7 +73,7 @@ const withCascade = (
 
 describe("Systèmes", () => {
 	it("accepte un système central hydraulique", () => {
-		const result = parseDiagnostic(DIAGNOSTIC);
+		const result = tryParse(DIAGNOSTIC);
 		expectValid(result);
 		if (!result.success) return;
 		const systeme = result.data.chauffage.installations[0]!.systemes[0]!;
@@ -110,7 +112,7 @@ describe("Systèmes", () => {
 		expectIssue(
 			withSysteme({ reseau: RESEAU_AERAULIQUE }),
 			[...SYSTEME, "reference_generateur"],
-			"UNPROCESSABLE",
+			MESSAGES.systeme_aeraulique,
 		);
 	});
 
@@ -121,7 +123,7 @@ describe("Systèmes", () => {
 				GENERATEURS.convecteur,
 			),
 			[...SYSTEME, "reference_generateur"],
-			"UNPROCESSABLE",
+			MESSAGES.systeme_hydraulique,
 		);
 	});
 
@@ -129,7 +131,7 @@ describe("Systèmes", () => {
 		expectIssue(
 			withSysteme({ reseau: null }),
 			[...SYSTEME, "reference_generateur"],
-			"UNPROCESSABLE",
+			MESSAGES.systeme_divise,
 		);
 	});
 
@@ -137,15 +139,13 @@ describe("Systèmes", () => {
 		expectIssue(
 			withSysteme({ reference_generateur: "chauffe-eau" }),
 			[...SYSTEME, "reference_generateur"],
-			"UNPROCESSABLE",
+			MESSAGES.sans_chauffage,
 		);
 	});
 
 	it("rejette un réseau hydraulique sans émission", () => {
 		expectStructureIssue(
-			parseDiagnostic(
-				patchAt(DIAGNOSTIC, [...SYSTEME, "reseau"], { emissions: [] }),
-			),
+			tryParse(patchAt(DIAGNOSTIC, [...SYSTEME, "reseau"], { emissions: [] })),
 			[...SYSTEME, "reseau"],
 		);
 	});
@@ -177,7 +177,15 @@ describe("Cascades", () => {
 		expectIssue(
 			withCascade(["chaudiere", "inconnu"]),
 			["chauffage", "cascades", 0, "generateurs", 1],
-			"NOT_FOUND",
+			MESSAGES.reference_inconnue,
+		);
+	});
+
+	it("rejette un générateur sans usage chauffage", () => {
+		expectIssue(
+			withCascade(["chaudiere", "chauffe-eau"]),
+			["chauffage", "cascades", 0, "generateurs", 1],
+			MESSAGES.sans_chauffage,
 		);
 	});
 
@@ -185,7 +193,7 @@ describe("Cascades", () => {
 		expectIssue(
 			withCascade(["chaudiere", "convecteur"], GENERATEURS.convecteur),
 			["chauffage", "cascades", 0, "generateurs", 1],
-			"UNPROCESSABLE",
+			"générateur référencé incompatible avec une cascade",
 		);
 	});
 
@@ -196,7 +204,7 @@ describe("Cascades", () => {
 				GENERATEURS.chaudiere_gaz_collective,
 			),
 			["chauffage", "cascades", 0, "generateurs"],
-			"UNPROCESSABLE",
+			"générateurs référencés individuels et collectifs",
 		);
 	});
 
@@ -209,12 +217,9 @@ describe("Cascades", () => {
 		]);
 	});
 
-	it("rejette un générateur en doublon", () => {
-		expectStructureIssue(withCascade(["chaudiere", "chaudiere"]), [
-			"chauffage",
-			"cascades",
-			0,
-			"generateurs",
+	it("rejette un générateur en doublon, par une seule issue", () => {
+		expect(issuesOf(withCascade(["chaudiere", "chaudiere"]))).toEqual([
+			`chauffage.cascades.0.generateurs.1 : ${MESSAGES.element_duplique}`,
 		]);
 	});
 });
@@ -235,7 +240,7 @@ describe("Émetteurs et installations", () => {
 		["plafond_chauffant", isPlafondChauffant],
 		["autres", isAutreEmetteur],
 	])("discrimine un émetteur %s", (type, attendue) => {
-		const emetteur = EmetteurSchema.parse({
+		const emetteur = EmetteurDto.parse({
 			...DIAGNOSTIC.chauffage.emetteurs[0],
 			type,
 		});
@@ -247,15 +252,15 @@ describe("Émetteurs et installations", () => {
 		const value = structuredClone(DIAGNOSTIC);
 		value.chauffage.emetteurs.push({ ...value.chauffage.emetteurs[0]! });
 		expectIssue(
-			parseDiagnostic(value),
+			tryParse(value),
 			["chauffage", "emetteurs", 1, "reference"],
-			"UNPROCESSABLE",
+			MESSAGES.reference_dupliquee,
 		);
 	});
 
 	it("accepte une installation avec solaire thermique", () => {
 		expectValid(
-			parseDiagnostic(
+			tryParse(
 				patchAt(DIAGNOSTIC, ["chauffage", "installations", 0], {
 					solaire_thermique: {
 						usage: "chauffage_ecs",
@@ -269,9 +274,7 @@ describe("Émetteurs et installations", () => {
 
 	it("rejette un diagnostic sans installation de chauffage", () => {
 		expectStructureIssue(
-			parseDiagnostic(
-				patchAt(DIAGNOSTIC, ["chauffage"], { installations: [] }),
-			),
+			tryParse(patchAt(DIAGNOSTIC, ["chauffage"], { installations: [] })),
 			["chauffage", "installations"],
 		);
 	});
@@ -292,7 +295,7 @@ describe("Intermittence", () => {
 	)(
 		"accepte la régulation %s avec la programmation %s",
 		(regulation, programmation) => {
-			const result = parseDiagnostic(
+			const result = tryParse(
 				patchAt(DIAGNOSTIC, INSTALLATION, { regulation, programmation }),
 			);
 			expectValid(result);
@@ -307,9 +310,7 @@ describe("Intermittence", () => {
 		"rejette une installation sans %s",
 		(propriete) => {
 			expectStructureIssue(
-				parseDiagnostic(
-					patchAt(DIAGNOSTIC, INSTALLATION, { [propriete]: undefined }),
-				),
+				tryParse(patchAt(DIAGNOSTIC, INSTALLATION, { [propriete]: undefined })),
 				[...INSTALLATION, propriete],
 			);
 		},
@@ -324,9 +325,7 @@ describe("Intermittence", () => {
 		["programmation", "terminal_avec_minimum_temperature"],
 	])("rejette %s = %s", (propriete, valeur) => {
 		expectStructureIssue(
-			parseDiagnostic(
-				patchAt(DIAGNOSTIC, INSTALLATION, { [propriete]: valeur }),
-			),
+			tryParse(patchAt(DIAGNOSTIC, INSTALLATION, { [propriete]: valeur })),
 			[...INSTALLATION, propriete],
 		);
 	});
@@ -348,7 +347,7 @@ describe("Règles complémentaires", () => {
 	it("rejette un émetteur référencé deux fois par un réseau", () => {
 		const reseau = [...SYSTEME, "reseau"];
 		expectIssue(
-			parseDiagnostic(
+			tryParse(
 				patchAt(DIAGNOSTIC, reseau, {
 					emissions: [
 						{ reference_emetteur: "radiateurs" },
@@ -356,18 +355,18 @@ describe("Règles complémentaires", () => {
 					],
 				}),
 			),
-			[...reseau, "emissions", 1, "reference_emetteur"],
-			"UNPROCESSABLE",
+			[...reseau, "emissions", 1],
+			MESSAGES.element_duplique,
 		);
 	});
 
 	it.each([
-		["antérieure au bâtiment", 1989],
-		["postérieure au diagnostic", 2025],
-	])("rejette une année de solaire thermique %s", (_, annee) => {
+		["antérieure au bâtiment", 1989, MESSAGES.annee_min],
+		["postérieure au diagnostic", 2025, MESSAGES.annee_max],
+	])("rejette une année de solaire thermique %s", (_, annee, message) => {
 		const installation = ["chauffage", "installations", 0];
 		expectIssue(
-			parseDiagnostic(
+			tryParse(
 				patchAt(DIAGNOSTIC, installation, {
 					solaire_thermique: {
 						usage: "chauffage",
@@ -377,7 +376,7 @@ describe("Règles complémentaires", () => {
 				}),
 			),
 			[...installation, "solaire_thermique", "annee_installation"],
-			"UNPROCESSABLE",
+			message,
 		);
 	});
 });

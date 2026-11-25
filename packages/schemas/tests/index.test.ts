@@ -1,64 +1,88 @@
 import { describe, expect, it } from "vitest";
-import { ISSUE_CODES, PackageError, parse, serialize } from "../src/index.js";
+import {
+	ValidationError,
+	parseDiagnostic,
+	parseDiagnosticDto,
+	serializeDiagnostic,
+} from "../src/index.js";
 import { DIAGNOSTIC, patchAt } from "./diagnostic/diagnostic.fixtures.js";
 import { GENERATEURS } from "./generateur/generateurs.fixtures.js";
 import { DIAGNOSTIC_COMPLET } from "./diagnostic/diagnostic-complet.fixtures.js";
+import { MESSAGES, expectValid, tryParse } from "./helpers.js";
 
-/** Diagnostic normalisé, l'échec du parse faisant échouer le test. */
-const parsed = (data: unknown) => {
-	const result = parse(data);
-	if (!result.success) throw result.error;
-	return result.data;
-};
-
-describe("parse", () => {
-	it("retourne le diagnostic validé", () => {
-		expect(parse(DIAGNOSTIC).success).toBe(true);
+describe("parseDiagnostic", () => {
+	it("retourne le diagnostic normalisé", () => {
+		expect(parseDiagnostic(DIAGNOSTIC).enveloppe.murs[0]!._kind).toBe("mur");
 	});
 
-	it("retourne une PackageError sur une donnée invalide", () => {
-		const result = parse({});
-		expect(result.success).toBe(false);
-		if (!result.success) {
-			expect(result.error).toBeInstanceOf(PackageError);
-			expect((result.error as PackageError).issues.length).toBeGreaterThan(0);
-		}
+	it("lève une ValidationError sur une donnée invalide", () => {
+		expect(() => parseDiagnostic({})).toThrow(ValidationError);
 	});
 
-	it("expose le code métier des issues", () => {
-		const result = parse(
+	it("expose le chemin, depuis la racine, et le message des issues", () => {
+		const result = tryParse(
 			patchAt(DIAGNOSTIC, ["enveloppe", "ponts_thermiques", 0], {
 				reference_mur: "inconnu",
 			}),
 		);
 		if (result.success) throw new Error("succès inattendu");
-		const error = result.error as PackageError;
-		// Le message (issues sérialisées en JSON) doit être constructible.
-		expect(error.message).toContain("reference_mur");
-		const issue = error.issues[0]!;
-		expect(Object.keys(issue).sort()).toEqual(
-			["code", "message", "params", "path"].sort(),
-		);
-		expect(issue.code).toBe("custom");
-		expect(issue.path).toEqual([
-			"enveloppe",
-			"ponts_thermiques",
-			0,
-			"reference_mur",
+		expect(result.error.issues).toEqual([
+			{
+				path: ["enveloppe", "ponts_thermiques", 0, "reference_mur"],
+				message: MESSAGES.reference_inconnue,
+			},
 		]);
-		expect((issue as { params?: { code?: string } }).params?.code).toBe(
-			ISSUE_CODES.NOT_FOUND,
-		);
+	});
+
+	it("n'évalue pas les règles métier si un type est invalide", () => {
+		const value = patchAt(DIAGNOSTIC, ["batiment"], {
+			altitude: "0",
+			annee_renovation: 1900,
+		});
+		const result = tryParse(value);
+		if (result.success) throw new Error("succès inattendu");
+		expect(result.error.issues.map(({ path }) => path.join("."))).toEqual([
+			"batiment.altitude",
+		]);
 	});
 });
 
-describe("serialize", () => {
+describe("parseDiagnosticDto", () => {
+	it("retourne le DTO, sans entité liée ni discriminant", () => {
+		expect(parseDiagnosticDto(DIAGNOSTIC)).toEqual(DIAGNOSTIC);
+	});
+
+	it("normalise les références", () => {
+		const value = patchAt(DIAGNOSTIC, ["enveloppe", "murs", 1, "position"], {
+			reference_local_non_chauffe: "  GARAGE ",
+		});
+		expect(
+			parseDiagnosticDto(value).enveloppe.murs[1]!.position
+				.reference_local_non_chauffe,
+		).toBe("garage");
+	});
+
+	it("lève une ValidationError sur une structure invalide", () => {
+		expect(() => parseDiagnosticDto({})).toThrow(ValidationError);
+	});
+
+	it("contrôle les règles métier", () => {
+		const value = patchAt(DIAGNOSTIC, ["batiment"], { annee_renovation: 1900 });
+		expect(() => parseDiagnosticDto(value)).toThrow(ValidationError);
+	});
+});
+
+describe("serializeDiagnostic", () => {
 	it("restitue la donnée d'entrée", () => {
-		expect(serialize(parsed(DIAGNOSTIC))).toEqual(DIAGNOSTIC);
+		expect(serializeDiagnostic(parseDiagnostic(DIAGNOSTIC))).toEqual(
+			DIAGNOSTIC,
+		);
 	});
 
 	it("retire les entités liées", () => {
-		const json = JSON.stringify(serialize(parsed(DIAGNOSTIC)));
+		const json = JSON.stringify(
+			serializeDiagnostic(parseDiagnostic(DIAGNOSTIC)),
+		);
 		expect(json).not.toContain('"local_non_chauffe":{');
 		expect(json).not.toContain('"generateur":{');
 		expect(json).not.toContain('"emetteur":{');
@@ -67,11 +91,13 @@ describe("serialize", () => {
 	});
 
 	it("retire le discriminant des parois", () => {
-		const json = JSON.stringify(serialize(parsed(DIAGNOSTIC)));
+		const json = JSON.stringify(
+			serializeDiagnostic(parseDiagnostic(DIAGNOSTIC)),
+		);
 		expect(json).not.toContain('"_kind"');
 	});
 
-	it("est l'inverse de parse après un passage par JSON", () => {
+	it("est l'inverse de parseDiagnostic après un passage par JSON", () => {
 		// Cascade et générateurs supplémentaires : toutes les liaisons sont couvertes.
 		const value = patchAt(
 			{
@@ -90,16 +116,24 @@ describe("serialize", () => {
 				],
 			},
 		);
-		const premier = parsed(value);
-		const second = parsed(JSON.parse(JSON.stringify(serialize(premier))));
-		expect(serialize(second)).toEqual(serialize(premier));
+		const premier = parseDiagnostic(value);
+		const second = parseDiagnostic(
+			JSON.parse(JSON.stringify(serializeDiagnostic(premier))),
+		);
+		expect(serializeDiagnostic(second)).toEqual(serializeDiagnostic(premier));
+	});
+
+	it("lève une ValidationError si le diagnostic modifié n'est plus valide", () => {
+		const diagnostic = parseDiagnostic(DIAGNOSTIC);
+		diagnostic.batiment.annee_renovation = 1900;
+		expect(() => serializeDiagnostic(diagnostic)).toThrow(ValidationError);
 	});
 
 	it("normalise les références à la sérialisation", () => {
 		const value = patchAt(DIAGNOSTIC, ["enveloppe", "murs", 1, "position"], {
 			reference_local_non_chauffe: "  GARAGE ",
 		});
-		const serialise = serialize(parsed(value));
+		const serialise = serializeDiagnostic(parseDiagnostic(value));
 		expect(
 			serialise.enveloppe.murs[1]!.position.reference_local_non_chauffe,
 		).toBe("garage");
@@ -108,20 +142,19 @@ describe("serialize", () => {
 
 describe("Aller-retour", () => {
 	it("le diagnostic complet est valide", () => {
-		const result = parse(DIAGNOSTIC_COMPLET);
-		if (!result.success)
-			throw new Error(JSON.stringify((result.error as PackageError).issues));
-		expect(result.success).toBe(true);
+		expectValid(tryParse(DIAGNOSTIC_COMPLET));
 	});
 
-	it("parse puis serialize est stable sur toutes les variantes", () => {
-		const premier = serialize(parsed(DIAGNOSTIC_COMPLET));
-		const second = serialize(parsed(JSON.parse(JSON.stringify(premier))));
+	it("parseDiagnostic puis serializeDiagnostic est stable sur toutes les variantes", () => {
+		const premier = serializeDiagnostic(parseDiagnostic(DIAGNOSTIC_COMPLET));
+		const second = serializeDiagnostic(
+			parseDiagnostic(JSON.parse(JSON.stringify(premier))),
+		);
 		expect(second).toEqual(premier);
 	});
 
-	it("serialize conserve chaque entité", () => {
-		const data = serialize(parsed(DIAGNOSTIC_COMPLET));
+	it("serializeDiagnostic conserve chaque entité", () => {
+		const data = serializeDiagnostic(parseDiagnostic(DIAGNOSTIC_COMPLET));
 		const { enveloppe, chauffage, ecs, refroidissement } = DIAGNOSTIC_COMPLET;
 		expect(data.enveloppe).toEqual(enveloppe);
 		expect(data.chauffage).toEqual(chauffage);

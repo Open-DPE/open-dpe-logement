@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDiagnostic } from "../../src/diagnostic/diagnostic.js";
-import { GenerateurSchema } from "../../src/generateur/generateur.js";
+import { GenerateurDto } from "../../src/generateur/generateur.js";
 import * as g from "../../src/generateur/index.js";
 import {
 	isGenerateurChauffageCentral,
@@ -8,7 +7,7 @@ import {
 } from "../../src/chauffage/chauffage.systeme.js";
 import { DIAGNOSTIC } from "../diagnostic/diagnostic.fixtures.js";
 import { GENERATEURS } from "./generateurs.fixtures.js";
-import { expectStructureIssue, expectValid } from "../helpers.js";
+import { expectStructureIssue, expectValid, tryParse } from "../helpers.js";
 
 type Garde = (value: g.Generateur) => boolean;
 
@@ -73,14 +72,14 @@ const TOUTES_GARDES = [...new Set(Object.values(GARDES).flat())];
 
 /** Valide un générateur ajouté (non référencé) au diagnostic de référence. */
 const parseGenerateur = (generateur: unknown) =>
-	parseDiagnostic({
+	tryParse({
 		...DIAGNOSTIC,
 		generateurs: [...DIAGNOSTIC.generateurs, generateur],
 	});
 
 /** Générateur validé (structure seule) puis typé, pour tester les gardes. */
 const valide = (generateur: unknown): g.Generateur =>
-	GenerateurSchema.parse(generateur);
+	GenerateurDto.parse(generateur);
 
 describe("Générateurs", () => {
 	for (const [nom, generateur] of Object.entries(GENERATEURS)) {
@@ -142,6 +141,65 @@ describe("Générateurs", () => {
 		expectStructureIssue(parseGenerateur(generateur), ["generateurs", 2]);
 	});
 
+	it.each(
+		(
+			[
+				[
+					"chauffe_eau_gaz",
+					["generateur_collectif", "generateur_multi_batiment"],
+				],
+				[
+					"convecteur",
+					[
+						"generateur_collectif",
+						"generateur_multi_batiment",
+						"position_volume_chauffe",
+					],
+				],
+				[
+					"poele",
+					[
+						"generateur_collectif",
+						"generateur_multi_batiment",
+						"position_volume_chauffe",
+					],
+				],
+				[
+					"radiateur_gaz",
+					[
+						"generateur_collectif",
+						"generateur_multi_batiment",
+						"position_volume_chauffe",
+					],
+				],
+				[
+					"reseau_urbain",
+					[
+						"generateur_collectif",
+						"generateur_multi_batiment",
+						"position_volume_chauffe",
+					],
+				],
+				[
+					"collectif_inconnu",
+					["generateur_collectif", "position_volume_chauffe"],
+				],
+			] as const
+		).flatMap(([nom, champs]) => champs.map((champ) => [nom, champ] as const)),
+	)("rejette %s sans %s : aucune valeur par défaut", (nom, champ) => {
+		const generateur = GENERATEURS[nom];
+		const position = {
+			...(generateur["position"] as object),
+			[champ]: undefined,
+		};
+		expectStructureIssue(parseGenerateur({ ...generateur, position }), [
+			"generateurs",
+			2,
+			"position",
+			champ,
+		]);
+	});
+
 	it("accepte un stockage indépendant sur une chaudière", () => {
 		expectValid(
 			parseGenerateur({
@@ -178,7 +236,7 @@ describe("Générateurs", () => {
 	});
 
 	it("rejette un diagnostic sans générateur", () => {
-		expectStructureIssue(parseDiagnostic({ ...DIAGNOSTIC, generateurs: [] }), [
+		expectStructureIssue(tryParse({ ...DIAGNOSTIC, generateurs: [] }), [
 			"generateurs",
 		]);
 	});

@@ -1,6 +1,5 @@
 import * as z from "zod";
-import type { Context } from "../context.js";
-import { bind } from "../issues.js";
+import { type Context, checkEntityExists } from "../parser.js";
 import type { EnumValues } from "../utils.js";
 import { reference, description } from "../common/common.js";
 import { type Mur } from "./enveloppe.mur.js";
@@ -18,16 +17,12 @@ export const TypePontThermique = {
 	baie_mur: "baie_mur",
 } as const;
 
-export const TypePontThermiqueSchema = z
-	.enum(TypePontThermique)
-	.meta({ title: "Type de pont thermique" });
-
 export type TypePontThermique = EnumValues<typeof TypePontThermique>;
 
-const _PontThermique = z.object({
+const PontThermiqueBaseDto = z.object({
 	reference,
 	description,
-	type: TypePontThermiqueSchema,
+	type: z.enum(TypePontThermique).meta({ title: "Type de pont thermique" }),
 	longueur: z.number().positive().meta({ title: "Longueur", unit: "m" }),
 	kpt: z.number().positive().nullable().meta({
 		title: "Valeur du pont thermique connu et justifié",
@@ -38,79 +33,77 @@ const _PontThermique = z.object({
 	pont_thermique_partiel: z.boolean().meta({ title: "Pont thermique partiel" }),
 });
 
-const PontThermiquePlancherBasMurSchema = _PontThermique
-	.omit({ pont_thermique_partiel: true })
-	.extend({
-		type: TypePontThermiqueSchema.extract([TypePontThermique.plancher_bas_mur]),
-	});
+const PontThermiquePlancherBasMurDto = PontThermiqueBaseDto.omit({
+	pont_thermique_partiel: true,
+}).extend({
+	type: PontThermiqueBaseDto.shape.type.extract([
+		TypePontThermique.plancher_bas_mur,
+	]),
+});
 
-const PontThermiquePlancherHautMurSchema = _PontThermique
-	.omit({ pont_thermique_partiel: true })
-	.extend({
-		type: TypePontThermiqueSchema.extract([
-			TypePontThermique.plancher_haut_mur,
-		]),
-	});
+const PontThermiquePlancherHautMurDto = PontThermiqueBaseDto.omit({
+	pont_thermique_partiel: true,
+}).extend({
+	type: PontThermiqueBaseDto.shape.type.extract([
+		TypePontThermique.plancher_haut_mur,
+	]),
+});
 
-const PontThermiqueBaieMurSchema = _PontThermique
-	.omit({ pont_thermique_partiel: true })
-	.extend({
-		type: TypePontThermiqueSchema.extract([TypePontThermique.baie_mur]),
-	});
+const PontThermiqueBaieMurDto = PontThermiqueBaseDto.omit({
+	pont_thermique_partiel: true,
+}).extend({
+	type: PontThermiqueBaseDto.shape.type.extract([TypePontThermique.baie_mur]),
+});
 
-const PontThermiquePorteMurSchema = _PontThermique
-	.omit({ pont_thermique_partiel: true })
-	.extend({
-		type: TypePontThermiqueSchema.extract([TypePontThermique.porte_mur]),
-	});
+const PontThermiquePorteMurDto = PontThermiqueBaseDto.omit({
+	pont_thermique_partiel: true,
+}).extend({
+	type: PontThermiqueBaseDto.shape.type.extract([TypePontThermique.porte_mur]),
+});
 
-const PontThermiqueRefendMurSchema = _PontThermique
-	.omit({ reference_paroi: true })
-	.extend({
-		type: TypePontThermiqueSchema.extract([TypePontThermique.refend_mur]),
-	});
+const PontThermiqueRefendMurDto = PontThermiqueBaseDto.omit({
+	reference_paroi: true,
+}).extend({
+	type: PontThermiqueBaseDto.shape.type.extract([TypePontThermique.refend_mur]),
+});
 
-const PontThermiquePlancherIntermediaireMurSchema = _PontThermique
-	.omit({ reference_paroi: true })
-	.extend({
-		type: TypePontThermiqueSchema.extract([
-			TypePontThermique.plancher_intermediaire_mur,
-		]),
-	});
+const PontThermiquePlancherIntermediaireMurDto = PontThermiqueBaseDto.omit({
+	reference_paroi: true,
+}).extend({
+	type: PontThermiqueBaseDto.shape.type.extract([
+		TypePontThermique.plancher_intermediaire_mur,
+	]),
+});
 
-export const PontThermiqueSchema = z.discriminatedUnion("type", [
-	PontThermiquePlancherBasMurSchema,
-	PontThermiquePlancherHautMurSchema,
-	PontThermiqueBaieMurSchema,
-	PontThermiquePorteMurSchema,
-	PontThermiquePlancherIntermediaireMurSchema,
-	PontThermiqueRefendMurSchema,
+export const PontThermiqueDto = z.discriminatedUnion("type", [
+	PontThermiquePlancherBasMurDto,
+	PontThermiquePlancherHautMurDto,
+	PontThermiqueBaieMurDto,
+	PontThermiquePorteMurDto,
+	PontThermiquePlancherIntermediaireMurDto,
+	PontThermiqueRefendMurDto,
 ]);
 
-export type PontThermiqueSchema = z.infer<typeof PontThermiqueSchema>;
+export type PontThermiqueDto = z.infer<typeof PontThermiqueDto>;
 
-export type PontThermiquePlancherBasMurSchema = z.infer<
-	typeof PontThermiquePlancherBasMurSchema
+export type PontThermiquePlancherBasMurDto = z.infer<
+	typeof PontThermiquePlancherBasMurDto
 >;
 
-export type PontThermiquePlancherHautMurSchema = z.infer<
-	typeof PontThermiquePlancherHautMurSchema
+export type PontThermiquePlancherHautMurDto = z.infer<
+	typeof PontThermiquePlancherHautMurDto
 >;
 
-export type PontThermiqueBaieMurSchema = z.infer<
-	typeof PontThermiqueBaieMurSchema
+export type PontThermiqueBaieMurDto = z.infer<typeof PontThermiqueBaieMurDto>;
+
+export type PontThermiquePorteMurDto = z.infer<typeof PontThermiquePorteMurDto>;
+
+export type PontThermiqueRefendMurDto = z.infer<
+	typeof PontThermiqueRefendMurDto
 >;
 
-export type PontThermiquePorteMurSchema = z.infer<
-	typeof PontThermiquePorteMurSchema
->;
-
-export type PontThermiqueRefendMurSchema = z.infer<
-	typeof PontThermiqueRefendMurSchema
->;
-
-export type PontThermiquePlancherIntermediaireMurSchema = z.infer<
-	typeof PontThermiquePlancherIntermediaireMurSchema
+export type PontThermiquePlancherIntermediaireMurDto = z.infer<
+	typeof PontThermiquePlancherIntermediaireMurDto
 >;
 
 export type PontThermique =
@@ -121,77 +114,126 @@ export type PontThermique =
 	| PontThermiquePlancherIntermediaireMur
 	| PontThermiqueRefendMur;
 
-export type PontThermiquePlancherBasMur = PontThermiquePlancherBasMurSchema & {
+export type PontThermiquePlancherBasMur = PontThermiquePlancherBasMurDto & {
 	mur: Mur;
 	paroi: PlancherBas;
 };
 
-export type PontThermiquePlancherHautMur =
-	PontThermiquePlancherHautMurSchema & { mur: Mur; paroi: PlancherHaut };
+export type PontThermiquePlancherHautMur = PontThermiquePlancherHautMurDto & {
+	mur: Mur;
+	paroi: PlancherHaut;
+};
 
-export type PontThermiqueBaieMur = PontThermiqueBaieMurSchema & {
+export type PontThermiqueBaieMur = PontThermiqueBaieMurDto & {
 	mur: Mur;
 	paroi: Baie;
 };
 
-export type PontThermiquePorteMur = PontThermiquePorteMurSchema & {
+export type PontThermiquePorteMur = PontThermiquePorteMurDto & {
 	mur: Mur;
 	paroi: Porte;
 };
 
-export type PontThermiqueRefendMur = PontThermiqueRefendMurSchema & {
+export type PontThermiqueRefendMur = PontThermiqueRefendMurDto & {
 	mur: Mur;
 	paroi: null;
 };
 
 export type PontThermiquePlancherIntermediaireMur =
-	PontThermiquePlancherIntermediaireMurSchema & { mur: Mur; paroi: null };
+	PontThermiquePlancherIntermediaireMurDto & { mur: Mur; paroi: null };
+
+export function isPontThermiquePlancherBasMur(
+	value: PontThermiqueDto,
+): value is PontThermiquePlancherBasMurDto;
 
 export function isPontThermiquePlancherBasMur(
 	value: PontThermique,
-): value is PontThermiquePlancherBasMur {
+): value is PontThermiquePlancherBasMur;
+
+export function isPontThermiquePlancherBasMur(
+	value: PontThermique | PontThermiqueDto,
+): value is PontThermiquePlancherBasMur | PontThermiquePlancherBasMurDto {
 	return value.type === TypePontThermique.plancher_bas_mur;
 }
 
 export function isPontThermiquePlancherHautMur(
+	value: PontThermiqueDto,
+): value is PontThermiquePlancherHautMurDto;
+
+export function isPontThermiquePlancherHautMur(
 	value: PontThermique,
-): value is PontThermiquePlancherHautMur {
+): value is PontThermiquePlancherHautMur;
+
+export function isPontThermiquePlancherHautMur(
+	value: PontThermique | PontThermiqueDto,
+): value is PontThermiquePlancherHautMur | PontThermiquePlancherHautMurDto {
 	return value.type === TypePontThermique.plancher_haut_mur;
 }
 
 export function isPontThermiqueBaieMur(
+	value: PontThermiqueDto,
+): value is PontThermiqueBaieMurDto;
+
+export function isPontThermiqueBaieMur(
 	value: PontThermique,
-): value is PontThermiqueBaieMur {
+): value is PontThermiqueBaieMur;
+
+export function isPontThermiqueBaieMur(
+	value: PontThermique | PontThermiqueDto,
+): value is PontThermiqueBaieMur | PontThermiqueBaieMurDto {
 	return value.type === TypePontThermique.baie_mur;
 }
 
 export function isPontThermiquePorteMur(
+	value: PontThermiqueDto,
+): value is PontThermiquePorteMurDto;
+
+export function isPontThermiquePorteMur(
 	value: PontThermique,
-): value is PontThermiquePorteMur {
+): value is PontThermiquePorteMur;
+
+export function isPontThermiquePorteMur(
+	value: PontThermique | PontThermiqueDto,
+): value is PontThermiquePorteMur | PontThermiquePorteMurDto {
 	return value.type === TypePontThermique.porte_mur;
 }
 
 export function isPontThermiquePlancherIntermediaireMur(
+	value: PontThermiqueDto,
+): value is PontThermiquePlancherIntermediaireMurDto;
+
+export function isPontThermiquePlancherIntermediaireMur(
 	value: PontThermique,
-): value is PontThermiquePlancherIntermediaireMur {
+): value is PontThermiquePlancherIntermediaireMur;
+
+export function isPontThermiquePlancherIntermediaireMur(
+	value: PontThermique | PontThermiqueDto,
+): value is
+	| PontThermiquePlancherIntermediaireMur
+	| PontThermiquePlancherIntermediaireMurDto {
 	return value.type === TypePontThermique.plancher_intermediaire_mur;
 }
 
 export function isPontThermiqueRefendMur(
+	value: PontThermiqueDto,
+): value is PontThermiqueRefendMurDto;
+
+export function isPontThermiqueRefendMur(
 	value: PontThermique,
-): value is PontThermiqueRefendMur {
+): value is PontThermiqueRefendMur;
+
+export function isPontThermiqueRefendMur(
+	value: PontThermique | PontThermiqueDto,
+): value is PontThermiqueRefendMur | PontThermiqueRefendMurDto {
 	return value.type === TypePontThermique.refend_mur;
 }
 
 /**
- * Règles :
- * - Le mur référencé doit correspondre à un mur déclaré
- * - La paroi référencée doit correspondre à une paroi déclarée du type attendu
- *
- * @throws {ParseError}
+ * @assert référence du mur pointe vers un mur existant
+ * @assert référence de la paroi pointe vers une paroi existante du type attendu
  */
 export const parsePontThermique = (
-	val: PontThermiqueSchema,
+	val: PontThermiqueDto,
 	ctx: Context & {
 		murs: readonly Mur[];
 		baies: readonly Baie[];
@@ -200,59 +242,47 @@ export const parsePontThermique = (
 		planchers_hauts: readonly PlancherHaut[];
 	},
 ): PontThermique => {
-	const { issues, path } = ctx;
-
-	const mur = bind({
-		entities: ctx.murs,
-		reference: val.reference_mur,
-		issues,
-		path: [...path, "reference_mur"],
-		message: "Le mur référencé n'existe pas",
+	const mur = checkEntityExists(val.reference_mur, ctx.murs, {
+		...ctx,
+		path: [...ctx.path, "reference_mur"],
 	});
+
+	if (!mur) return z.NEVER;
 
 	switch (val.type) {
 		case TypePontThermique.plancher_bas_mur: {
-			const paroi = bind({
-				entities: ctx.planchers_bas,
-				reference: val.reference_paroi,
-				issues,
-				path: [...path, "reference_paroi"],
-				message: "Le plancher bas référencé n'existe pas",
+			const paroi = checkEntityExists(val.reference_paroi, ctx.planchers_bas, {
+				...ctx,
+				path: [...ctx.path, "reference_paroi"],
 			});
-			return { ...val, mur, paroi };
+			return paroi ? { ...val, mur, paroi } : z.NEVER;
 		}
 		case TypePontThermique.plancher_haut_mur: {
-			const paroi = bind({
-				entities: ctx.planchers_hauts,
-				reference: val.reference_paroi,
-				issues,
-				path: [...path, "reference_paroi"],
-				message: "Le plancher haut référencé n'existe pas",
-			});
-			return { ...val, mur, paroi };
+			const paroi = checkEntityExists(
+				val.reference_paroi,
+				ctx.planchers_hauts,
+				{
+					...ctx,
+					path: [...ctx.path, "reference_paroi"],
+				},
+			);
+			return paroi ? { ...val, mur, paroi } : z.NEVER;
 		}
 		case TypePontThermique.baie_mur: {
-			const paroi = bind({
-				entities: ctx.baies,
-				reference: val.reference_paroi,
-				issues,
-				path: [...path, "reference_paroi"],
-				message: "La baie référencée n'existe pas",
+			const paroi = checkEntityExists(val.reference_paroi, ctx.baies, {
+				...ctx,
+				path: [...ctx.path, "reference_paroi"],
 			});
-			return { ...val, mur, paroi };
+			return paroi ? { ...val, mur, paroi } : z.NEVER;
 		}
 		case TypePontThermique.porte_mur: {
-			const paroi = bind({
-				entities: ctx.portes,
-				reference: val.reference_paroi,
-				issues,
-				path: [...path, "reference_paroi"],
-				message: "La porte référencée n'existe pas",
+			const paroi = checkEntityExists(val.reference_paroi, ctx.portes, {
+				...ctx,
+				path: [...ctx.path, "reference_paroi"],
 			});
-			return { ...val, mur, paroi };
+			return paroi ? { ...val, mur, paroi } : z.NEVER;
 		}
-		case TypePontThermique.refend_mur:
-		case TypePontThermique.plancher_intermediaire_mur:
+		default:
 			return { ...val, mur, paroi: null };
 	}
 };

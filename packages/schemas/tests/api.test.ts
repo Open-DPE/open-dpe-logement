@@ -27,14 +27,14 @@ const DOMAINES = [
 
 /**
  * Énumération métier : objet nommé en PascalCase dont toutes les valeurs sont
- * des chaînes (ex. `batiment.TypeBatiment`).
+ * des chaînes (ex. `batiment.TypeBatiment`) ou des nombres (`chauffage.TauxCharge`).
  */
 function isEnumeration(nom: string, valeur: unknown): boolean {
 	return (
 		/^[A-Z]/.test(nom) &&
 		typeof valeur === "object" &&
 		valeur !== null &&
-		Object.values(valeur).every((v) => typeof v === "string")
+		Object.values(valeur).every((v) => ["string", "number"].includes(typeof v))
 	);
 }
 
@@ -54,9 +54,15 @@ function valeursInterdites(namespace: object, chemin: string): string[] {
 }
 
 describe("API publique", () => {
-	it("la racine expose parse, serialize, les erreurs et les domaines", () => {
+	it("la racine expose les fonctions du diagnostic, l'erreur et les domaines", () => {
 		expect(Object.keys(api).sort()).toEqual(
-			["ISSUE_CODES", "PackageError", "parse", "serialize", ...DOMAINES].sort(),
+			[
+				"ValidationError",
+				"parseDiagnostic",
+				"parseDiagnosticDto",
+				"serializeDiagnostic",
+				...DOMAINES,
+			].sort(),
 		);
 	});
 
@@ -84,7 +90,7 @@ describe("API publique", () => {
 		expect(api.enveloppe.porte.TypeVitrage.double_vitrage).toBe(
 			"double_vitrage",
 		);
-		expect(api.generateur.LabelEcs.ne_performance_a).toBe("ne_performance_a");
+		expect(api.generateur.Label.ne_performance_a).toBe("ne_performance_a");
 		expect(api.chauffage.systeme.TypeDistribution).toBeTypeOf("object");
 		expect("safeParse" in api.batiment.TypeBatiment).toBe(false);
 		expect("safeParse" in api.enveloppe.paroi.Mitoyennete).toBe(false);
@@ -105,7 +111,7 @@ describe("API publique", () => {
 		expect(api.batiment.isMaison).toBeTypeOf("function");
 	});
 
-	it("les types des entités et des schémas d'entrée sont exposés", () => {
+	it("les types des entités et des DTO sont exposés", () => {
 		expectTypeOf<diagnostic.Diagnostic>().toHaveProperty("enveloppe");
 		expectTypeOf<generateur.Chaudiere>().toHaveProperty("energie");
 		expectTypeOf<batiment.appartement.Appartement>().toHaveProperty(
@@ -119,7 +125,7 @@ describe("API publique", () => {
 		expectTypeOf<enveloppe.localNonChauffe.paroi.Paroi>().toHaveProperty(
 			"isolation",
 		);
-		expectTypeOf<enveloppe.EnveloppeSchema>().toHaveProperty("murs");
+		expectTypeOf<enveloppe.EnveloppeDto>().toHaveProperty("murs");
 		expectTypeOf<production.panneauPhotovoltaique.PanneauPhotovoltaique>().toHaveProperty(
 			"modules",
 		);
@@ -129,6 +135,7 @@ describe("API publique", () => {
 		expectTypeOf<ventilation.installation.VMCDoubleFlux>().toHaveProperty(
 			"echangeur_thermique",
 		);
-		expectTypeOf<api.DiagnosticData>().toEqualTypeOf<diagnostic.DiagnosticSchema>();
+		expectTypeOf<api.DiagnosticDto>().toEqualTypeOf<diagnostic.DiagnosticDto>();
+		expectTypeOf<api.Diagnostic>().toEqualTypeOf<diagnostic.Diagnostic>();
 	});
 });

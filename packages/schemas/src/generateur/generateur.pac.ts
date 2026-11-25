@@ -1,40 +1,39 @@
 import * as z from "zod";
-import type { Generateur } from "./generateur.js";
+import type { Generateur, GenerateurDto } from "./generateur.js";
 import {
 	TypeGenerateur,
-	TypeGenerateurSchema,
 	EnergieGenerateur,
-	EnergieGenerateurSchema,
 	BienergieGenerateur,
-	BienergieGenerateurSchema,
-	PositionSchema,
-	SignaletiqueSchema,
-	StockageSchema,
-	GenerateurBaseSchema,
+	PositionDto,
+	SignaletiqueDto,
+	StockageDto,
+	GenerateurBaseDto,
 } from "./generateur.common.js";
 
-const PacBaseSchema = GenerateurBaseSchema.extend({
-	energie: EnergieGenerateurSchema.extract([EnergieGenerateur.electricite]),
-	position: PositionSchema.omit({ reseau_urbain_id: true }),
+const PacBaseDto = GenerateurBaseDto.extend({
+	energie: GenerateurBaseDto.shape.energie.extract([
+		EnergieGenerateur.electricite,
+	]),
+	position: PositionDto.omit({ reseau_urbain_id: true }),
 });
 
-export const PacAerothermiqueSchema = PacBaseSchema.extend({
-	type: TypeGenerateurSchema.extract([TypeGenerateur.pac_air_air]),
-	signaletique: SignaletiqueSchema.pick({ pn: true, seer: true, scop: true }),
+export const PacAerothermiqueDto = PacBaseDto.extend({
+	type: GenerateurBaseDto.shape.type.extract([TypeGenerateur.pac_air_air]),
+	signaletique: SignaletiqueDto.pick({ pn: true, seer: true, scop: true }),
 }).meta({ title: "PAC air/air" });
 
-export type PacAerothermiqueSchema = z.infer<typeof PacAerothermiqueSchema>;
-export type PacAerothermique = PacAerothermiqueSchema;
+export type PacAerothermiqueDto = z.infer<typeof PacAerothermiqueDto>;
+export type PacAerothermique = PacAerothermiqueDto;
 
-const PacGeothermiqueBaseSchema = PacBaseSchema.extend({
-	type: TypeGenerateurSchema.extract([
+const PacGeothermiqueBaseDto = PacBaseDto.extend({
+	type: GenerateurBaseDto.shape.type.extract([
 		TypeGenerateur.pac_air_eau,
 		TypeGenerateur.pac_eau_eau,
 		TypeGenerateur.pac_eau_glycolee_eau,
 		TypeGenerateur.pac_geothermique,
 	]),
-	stockage: StockageSchema.omit({ ballon_vertical: true }).nullable(),
-	signaletique: SignaletiqueSchema.pick({
+	stockage: StockageDto.omit({ ballon_vertical: true }).nullable(),
+	signaletique: SignaletiqueDto.pick({
 		pn: true,
 		seer: true,
 		scop: true,
@@ -42,15 +41,16 @@ const PacGeothermiqueBaseSchema = PacBaseSchema.extend({
 	}),
 }).meta({ title: "PAC géothermique" });
 
-export const PacClassiqueSchema = PacGeothermiqueBaseSchema.extend({
+export const PacClassiqueDto = PacGeothermiqueBaseDto.extend({
 	bienergie: z.null(),
 }).meta({ title: "PAC classique" });
 
-export type PacClassiqueSchema = z.infer<typeof PacClassiqueSchema>;
-export type PacClassique = PacClassiqueSchema;
+export type PacClassiqueDto = z.infer<typeof PacClassiqueDto>;
+export type PacClassique = PacClassiqueDto;
 
-const PacHybrideBaseSchema = PacGeothermiqueBaseSchema.extend({
-	signaletique: SignaletiqueSchema.pick({
+const PacHybrideBaseDto = PacGeothermiqueBaseDto.extend({
+	bienergie: z.enum(BienergieGenerateur).meta({ title: "Bienergie" }),
+	signaletique: SignaletiqueDto.pick({
 		pn: true,
 		seer: true,
 		scop: true,
@@ -67,105 +67,172 @@ const PacHybrideBaseSchema = PacGeothermiqueBaseSchema.extend({
 	}),
 });
 
-export const PacHybrideGazSchema = PacHybrideBaseSchema.extend({
-	bienergie: BienergieGenerateurSchema.extract([
+export const PacHybrideGazDto = PacHybrideBaseDto.extend({
+	bienergie: PacHybrideBaseDto.shape.bienergie.extract([
 		EnergieGenerateur.gaz_naturel,
 		EnergieGenerateur.gpl,
 	]),
 }).meta({ title: "PAC hybride gaz" });
 
-export type PacHybrideGazSchema = z.infer<typeof PacHybrideGazSchema>;
-export type PacHybrideGaz = PacHybrideGazSchema;
+export type PacHybrideGazDto = z.infer<typeof PacHybrideGazDto>;
+export type PacHybrideGaz = PacHybrideGazDto;
 
-export const PacHybrideFioulSchema = PacHybrideBaseSchema.extend({
-	bienergie: BienergieGenerateurSchema.extract([EnergieGenerateur.fioul]),
+export const PacHybrideFioulDto = PacHybrideBaseDto.extend({
+	bienergie: PacHybrideBaseDto.shape.bienergie.extract([
+		EnergieGenerateur.fioul,
+	]),
 }).meta({ title: "PAC hybride fioul" });
 
-export type PacHybrideFioulSchema = z.infer<typeof PacHybrideFioulSchema>;
-export type PacHybrideFioul = PacHybrideFioulSchema;
+export type PacHybrideFioulDto = z.infer<typeof PacHybrideFioulDto>;
+export type PacHybrideFioul = PacHybrideFioulDto;
 
-export const PacHybrideBoisSchema = PacHybrideBaseSchema.extend({
-	bienergie: BienergieGenerateurSchema.extract([
+export const PacHybrideBoisDto = PacHybrideBaseDto.extend({
+	bienergie: PacHybrideBaseDto.shape.bienergie.extract([
 		EnergieGenerateur.bois_buche,
 		EnergieGenerateur.bois_plaquette,
 		EnergieGenerateur.bois_granule,
 	]),
-	signaletique: PacHybrideBaseSchema.shape.signaletique.omit({
+	signaletique: PacHybrideBaseDto.shape.signaletique.omit({
 		tfonc30: true,
 		tfonc100: true,
 	}),
 }).meta({ title: "PAC hybride bois" });
 
-export type PacHybrideBoisSchema = z.infer<typeof PacHybrideBoisSchema>;
-export type PacHybrideBois = PacHybrideBoisSchema;
+export type PacHybrideBoisDto = z.infer<typeof PacHybrideBoisDto>;
+export type PacHybrideBois = PacHybrideBoisDto;
 
-export const PacHybrideSchema = z
+export const PacHybrideDto = z
 	.discriminatedUnion("bienergie", [
-		PacHybrideGazSchema,
-		PacHybrideFioulSchema,
-		PacHybrideBoisSchema,
+		PacHybrideGazDto,
+		PacHybrideFioulDto,
+		PacHybrideBoisDto,
 	])
 	.meta({ title: "PAC hybride" });
 
-export type PacHybrideSchema = z.infer<typeof PacHybrideSchema>;
-export type PacHybride = PacHybrideSchema;
+export type PacHybrideDto = z.infer<typeof PacHybrideDto>;
+export type PacHybride = PacHybrideDto;
 
-export const PacGeothermiqueSchema = z
+export const PacGeothermiqueDto = z
 	.discriminatedUnion("bienergie", [
-		PacClassiqueSchema,
-		PacHybrideGazSchema,
-		PacHybrideFioulSchema,
-		PacHybrideBoisSchema,
+		PacClassiqueDto,
+		PacHybrideGazDto,
+		PacHybrideFioulDto,
+		PacHybrideBoisDto,
 	])
 	.meta({ title: "PAC géothermique" });
 
-export type PacGeothermiqueSchema = z.infer<typeof PacGeothermiqueSchema>;
-export type PacGeothermique = PacGeothermiqueSchema;
+export type PacGeothermiqueDto = z.infer<typeof PacGeothermiqueDto>;
+export type PacGeothermique = PacGeothermiqueDto;
 
-export const PacSchema = z
-	.discriminatedUnion("type", [PacAerothermiqueSchema, PacGeothermiqueSchema])
+export const PacDto = z
+	.discriminatedUnion("type", [PacAerothermiqueDto, PacGeothermiqueDto])
 	.meta({ title: "PAC" });
 
-export type PacSchema = z.infer<typeof PacSchema>;
-export type Pac = PacSchema;
+export type PacDto = z.infer<typeof PacDto>;
+export type Pac = PacDto;
 
-export const isPac = (value: Generateur): value is Pac =>
-	value.type === TypeGenerateur.pac_air_air ||
-	value.type === TypeGenerateur.pac_air_eau ||
-	value.type === TypeGenerateur.pac_eau_eau ||
-	value.type === TypeGenerateur.pac_eau_glycolee_eau ||
-	value.type === TypeGenerateur.pac_geothermique;
+export function isPac(value: GenerateurDto): value is PacDto;
+export function isPac(value: Generateur): value is Pac;
+export function isPac(
+	value: Generateur | GenerateurDto,
+): value is Pac | PacDto {
+	return (
+		value.type === TypeGenerateur.pac_air_air ||
+		value.type === TypeGenerateur.pac_air_eau ||
+		value.type === TypeGenerateur.pac_eau_eau ||
+		value.type === TypeGenerateur.pac_eau_glycolee_eau ||
+		value.type === TypeGenerateur.pac_geothermique
+	);
+}
 
-export const isPacAerothermique = (
+export function isPacAerothermique(
+	value: GenerateurDto,
+): value is PacAerothermiqueDto;
+
+export function isPacAerothermique(
 	value: Generateur,
-): value is PacAerothermique => value.type === TypeGenerateur.pac_air_air;
+): value is PacAerothermique;
 
-export const isPacGeothermique = (
-	value: Generateur,
-): value is PacGeothermique =>
-	value.type === TypeGenerateur.pac_air_eau ||
-	value.type === TypeGenerateur.pac_eau_eau ||
-	value.type === TypeGenerateur.pac_eau_glycolee_eau ||
-	value.type === TypeGenerateur.pac_geothermique;
+export function isPacAerothermique(
+	value: Generateur | GenerateurDto,
+): value is PacAerothermique | PacAerothermiqueDto {
+	return value.type === TypeGenerateur.pac_air_air;
+}
 
-export const isPacClassique = (value: Generateur): value is PacClassique =>
-	isPacGeothermique(value) && value.bienergie === null;
+export function isPacGeothermique(
+	value: GenerateurDto,
+): value is PacGeothermiqueDto;
 
-export const isPacHybride = (value: Generateur): value is PacHybride =>
-	isPacGeothermique(value) && value.bienergie !== null;
+export function isPacGeothermique(value: Generateur): value is PacGeothermique;
 
-export const isPacHybrideGaz = (value: Generateur): value is PacHybrideGaz =>
-	isPacHybride(value) &&
-	(value.bienergie === EnergieGenerateur.gaz_naturel ||
-		value.bienergie === EnergieGenerateur.gpl);
+export function isPacGeothermique(
+	value: Generateur | GenerateurDto,
+): value is PacGeothermique | PacGeothermiqueDto {
+	return (
+		value.type === TypeGenerateur.pac_air_eau ||
+		value.type === TypeGenerateur.pac_eau_eau ||
+		value.type === TypeGenerateur.pac_eau_glycolee_eau ||
+		value.type === TypeGenerateur.pac_geothermique
+	);
+}
 
-export const isPacHybrideFioul = (
-	value: Generateur,
-): value is PacHybrideFioul =>
-	isPacHybride(value) && value.bienergie === EnergieGenerateur.fioul;
+export function isPacClassique(value: GenerateurDto): value is PacClassiqueDto;
+export function isPacClassique(value: Generateur): value is PacClassique;
+export function isPacClassique(
+	value: Generateur | GenerateurDto,
+): value is PacClassique | PacClassiqueDto {
+	return isPacGeothermique(value) && value.bienergie === null;
+}
 
-export const isPacHybrideBois = (value: Generateur): value is PacHybrideBois =>
-	isPacHybride(value) &&
-	(value.bienergie === EnergieGenerateur.bois_buche ||
-		value.bienergie === EnergieGenerateur.bois_granule ||
-		value.bienergie === EnergieGenerateur.bois_plaquette);
+export function isPacHybride(value: GenerateurDto): value is PacHybrideDto;
+export function isPacHybride(value: Generateur): value is PacHybride;
+export function isPacHybride(
+	value: Generateur | GenerateurDto,
+): value is PacHybride | PacHybrideDto {
+	return isPacGeothermique(value) && value.bienergie !== null;
+}
+
+export function isPacHybrideGaz(
+	value: GenerateurDto,
+): value is PacHybrideGazDto;
+
+export function isPacHybrideGaz(value: Generateur): value is PacHybrideGaz;
+
+export function isPacHybrideGaz(
+	value: Generateur | GenerateurDto,
+): value is PacHybrideGaz | PacHybrideGazDto {
+	return (
+		isPacHybride(value) &&
+		(value.bienergie === EnergieGenerateur.gaz_naturel ||
+			value.bienergie === EnergieGenerateur.gpl)
+	);
+}
+
+export function isPacHybrideFioul(
+	value: GenerateurDto,
+): value is PacHybrideFioulDto;
+
+export function isPacHybrideFioul(value: Generateur): value is PacHybrideFioul;
+
+export function isPacHybrideFioul(
+	value: Generateur | GenerateurDto,
+): value is PacHybrideFioul | PacHybrideFioulDto {
+	return isPacHybride(value) && value.bienergie === EnergieGenerateur.fioul;
+}
+
+export function isPacHybrideBois(
+	value: GenerateurDto,
+): value is PacHybrideBoisDto;
+
+export function isPacHybrideBois(value: Generateur): value is PacHybrideBois;
+
+export function isPacHybrideBois(
+	value: Generateur | GenerateurDto,
+): value is PacHybrideBois | PacHybrideBoisDto {
+	return (
+		isPacHybride(value) &&
+		(value.bienergie === EnergieGenerateur.bois_buche ||
+			value.bienergie === EnergieGenerateur.bois_granule ||
+			value.bienergie === EnergieGenerateur.bois_plaquette)
+	);
+}

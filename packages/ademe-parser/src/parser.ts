@@ -27,7 +27,7 @@ const STRING_ONLY_TAGS = new Set([
 	// BAN / adresse_bien : codes à préserver tels quels (zéros significatifs,
 	// ex. code postal "02100" -> deviendrait 2100 en number sans ce garde).
 	// Même logique que SIREN/numero_fiscal_local ci-dessus. Trouvé via le
-	// corpus réel de fixtures (ademe-models/tests/fixtures.test.ts).
+	// corpus réel de fixtures (ademe-schemas/tests/fixtures.test.ts).
 	"code_postal_brut",
 	"ban_postcode",
 	"ban_citycode",
@@ -40,12 +40,12 @@ const STRING_ONLY_TAGS = new Set([
 	// chiffres" (ex. "E410") qui collisionne avec la détection de notation
 	// scientifique de strnum (fast-xml-parser) -- "E410" est interprété comme
 	// une notation "E<exposant>" à mantisse vide et devient NaN. Constaté via
-	// le corpus réel (ademe-models/tests/fixtures.test.ts).
+	// le corpus réel (ademe-schemas/tests/fixtures.test.ts).
 	"idpar",
 	// XSD (DPE et Audit) : type="xs:string", champ générique dont le contenu
 	// ressemble souvent à un nombre (fiche_technique_collection > ...
 	// sous_fiche_technique > valeur). Trouvé via le corpus réel de fixtures
-	// (ademe-models/tests/fixtures.test.ts) : sans ce garde, une valeur "1"
+	// (ademe-schemas/tests/fixtures.test.ts) : sans ce garde, une valeur "1"
 	// devient le number 1.
 	"valeur",
 	// Texte libre (souvent de mauvaise qualité de saisie -- un diagnostiqueur
@@ -119,7 +119,7 @@ const STRING_ONLY_TAGS = new Set([
 	"telephone_diagnostiqueur",
 	"uri_interne_image",
 	// Absent des XSD, renseigné à la racine des exports XML (cf. README
-	// d'`ademe-models`).
+	// d'`ademe-schemas`).
 	"numero_audit",
 ]);
 

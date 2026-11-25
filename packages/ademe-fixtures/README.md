@@ -15,7 +15,7 @@ npm i -D @open-dpe-logement/ademe-fixtures
 ```ts
 import { loadFixtures } from "@open-dpe-logement/ademe-fixtures";
 import { parseXML } from "@open-dpe-logement/ademe-parser";
-import { parse } from "@open-dpe-logement/ademe-models";
+import { parse } from "@open-dpe-logement/ademe-schemas";
 
 const fixtures = (await loadFixtures("dpe"))
     .map((fixture) => ({ ...fixture, data: parseXML(fixture.xml) }))

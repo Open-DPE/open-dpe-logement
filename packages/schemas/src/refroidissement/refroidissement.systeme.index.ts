@@ -1,1 +1,1 @@
-export type { SystemeSchema, Systeme } from "./refroidissement.systeme.js";
+export type { Systeme, SystemeDto } from "./refroidissement.systeme.js";

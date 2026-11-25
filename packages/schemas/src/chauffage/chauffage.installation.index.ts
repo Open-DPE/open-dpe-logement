@@ -1,6 +1,6 @@
 export {
-	type SolaireThermiqueSchema,
-	type InstallationSchema,
+	type SolaireThermiqueDto,
+	type InstallationDto,
 	type Installation,
 	TypeRegulation,
 	TypeProgrammation,

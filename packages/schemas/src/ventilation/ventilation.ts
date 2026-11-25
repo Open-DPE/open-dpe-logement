@@ -1,45 +1,40 @@
 import * as z from "zod";
-import type { Context } from "../context.js";
-import { checkReferences, parseAll } from "../issues.js";
+import { type Context, checkUniqueReferences } from "../parser.js";
 
 import {
 	type Installation,
-	InstallationSchema,
+	InstallationDto,
 	parseInstallation,
 } from "./ventilation.installation.js";
 
-export const VentilationSchema = z
+export const VentilationDto = z
 	.object({
-		installations: z.array(InstallationSchema).min(1).meta({
+		installations: z.array(InstallationDto).min(1).meta({
 			title: "Installations",
 		}),
 	})
 	.meta({ title: "Ventilation" });
 
-export type VentilationSchema = z.infer<typeof VentilationSchema>;
+export type VentilationDto = z.infer<typeof VentilationDto>;
 export type Ventilation = { installations: Installation[] };
 
 /**
- * Règles :
- * - Unicité des références des installations
+ * @assert références des installations uniques
  */
 export const parseVentilation = (
-	val: VentilationSchema,
+	val: VentilationDto,
 	ctx: Context,
 ): Ventilation => {
-	const { issues, path } = ctx;
-
-	checkReferences({
-		entities: val.installations,
-		issues,
-		path: [...path, "installations"],
+	checkUniqueReferences(val.installations, {
+		...ctx,
+		path: [...ctx.path, "installations"],
 	});
 
 	return {
-		installations: parseAll(val.installations, (installation, index) =>
-			parseInstallation(installation, {
+		installations: val.installations.map((item, index) =>
+			parseInstallation(item, {
 				...ctx,
-				path: [...path, "installations", index],
+				path: [...ctx.path, "installations", index],
 			}),
 		),
 	};

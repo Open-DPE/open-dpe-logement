@@ -1,157 +1,172 @@
 import * as z from "zod";
-import { checkAnnee } from "../issues.js";
-import type { Context } from "../context.js";
+import { type Context, checkAnnee } from "../parser.js";
 
 import {
-	GenerateurAirChaudSchema,
+	GenerateurAirChaudDto,
 	isGenerateurAirChaud,
 } from "./generateur.air-chaud.js";
 
-import { ChaudiereSchema, isChaudiere } from "./generateur.chaudiere.js";
-
-import { ChauffeEauSchema, isChauffeEau } from "./generateur.chauffe-eau.js";
-
-import { ClimatiseurSchema, isClimatiseur } from "./generateur.climatiseur.js";
+import { ChaudiereDto, isChaudiere } from "./generateur.chaudiere.js";
+import { ChauffeEauDto, isChauffeEau } from "./generateur.chauffe-eau.js";
+import { ClimatiseurDto, isClimatiseur } from "./generateur.climatiseur.js";
 
 import {
-	EmetteurElectriqueSchema,
+	EmetteurElectriqueDto,
 	isEmetteurElectrique,
 } from "./generateur.emetteur-electrique.js";
 
 import {
-	GenerateurInconnuSchema,
+	GenerateurInconnuDto,
 	isGenerateurInconnu,
 } from "./generateur.inconnu.js";
 
 import {
-	PacSchema,
-	PacClassiqueSchema,
-	PacHybrideSchema,
+	PacDto,
+	PacClassiqueDto,
+	PacHybrideDto,
 	isPac,
 	isPacClassique,
 	isPacHybride,
 } from "./generateur.pac.js";
 
 import {
-	PoeleBouilleurSchema,
+	PoeleBouilleurDto,
 	isPoeleBouilleur,
 } from "./generateur.poele-bouilleur.js";
 
 import {
-	PoeleOuInsertSchema,
+	PoeleOuInsertDto,
 	isPoeleOuInsert,
 } from "./generateur.poele-insert.js";
 
-import {
-	RadiateurGazSchema,
-	isRadiateurGaz,
-} from "./generateur.radiateur-gaz.js";
+import { RadiateurGazDto, isRadiateurGaz } from "./generateur.radiateur-gaz.js";
 
-import {
-	ReseauUrbainSchema,
-	isReseauUrbain,
-} from "./generateur.reseau-urbain.js";
+import { ReseauUrbainDto, isReseauUrbain } from "./generateur.reseau-urbain.js";
 
-export const GenerateurChauffageSchema = z
+export const GenerateurChauffageDto = z
 	.discriminatedUnion("type", [
-		ChaudiereSchema,
-		PoeleBouilleurSchema,
-		PoeleOuInsertSchema,
-		RadiateurGazSchema,
-		EmetteurElectriqueSchema,
-		GenerateurAirChaudSchema,
-		PacSchema,
-		ReseauUrbainSchema,
-		GenerateurInconnuSchema,
+		ChaudiereDto,
+		PoeleBouilleurDto,
+		PoeleOuInsertDto,
+		RadiateurGazDto,
+		EmetteurElectriqueDto,
+		GenerateurAirChaudDto,
+		PacDto,
+		ReseauUrbainDto,
+		GenerateurInconnuDto,
 	])
 	.meta({ title: "Générateur de chauffage" });
 
-export type GenerateurChauffageSchema = z.infer<
-	typeof GenerateurChauffageSchema
->;
-export type GenerateurChauffage = GenerateurChauffageSchema;
+export type GenerateurChauffageDto = z.infer<typeof GenerateurChauffageDto>;
+export type GenerateurChauffage = GenerateurChauffageDto;
 
-export const GenerateurEcsSchema = z
+export const GenerateurEcsDto = z
 	.discriminatedUnion("type", [
-		ChaudiereSchema,
-		PoeleBouilleurSchema,
-		ChauffeEauSchema,
-		PacClassiqueSchema,
-		PacHybrideSchema,
-		ReseauUrbainSchema,
-		GenerateurInconnuSchema,
+		ChaudiereDto,
+		PoeleBouilleurDto,
+		ChauffeEauDto,
+		PacClassiqueDto,
+		PacHybrideDto,
+		ReseauUrbainDto,
+		GenerateurInconnuDto,
 	])
 	.meta({ title: "Générateur d'ECS" });
 
-export type GenerateurEcsSchema = z.infer<typeof GenerateurEcsSchema>;
-export type GenerateurEcs = GenerateurEcsSchema;
+export type GenerateurEcsDto = z.infer<typeof GenerateurEcsDto>;
+export type GenerateurEcs = GenerateurEcsDto;
 
-export const GenerateurRefroidissementSchema = z
-	.discriminatedUnion("type", [
-		ClimatiseurSchema,
-		PacSchema,
-		ReseauUrbainSchema,
-	])
+export const GenerateurRefroidissementDto = z
+	.discriminatedUnion("type", [ClimatiseurDto, PacDto, ReseauUrbainDto])
 	.meta({ title: "Générateur de refroidissement" });
 
-export type GenerateurRefroidissementSchema = z.infer<
-	typeof GenerateurRefroidissementSchema
+export type GenerateurRefroidissementDto = z.infer<
+	typeof GenerateurRefroidissementDto
 >;
-export type GenerateurRefroidissement = GenerateurRefroidissementSchema;
+export type GenerateurRefroidissement = GenerateurRefroidissementDto;
 
-export const GenerateurSchema = z
+export const GenerateurDto = z
 	.discriminatedUnion("type", [
-		ChaudiereSchema,
-		PoeleBouilleurSchema,
-		PoeleOuInsertSchema,
-		RadiateurGazSchema,
-		EmetteurElectriqueSchema,
-		GenerateurAirChaudSchema,
-		PacSchema,
-		ChauffeEauSchema,
-		ClimatiseurSchema,
-		ReseauUrbainSchema,
-		GenerateurInconnuSchema,
+		ChaudiereDto,
+		PoeleBouilleurDto,
+		PoeleOuInsertDto,
+		RadiateurGazDto,
+		EmetteurElectriqueDto,
+		GenerateurAirChaudDto,
+		PacDto,
+		ChauffeEauDto,
+		ClimatiseurDto,
+		ReseauUrbainDto,
+		GenerateurInconnuDto,
 	])
 	.meta({ title: "Générateur" });
 
-export type GenerateurSchema = z.infer<typeof GenerateurSchema>;
-export type Generateur = GenerateurSchema;
+export type GenerateurDto = z.infer<typeof GenerateurDto>;
+export type Generateur = GenerateurDto;
 
-export const isGenerateurChauffage = (
+export function isGenerateurChauffage(
+	value: GenerateurDto,
+): value is GenerateurChauffageDto;
+
+export function isGenerateurChauffage(
 	value: Generateur,
-): value is GenerateurChauffage =>
-	isChaudiere(value) ||
-	isPoeleBouilleur(value) ||
-	isPoeleOuInsert(value) ||
-	isRadiateurGaz(value) ||
-	isEmetteurElectrique(value) ||
-	isGenerateurAirChaud(value) ||
-	isPac(value) ||
-	isReseauUrbain(value) ||
-	isGenerateurInconnu(value);
+): value is GenerateurChauffage;
 
-export const isGenerateurEcs = (value: Generateur): value is GenerateurEcs =>
-	isChaudiere(value) ||
-	isPoeleBouilleur(value) ||
-	isChauffeEau(value) ||
-	isPacClassique(value) ||
-	isPacHybride(value) ||
-	isReseauUrbain(value) ||
-	isGenerateurInconnu(value);
+export function isGenerateurChauffage(
+	value: GenerateurDto | Generateur,
+): value is GenerateurChauffageDto | GenerateurChauffage {
+	return (
+		isChaudiere(value) ||
+		isPoeleBouilleur(value) ||
+		isPoeleOuInsert(value) ||
+		isRadiateurGaz(value) ||
+		isEmetteurElectrique(value) ||
+		isGenerateurAirChaud(value) ||
+		isPac(value) ||
+		isReseauUrbain(value) ||
+		isGenerateurInconnu(value)
+	);
+}
 
-export const isGenerateurRefroidissement = (
+export function isGenerateurEcs(
+	value: GenerateurDto,
+): value is GenerateurEcsDto;
+
+export function isGenerateurEcs(value: Generateur): value is GenerateurEcs;
+
+export function isGenerateurEcs(
+	value: GenerateurDto | Generateur,
+): value is GenerateurEcsDto | GenerateurEcs {
+	return (
+		isChaudiere(value) ||
+		isPoeleBouilleur(value) ||
+		isChauffeEau(value) ||
+		isPacClassique(value) ||
+		isPacHybride(value) ||
+		isReseauUrbain(value) ||
+		isGenerateurInconnu(value)
+	);
+}
+
+export function isGenerateurRefroidissement(
+	value: GenerateurDto,
+): value is GenerateurRefroidissementDto;
+
+export function isGenerateurRefroidissement(
 	value: Generateur,
-): value is GenerateurRefroidissement =>
-	isClimatiseur(value) || isPac(value) || isReseauUrbain(value);
+): value is GenerateurRefroidissement;
+
+export function isGenerateurRefroidissement(
+	value: GenerateurDto | Generateur,
+): value is GenerateurRefroidissementDto | GenerateurRefroidissement {
+	return isClimatiseur(value) || isPac(value) || isReseauUrbain(value);
+}
 
 /**
- * Règles :
- * - L'année d'installation doit être supérieure ou égale à l'année de construction du bâtiment
- * - L'année d'installation doit être inférieure ou égale à l'année d'établissement du diagnostic
+ * @assert année d'installation supérieure ou égale à l'année de construction du bâtiment
+ * @assert année d'installation inférieure ou égale à l'année de visite
  */
 export const parseGenerateur = (
-	val: GenerateurSchema,
+	val: GenerateurDto,
 	ctx: Context,
 ): Generateur => {
 	checkAnnee(val.annee_installation, {

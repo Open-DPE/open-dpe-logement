@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { parseDiagnostic } from "../../src/diagnostic/diagnostic.js";
 import { DIAGNOSTIC, patchAt } from "../diagnostic/diagnostic.fixtures.js";
 import { GENERATEURS } from "../generateur/generateurs.fixtures.js";
 import {
@@ -7,6 +6,8 @@ import {
 	expectStructureIssue,
 	expectValid,
 	type Path,
+	MESSAGES,
+	tryParse,
 } from "../helpers.js";
 
 const INSTALLATION: Path = ["ecs", "installations", 0];
@@ -14,7 +15,7 @@ const SYSTEME: Path = [...INSTALLATION, "systemes", 0];
 
 /** Diagnostic dont le système ECS référence le générateur donné. */
 const withGenerateur = (generateur: Record<string, unknown>) =>
-	parseDiagnostic(
+	tryParse(
 		patchAt(
 			{ ...DIAGNOSTIC, generateurs: [...DIAGNOSTIC.generateurs, generateur] },
 			SYSTEME,
@@ -45,7 +46,7 @@ describe("ECS", () => {
 		expectIssue(
 			withGenerateur(GENERATEURS.convecteur),
 			[...SYSTEME, "reference_generateur"],
-			"UNPROCESSABLE",
+			MESSAGES.sans_ecs,
 		);
 	});
 
@@ -53,7 +54,7 @@ describe("ECS", () => {
 		const value = structuredClone(DIAGNOSTIC);
 		const systemes = value.ecs.installations[0]!.systemes;
 		systemes.push({ ...systemes[0]!, reference: "appoint" });
-		expectValid(parseDiagnostic(value));
+		expectValid(tryParse(value));
 	});
 
 	it("rejette plus de deux systèmes par installation", () => {
@@ -63,12 +64,12 @@ describe("ECS", () => {
 			{ ...systemes[0]!, reference: "appoint-1" },
 			{ ...systemes[0]!, reference: "appoint-2" },
 		);
-		expectStructureIssue(parseDiagnostic(value), [...INSTALLATION, "systemes"]);
+		expectStructureIssue(tryParse(value), [...INSTALLATION, "systemes"]);
 	});
 
 	it("rejette une fraction solaire supérieure à 1", () => {
 		expectStructureIssue(
-			parseDiagnostic(
+			tryParse(
 				patchAt(DIAGNOSTIC, INSTALLATION, {
 					solaire_thermique: {
 						usage: "ecs",

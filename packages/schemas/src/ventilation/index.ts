@@ -1,2 +1,2 @@
-export type { Ventilation, VentilationSchema } from "./ventilation.js";
+export type { Ventilation, VentilationDto } from "./ventilation.js";
 export * as installation from "./ventilation.installation.index.js";

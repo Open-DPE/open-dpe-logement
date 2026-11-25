@@ -1,26 +1,22 @@
 import * as z from "zod";
-import type { Generateur } from "./generateur.js";
+import type { Generateur, GenerateurDto } from "./generateur.js";
 import {
 	TypeGenerateur,
-	TypeGenerateurSchema,
 	EnergieGenerateur,
-	EnergieGenerateurSchema,
-	LabelEcs,
-	LabelEcsSchema,
+	Label,
 	ModeCombustion,
-	ModeCombustionSchema,
-	PositionSchema,
-	SignaletiqueSchema,
-	StockageSchema,
-	GenerateurBaseSchema,
+	PositionDto,
+	SignaletiqueDto,
+	StockageDto,
+	GenerateurBaseDto,
 } from "./generateur.common.js";
 
-const ChauffeEauBaseSchema = GenerateurBaseSchema.extend({
-	position: PositionSchema.omit({ reseau_urbain_id: true }).extend({
-		generateur_collectif: z.literal(false).default(false),
-		generateur_multi_batiment: z.literal(false).default(false),
+const ChauffeEauBaseDto = GenerateurBaseDto.extend({
+	position: PositionDto.omit({ reseau_urbain_id: true }).extend({
+		generateur_collectif: z.literal(false),
+		generateur_multi_batiment: z.literal(false),
 	}),
-	signaletique: SignaletiqueSchema.pick({
+	signaletique: SignaletiqueDto.pick({
 		pn: true,
 		label: true,
 		cop: true,
@@ -30,104 +26,150 @@ const ChauffeEauBaseSchema = GenerateurBaseSchema.extend({
 		qp0: true,
 		pveilleuse: true,
 	}).extend({
-		label: LabelEcsSchema.nullable(),
+		label: SignaletiqueDto.shape.label
+			.unwrap()
+			.extract([
+				Label.ne_performance_a,
+				Label.ne_performance_b,
+				Label.ne_performance_c,
+			])
+			.nullable(),
+		mode_combustion: SignaletiqueDto.shape.mode_combustion
+			.unwrap()
+			.extract([ModeCombustion.standard, ModeCombustion.condensation])
+			.meta({ title: "Mode de combustion" })
+			.nullable(),
 	}),
 });
 
-export const ChauffeEauGazSchema = ChauffeEauBaseSchema.extend({
-	type: TypeGenerateurSchema.extract([TypeGenerateur.chauffe_eau]),
-	energie: EnergieGenerateurSchema.extract([
+export const ChauffeEauGazDto = ChauffeEauBaseDto.extend({
+	type: GenerateurBaseDto.shape.type.extract([TypeGenerateur.chauffe_eau]),
+	energie: GenerateurBaseDto.shape.energie.extract([
 		EnergieGenerateur.gaz_naturel,
 		EnergieGenerateur.gpl,
 	]),
-	stockage: StockageSchema.omit({ ballon_vertical: true }).nullable(),
-	signaletique: ChauffeEauBaseSchema.shape.signaletique
-		.omit({ cop: true, label: true })
-		.extend({
-			mode_combustion: ModeCombustionSchema.exclude([
-				ModeCombustion.basse_temperature,
-			]).nullable(),
-		}),
+	stockage: StockageDto.omit({ ballon_vertical: true }).nullable(),
+	signaletique: ChauffeEauBaseDto.shape.signaletique.omit({
+		cop: true,
+		label: true,
+	}),
 }).meta({ title: "Chauffe-eau gaz" });
 
-export type ChauffeEauGazSchema = z.infer<typeof ChauffeEauGazSchema>;
-export type ChauffeEauGaz = ChauffeEauGazSchema;
+export type ChauffeEauGazDto = z.infer<typeof ChauffeEauGazDto>;
+export type ChauffeEauGaz = ChauffeEauGazDto;
 
-export const ChauffeEauElectriqueSchema = ChauffeEauBaseSchema.extend({
-	type: TypeGenerateurSchema.extract([TypeGenerateur.chauffe_eau]),
-	energie: EnergieGenerateurSchema.extract([EnergieGenerateur.electricite]),
-	stockage: StockageSchema.nullable(),
-	signaletique: ChauffeEauBaseSchema.shape.signaletique.pick({
+export const ChauffeEauElectriqueDto = ChauffeEauBaseDto.extend({
+	type: GenerateurBaseDto.shape.type.extract([TypeGenerateur.chauffe_eau]),
+	energie: GenerateurBaseDto.shape.energie.extract([
+		EnergieGenerateur.electricite,
+	]),
+	stockage: StockageDto.nullable(),
+	signaletique: ChauffeEauBaseDto.shape.signaletique.pick({
 		pn: true,
 		label: true,
 	}),
 }).meta({ title: "Chauffe-eau électrique" });
 
-export type ChauffeEauElectriqueSchema = z.infer<
-	typeof ChauffeEauElectriqueSchema
->;
-export type ChauffeEauElectrique = ChauffeEauElectriqueSchema;
+export type ChauffeEauElectriqueDto = z.infer<typeof ChauffeEauElectriqueDto>;
+export type ChauffeEauElectrique = ChauffeEauElectriqueDto;
 
-export const ChauffeEauClassiqueSchema = z
-	.discriminatedUnion("energie", [
-		ChauffeEauGazSchema,
-		ChauffeEauElectriqueSchema,
-	])
+export const ChauffeEauClassiqueDto = z
+	.discriminatedUnion("energie", [ChauffeEauGazDto, ChauffeEauElectriqueDto])
 	.meta({ title: "Chauffe-eau classique" });
 
-export type ChauffeEauClassiqueSchema = z.infer<
-	typeof ChauffeEauClassiqueSchema
->;
-export type ChauffeEauClassique = ChauffeEauClassiqueSchema;
+export type ChauffeEauClassiqueDto = z.infer<typeof ChauffeEauClassiqueDto>;
+export type ChauffeEauClassique = ChauffeEauClassiqueDto;
 
-export const ChauffeEauThermodynamiqueSchema = ChauffeEauBaseSchema.extend({
-	type: TypeGenerateurSchema.extract([
+export const ChauffeEauThermodynamiqueDto = ChauffeEauBaseDto.extend({
+	type: ChauffeEauBaseDto.shape.type.extract([
 		TypeGenerateur.cet_air_ambiant,
 		TypeGenerateur.cet_air_exterieur,
 		TypeGenerateur.cet_air_extrait,
 	]),
-	energie: EnergieGenerateurSchema.extract([EnergieGenerateur.electricite]),
-	stockage: StockageSchema.omit({ ballon_vertical: true }).nullable(),
-	signaletique: ChauffeEauBaseSchema.shape.signaletique.pick({
+	energie: GenerateurBaseDto.shape.energie.extract([
+		EnergieGenerateur.electricite,
+	]),
+	stockage: StockageDto.omit({ ballon_vertical: true }).nullable(),
+	signaletique: ChauffeEauBaseDto.shape.signaletique.pick({
 		pn: true,
 		cop: true,
 	}),
 }).meta({ title: "Chauffe-eau thermodynamique" });
 
-export type ChauffeEauThermodynamiqueSchema = z.infer<
-	typeof ChauffeEauThermodynamiqueSchema
+export type ChauffeEauThermodynamiqueDto = z.infer<
+	typeof ChauffeEauThermodynamiqueDto
 >;
-export type ChauffeEauThermodynamique = ChauffeEauThermodynamiqueSchema;
+export type ChauffeEauThermodynamique = ChauffeEauThermodynamiqueDto;
 
-export const ChauffeEauSchema = z
+export const ChauffeEauDto = z
 	.discriminatedUnion("type", [
-		ChauffeEauClassiqueSchema,
-		ChauffeEauThermodynamiqueSchema,
+		ChauffeEauClassiqueDto,
+		ChauffeEauThermodynamiqueDto,
 	])
 	.meta({ title: "Chauffe-eau" });
 
-export type ChauffeEauSchema = z.infer<typeof ChauffeEauSchema>;
-export type ChauffeEau = ChauffeEauSchema;
+export type ChauffeEauDto = z.infer<typeof ChauffeEauDto>;
+export type ChauffeEau = ChauffeEauDto;
 
-export const isChauffeEau = (value: Generateur): value is ChauffeEau =>
-	value.type === TypeGenerateur.chauffe_eau ||
-	value.type === TypeGenerateur.cet_air_ambiant ||
-	value.type === TypeGenerateur.cet_air_exterieur ||
-	value.type === TypeGenerateur.cet_air_extrait;
+export function isChauffeEau(value: GenerateurDto): value is ChauffeEauDto;
+export function isChauffeEau(value: Generateur): value is ChauffeEau;
+export function isChauffeEau(
+	value: Generateur | GenerateurDto,
+): value is ChauffeEau | ChauffeEauDto {
+	return (
+		value.type === TypeGenerateur.chauffe_eau ||
+		value.type === TypeGenerateur.cet_air_ambiant ||
+		value.type === TypeGenerateur.cet_air_exterieur ||
+		value.type === TypeGenerateur.cet_air_extrait
+	);
+}
 
-export const isChauffeEauGaz = (value: Generateur): value is ChauffeEauGaz =>
-	value.type === TypeGenerateur.chauffe_eau &&
-	value.energie !== EnergieGenerateur.electricite;
+export function isChauffeEauGaz(
+	value: GenerateurDto,
+): value is ChauffeEauGazDto;
 
-export const isChauffeEauElectrique = (
+export function isChauffeEauGaz(value: Generateur): value is ChauffeEauGaz;
+
+export function isChauffeEauGaz(
+	value: Generateur | GenerateurDto,
+): value is ChauffeEauGaz | ChauffeEauGazDto {
+	return (
+		value.type === TypeGenerateur.chauffe_eau &&
+		value.energie !== EnergieGenerateur.electricite
+	);
+}
+
+export function isChauffeEauElectrique(
+	value: GenerateurDto,
+): value is ChauffeEauElectriqueDto;
+
+export function isChauffeEauElectrique(
 	value: Generateur,
-): value is ChauffeEauElectrique =>
-	value.type === TypeGenerateur.chauffe_eau &&
-	value.energie === EnergieGenerateur.electricite;
+): value is ChauffeEauElectrique;
 
-export const isChauffeEauThermodynamique = (
+export function isChauffeEauElectrique(
+	value: Generateur | GenerateurDto,
+): value is ChauffeEauElectrique | ChauffeEauElectriqueDto {
+	return (
+		value.type === TypeGenerateur.chauffe_eau &&
+		value.energie === EnergieGenerateur.electricite
+	);
+}
+
+export function isChauffeEauThermodynamique(
+	value: GenerateurDto,
+): value is ChauffeEauThermodynamiqueDto;
+
+export function isChauffeEauThermodynamique(
 	value: Generateur,
-): value is ChauffeEauThermodynamique =>
-	value.type === TypeGenerateur.cet_air_ambiant ||
-	value.type === TypeGenerateur.cet_air_exterieur ||
-	value.type === TypeGenerateur.cet_air_extrait;
+): value is ChauffeEauThermodynamique;
+
+export function isChauffeEauThermodynamique(
+	value: Generateur | GenerateurDto,
+): value is ChauffeEauThermodynamique | ChauffeEauThermodynamiqueDto {
+	return (
+		value.type === TypeGenerateur.cet_air_ambiant ||
+		value.type === TypeGenerateur.cet_air_exterieur ||
+		value.type === TypeGenerateur.cet_air_extrait
+	);
+}

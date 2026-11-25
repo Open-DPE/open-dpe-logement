@@ -1,31 +1,34 @@
 import * as z from "zod";
-import type { Generateur } from "./generateur.js";
+import type { Generateur, GenerateurDto } from "./generateur.js";
 import {
 	TypeGenerateur,
-	TypeGenerateurSchema,
 	EnergieGenerateur,
-	EnergieGenerateurSchema,
-	PositionSchema,
-	SignaletiqueSchema,
-	GenerateurBaseSchema,
+	PositionDto,
+	SignaletiqueDto,
+	GenerateurBaseDto,
 } from "./generateur.common.js";
 
-export const ClimatiseurSchema = GenerateurBaseSchema.extend({
-	type: TypeGenerateurSchema.extract([TypeGenerateur.climatiseur]),
-	energie: EnergieGenerateurSchema.extract([
+export const ClimatiseurDto = GenerateurBaseDto.extend({
+	type: GenerateurBaseDto.shape.type.extract([TypeGenerateur.climatiseur]),
+	energie: GenerateurBaseDto.shape.energie.extract([
 		EnergieGenerateur.electricite,
 		EnergieGenerateur.gaz_naturel,
 		EnergieGenerateur.gpl,
 	]),
-	position: PositionSchema.omit({ reseau_urbain_id: true }),
-	signaletique: SignaletiqueSchema.pick({
+	position: PositionDto.omit({ reseau_urbain_id: true }),
+	signaletique: SignaletiqueDto.pick({
 		pn: true,
 		seer: true,
 	}),
 }).meta({ title: "Climatiseur" });
 
-export type ClimatiseurSchema = z.infer<typeof ClimatiseurSchema>;
-export type Climatiseur = ClimatiseurSchema;
+export type ClimatiseurDto = z.infer<typeof ClimatiseurDto>;
+export type Climatiseur = ClimatiseurDto;
 
-export const isClimatiseur = (value: Generateur): value is Climatiseur =>
-	value.type === TypeGenerateur.climatiseur;
+export function isClimatiseur(value: GenerateurDto): value is ClimatiseurDto;
+export function isClimatiseur(value: Generateur): value is Climatiseur;
+export function isClimatiseur(
+	value: Generateur | GenerateurDto,
+): value is Climatiseur | ClimatiseurDto {
+	return value.type === TypeGenerateur.climatiseur;
+}

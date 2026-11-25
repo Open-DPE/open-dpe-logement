@@ -1,4 +1,4 @@
 export type {
-	InstallationSchema,
 	Installation,
+	InstallationDto,
 } from "./refroidissement.installation.js";

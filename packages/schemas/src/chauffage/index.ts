@@ -1,5 +1,5 @@
 export {
-	type ChauffageSchema,
+	type ChauffageDto,
 	type Chauffage,
   TauxCharge,
 	TypeChauffage,

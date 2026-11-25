@@ -1,6 +1,6 @@
 export {
 	Typologie,
 	Position,
-	type AppartementSchema,
+	type AppartementDto,
 	type Appartement,
 } from "./batiment.appartement.js";

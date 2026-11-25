@@ -342,7 +342,7 @@ describe("parseXML — XML mal formé", () => {
 });
 
 describe("parseXML — racine sans élément enfant", () => {
-	// Contenu non contrôlé : rejeté par `ademe-models`.
+	// Contenu non contrôlé : rejeté par `ademe-schemas`.
 	it.each([
 		["vide", "<dpe></dpe>", null],
 		["auto-fermante", "<dpe/>", null],
@@ -364,7 +364,7 @@ describe("parser — prologue XML", () => {
 });
 
 describe("parser — attributs XML", () => {
-	it("ignore les attributs de la racine (id/hashkey/version) — non mappés dans ademe-models", () => {
+	it("ignore les attributs de la racine (id/hashkey/version) — non mappés dans ademe-schemas", () => {
 		const dpe = parseRaw(
 			'<dpe id="007" hashkey="h1" version="1.0"><foo>bar</foo></dpe>',
 		);

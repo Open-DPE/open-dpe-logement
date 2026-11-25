@@ -68,8 +68,6 @@ const NAMES: Record<string, string> = {
 	"generateur.BienergieGenerateur": "energie",
 	"generateur.EnergieGenerateur": "energie",
 	"generateur.Label": "generateur:label",
-	"generateur.LabelChauffage": "generateur:label",
-	"generateur.LabelEcs": "generateur:label",
 	"generateur.ModeCombustion": "generateur:mode-combustion",
 	"generateur.TypeGenerateur": "generateur:type",
 	"generateur.TypeGenerateurChauffage": "generateur:type",
@@ -83,9 +81,6 @@ const NAMES: Record<string, string> = {
 	"ventilation.installation.TypeVentilationNaturelle":
 		"ventilation:installation:type",
 };
-
-/** Codes d'erreur de validation : pas une donnée du diagnostic. */
-const EXCLUSIONS = ["ISSUE_CODES"];
 
 type Enumeration = Record<string, string | number>;
 
@@ -105,7 +100,7 @@ function collect(
 ): [string, Enumeration][] {
 	return Object.entries(namespace).flatMap(([key, value]) => {
 		const path = prefix ? `${prefix}.${key}` : key;
-		if (!isObject(value) || EXCLUSIONS.includes(path)) return [];
+		if (!isObject(value)) return [];
 		return isEnumeration(value) ? [[path, value]] : collect(value, path);
 	});
 }

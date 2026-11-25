@@ -14,10 +14,6 @@ export const EnergieGenerateur = {
 	reseau_urbain: "reseau_urbain",
 } as const;
 
-export const EnergieGenerateurSchema = z
-	.enum(EnergieGenerateur)
-	.meta({ title: "Énergie du générateur" });
-
 export type EnergieGenerateur = EnumValues<typeof EnergieGenerateur>;
 
 export const BienergieGenerateur = {
@@ -28,10 +24,6 @@ export const BienergieGenerateur = {
 	bois_plaquette: "bois_plaquette",
 	bois_granule: "bois_granule",
 } as const;
-
-export const BienergieGenerateurSchema = z
-	.enum(BienergieGenerateur)
-	.meta({ title: "Énergie secondaire du générateur" });
 
 export type BienergieGenerateur = EnumValues<typeof BienergieGenerateur>;
 
@@ -44,10 +36,6 @@ export const TypeGenerateurRefroidissement = {
 	climatiseur: "climatiseur",
 	reseau_urbain: "reseau_urbain",
 } as const;
-
-export const TypeGenerateurRefroidissementSchema = z.enum(
-	TypeGenerateurRefroidissement,
-);
 
 export type TypeGenerateurRefroidissement = EnumValues<
 	typeof TypeGenerateurRefroidissement
@@ -78,8 +66,6 @@ export const TypeGenerateurChauffage = {
 	reseau_urbain: "reseau_urbain",
 } as const;
 
-export const TypeGenerateurChauffageSchema = z.enum(TypeGenerateurChauffage);
-
 export type TypeGenerateurChauffage = EnumValues<
 	typeof TypeGenerateurChauffage
 >;
@@ -99,8 +85,6 @@ export const TypeGenerateurEcs = {
 	reseau_urbain: "reseau_urbain",
 } as const;
 
-export const TypeGenerateurEcsSchema = z.enum(TypeGenerateurEcs);
-
 export type TypeGenerateurEcs = EnumValues<typeof TypeGenerateurEcs>;
 
 export const TypeGenerateur = {
@@ -108,10 +92,6 @@ export const TypeGenerateur = {
 	...TypeGenerateurChauffage,
 	...TypeGenerateurEcs,
 } as const;
-
-export const TypeGenerateurSchema = z
-	.enum(TypeGenerateur)
-	.meta({ title: "Type de générateur" });
 
 export type TypeGenerateur = EnumValues<typeof TypeGenerateur>;
 
@@ -123,35 +103,7 @@ export const Label = {
 	ne_performance_c: "ne_performance_c",
 } as const;
 
-export const LabelSchema = z.enum(Label).meta({ title: "Label" });
-
 export type Label = EnumValues<typeof Label>;
-
-export const LabelChauffage = {
-	flamme_verte: Label.flamme_verte,
-	nf_performance: Label.nf_performance,
-} as const;
-
-export const LabelChauffageSchema = LabelSchema.extract([
-	Label.flamme_verte,
-	Label.nf_performance,
-]);
-
-export type LabelChauffage = EnumValues<typeof LabelChauffage>;
-
-export const LabelEcs = {
-	ne_performance_a: Label.ne_performance_a,
-	ne_performance_b: Label.ne_performance_b,
-	ne_performance_c: Label.ne_performance_c,
-} as const;
-
-export const LabelEcsSchema = LabelSchema.extract([
-	Label.ne_performance_a,
-	Label.ne_performance_b,
-	Label.ne_performance_c,
-]);
-
-export type LabelEcs = EnumValues<typeof LabelEcs>;
 
 export const ModeCombustion = {
 	standard: "standard",
@@ -159,13 +111,9 @@ export const ModeCombustion = {
 	condensation: "condensation",
 } as const;
 
-export const ModeCombustionSchema = z
-	.enum(ModeCombustion)
-	.meta({ title: "Mode de combustion" });
-
 export type ModeCombustion = EnumValues<typeof ModeCombustion>;
 
-export const PositionSchema = z.object({
+export const PositionDto = z.object({
 	generateur_collectif: z.boolean().meta({ title: "Générateur collectif" }),
 	generateur_multi_batiment: z
 		.boolean()
@@ -179,12 +127,15 @@ export const PositionSchema = z.object({
 		.meta({ title: "Identifiant du réseau urbain" }),
 });
 
-export type PositionSchema = z.infer<typeof PositionSchema>;
-export type Position = PositionSchema;
+export type PositionDto = z.infer<typeof PositionDto>;
+export type Position = PositionDto;
 
-export const SignaletiqueSchema = z.object({
-	label: LabelSchema.nullable(),
-	mode_combustion: ModeCombustionSchema.nullable(),
+export const SignaletiqueDto = z.object({
+	label: z.enum(Label).nullable().meta({ title: "Label" }),
+	mode_combustion: z
+		.enum(ModeCombustion)
+		.nullable()
+		.meta({ title: "Mode de combustion" }),
 	pn: z
 		.number()
 		.positive()
@@ -249,10 +200,10 @@ export const SignaletiqueSchema = z.object({
 		.meta({ title: "Température de fonctionnement à 100%", unit: "°C" }),
 });
 
-export type SignaletiqueSchema = z.infer<typeof SignaletiqueSchema>;
-export type Signaletique = SignaletiqueSchema;
+export type SignaletiqueDto = z.infer<typeof SignaletiqueDto>;
+export type Signaletique = SignaletiqueDto;
 
-export const StockageSchema = z
+export const StockageDto = z
 	.object({
 		volume: z
 			.number()
@@ -265,11 +216,13 @@ export const StockageSchema = z
 	})
 	.meta({ title: "Stockage" });
 
-export type StockageSchema = z.infer<typeof StockageSchema>;
-export type Stockage = StockageSchema;
+export type StockageDto = z.infer<typeof StockageDto>;
+export type Stockage = StockageDto;
 
-export const GenerateurBaseSchema = z.object({
+export const GenerateurBaseDto = z.object({
 	reference,
 	description,
 	annee_installation: annee.nullable().meta({ title: "Année d'installation" }),
+	type: z.enum(TypeGenerateur).meta({ title: "Type de générateur" }),
+	energie: z.enum(EnergieGenerateur).meta({ title: "Énergie du générateur" }),
 });

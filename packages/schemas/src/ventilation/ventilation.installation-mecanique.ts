@@ -1,7 +1,6 @@
 import * as z from "zod";
 import type { EnumValues } from "../utils.js";
 import { reference, description, annee } from "../common/common.js";
-import type { Installation } from "./ventilation.installation.js";
 
 export const TypeVentilationMecanique = {
 	vmc_simple_flux_autoreglable: "vmc_simple_flux_autoreglable",
@@ -20,9 +19,11 @@ export const TypeVentilationMecanique = {
 	puits_climatique: "puits_climatique",
 } as const;
 
-export type TypeVentilationMecanique = EnumValues<typeof TypeVentilationMecanique>;
+export type TypeVentilationMecanique = EnumValues<
+	typeof TypeVentilationMecanique
+>;
 
-const InstallationBaseSchema = z.object({
+const InstallationBaseDto = z.object({
 	reference,
 	description,
 	type: z.enum(TypeVentilationMecanique).meta({ title: "Type de ventilation" }),
@@ -40,25 +41,25 @@ const InstallationBaseSchema = z.object({
 		.meta({ title: "Présence d'un échangeur thermique" }),
 });
 
-const VMCDoubleFluxSchema = InstallationBaseSchema.extend({
-	type: InstallationBaseSchema.shape.type.extract([
+const VMCDoubleFluxDto = InstallationBaseDto.extend({
+	type: InstallationBaseDto.shape.type.extract([
 		TypeVentilationMecanique.vmc_double_flux,
 	]),
 }).meta({ title: "VMC double flux" });
 
-export type VMCDoubleFluxSchema = z.infer<typeof VMCDoubleFluxSchema>;
-export type VMCDoubleFlux = VMCDoubleFluxSchema;
+export type VMCDoubleFluxDto = z.infer<typeof VMCDoubleFluxDto>;
+export type VMCDoubleFlux = VMCDoubleFluxDto;
 
-const PuitsClimatiqueSchema = InstallationBaseSchema.extend({
-	type: InstallationBaseSchema.shape.type.extract([
+const PuitsClimatiqueDto = InstallationBaseDto.extend({
+	type: InstallationBaseDto.shape.type.extract([
 		TypeVentilationMecanique.puits_climatique,
 	]),
 }).meta({ title: "Puits climatique" });
 
-export type PuitsClimatiqueSchema = z.infer<typeof PuitsClimatiqueSchema>;
-export type PuitsClimatique = PuitsClimatiqueSchema;
+export type PuitsClimatiqueDto = z.infer<typeof PuitsClimatiqueDto>;
+export type PuitsClimatique = PuitsClimatiqueDto;
 
-const AutreInstallationMecaniqueSchema = InstallationBaseSchema.omit({
+const AutreInstallationMecaniqueDto = InstallationBaseDto.omit({
 	echangeur_thermique: true,
 })
 	.extend({
@@ -71,44 +72,60 @@ const AutreInstallationMecaniqueSchema = InstallationBaseSchema.omit({
 	})
 	.meta({ title: "Autre installation mécanique" });
 
-export type AutreInstallationMecaniqueSchema = z.infer<
-	typeof AutreInstallationMecaniqueSchema
+export type AutreInstallationMecaniqueDto = z.infer<
+	typeof AutreInstallationMecaniqueDto
 >;
-export type AutreInstallationMecanique = AutreInstallationMecaniqueSchema;
+export type AutreInstallationMecanique = AutreInstallationMecaniqueDto;
 
-export const InstallationMecaniqueSchema = z
+export const InstallationMecaniqueDto = z
 	.discriminatedUnion("type", [
-		VMCDoubleFluxSchema,
-		PuitsClimatiqueSchema,
-		AutreInstallationMecaniqueSchema,
+		VMCDoubleFluxDto,
+		PuitsClimatiqueDto,
+		AutreInstallationMecaniqueDto,
 	])
 	.meta({ title: "Installation mécanique" });
 
-export type InstallationMecaniqueSchema = z.infer<
-	typeof InstallationMecaniqueSchema
->;
-export type InstallationMecanique = InstallationMecaniqueSchema;
+export type InstallationMecaniqueDto = z.infer<typeof InstallationMecaniqueDto>;
+export type InstallationMecanique = InstallationMecaniqueDto;
 
-export const isVMCDoubleFlux = (value: Installation): value is VMCDoubleFlux =>
-	value.type === TypeVentilationMecanique.vmc_double_flux;
+export function isVMCDoubleFlux(
+	value: InstallationMecaniqueDto,
+): value is VMCDoubleFluxDto;
 
-export const isPuitsClimatique = (
-	value: Installation,
-): value is PuitsClimatique =>
-	value.type === TypeVentilationMecanique.puits_climatique;
+export function isVMCDoubleFlux(
+	value: InstallationMecanique,
+): value is VMCDoubleFlux;
 
-export const isAutreInstallationMecanique = (
-	value: Installation,
-): value is AutreInstallationMecanique =>
-	value.type === TypeVentilationMecanique.vmc_simple_flux_autoreglable ||
-	value.type === TypeVentilationMecanique.vmc_simple_flux_hygroreglable_a ||
-	value.type === TypeVentilationMecanique.vmc_simple_flux_hygroreglable_gaz ||
-	value.type === TypeVentilationMecanique.vmc_simple_flux_hygroreglable_b ||
-	value.type === TypeVentilationMecanique.vmc_basse_pression_autoreglable ||
-	value.type === TypeVentilationMecanique.vmc_basse_pression_hygroreglable_a ||
-	value.type === TypeVentilationMecanique.vmc_basse_pression_hygroreglable_b ||
-	value.type === TypeVentilationMecanique.ventilation_hybride ||
-	value.type ===
-		TypeVentilationMecanique.ventilation_hybride_entrees_air_hygroreglables ||
-	value.type === TypeVentilationMecanique.ventilation_mecanique_conduit ||
-	value.type === TypeVentilationMecanique.ventilation_mecanique_insufflation;
+export function isVMCDoubleFlux(
+	value: InstallationMecanique | InstallationMecaniqueDto,
+): value is VMCDoubleFlux | VMCDoubleFluxDto {
+	return value.type === TypeVentilationMecanique.vmc_double_flux;
+}
+
+export function isPuitsClimatique(
+	value: InstallationMecaniqueDto,
+): value is PuitsClimatiqueDto;
+
+export function isPuitsClimatique(
+	value: InstallationMecanique,
+): value is PuitsClimatique;
+
+export function isPuitsClimatique(
+	value: InstallationMecanique | InstallationMecaniqueDto,
+): value is PuitsClimatique | PuitsClimatiqueDto {
+	return value.type === TypeVentilationMecanique.puits_climatique;
+}
+
+export function isAutreInstallationMecanique(
+	value: InstallationMecaniqueDto,
+): value is AutreInstallationMecaniqueDto;
+
+export function isAutreInstallationMecanique(
+	value: InstallationMecanique,
+): value is AutreInstallationMecanique;
+
+export function isAutreInstallationMecanique(
+	value: InstallationMecanique | InstallationMecaniqueDto,
+): value is AutreInstallationMecanique | AutreInstallationMecaniqueDto {
+	return !isVMCDoubleFlux(value) && !isPuitsClimatique(value);
+}

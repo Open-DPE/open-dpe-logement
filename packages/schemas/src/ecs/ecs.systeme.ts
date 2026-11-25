@@ -1,6 +1,5 @@
 import * as z from "zod";
-import type { Context } from "../context.js";
-import { ISSUE_CODES, ParseError, addIssue, bind } from "../issues.js";
+import { type Context, checkEntityExists } from "../parser.js";
 import type { EnumValues } from "../utils.js";
 import { reference, description } from "../common/common.js";
 
@@ -15,11 +14,9 @@ export const Bouclage = {
 	trace: "trace",
 } as const;
 
-export const BouclageSchema = z.enum(Bouclage).meta({ title: "Bouclage" });
-
 export type Bouclage = EnumValues<typeof Bouclage>;
 
-const ReseauSchema = z.object({
+const ReseauDto = z.object({
 	alimentation_contigue: z.boolean().meta({ title: "Alimentation contigüe" }),
 	niveaux_desservis: z
 		.number()
@@ -27,53 +24,49 @@ const ReseauSchema = z.object({
 		.min(1)
 		.meta({ title: "Niveaux desservis" }),
 	isolation: z.boolean().nullable().meta({ title: "Isolation" }),
-	bouclage: BouclageSchema.nullable(),
+	bouclage: z.enum(Bouclage).nullable().meta({ title: "Bouclage" }),
 });
 
-export type ReseauSchema = z.infer<typeof ReseauSchema>;
-export type Reseau = ReseauSchema;
+export type ReseauDto = z.infer<typeof ReseauDto>;
+export type Reseau = ReseauDto;
 
-export const SystemeSchema = z
+export const SystemeDto = z
 	.object({
 		reference,
 		description,
 		reference_generateur: reference.meta({
 			title: "Référence interne du générateur",
 		}),
-		reseau: ReseauSchema.meta({ title: "Réseau" }),
+		reseau: ReseauDto.meta({ title: "Réseau" }),
 	})
 	.meta({ title: "Système" });
 
-export type SystemeSchema = z.infer<typeof SystemeSchema>;
-
-export type Systeme = SystemeSchema & { generateur: GenerateurEcs };
+export type SystemeDto = z.infer<typeof SystemeDto>;
+export type Systeme = SystemeDto & { generateur: GenerateurEcs };
 
 /**
- * Règles :
- * - Le générateur référencé doit correspondre à un générateur déclaré
- * - Le générateur référencé doit être un générateur ECS
- *
- * @throws {ParseError}
+ * @assert référence du générateur pointe vers un générateur existant
+ * @assert générateur référencé avec usage eau chaude sanitaire
  */
-export const parseSysteme = (val: SystemeSchema, ctx: Context): Systeme => {
-	const { generateurs, issues, path } = ctx;
+export const parseSysteme = (val: SystemeDto, ctx: Context): Systeme => {
+	const generateur = checkEntityExists(
+		val.reference_generateur,
+		ctx.payload.generateurs,
+		{
+			...ctx,
+			path: [...ctx.path, "reference_generateur"],
+		},
+	);
 
-	const generateur = bind({
-		entities: generateurs,
-		reference: val.reference_generateur,
-		issues,
-		path: [...path, "reference_generateur"],
-		message: "Le générateur référencé n'existe pas",
-	});
+	if (!generateur) return z.NEVER;
 
 	if (!isGenerateurEcs(generateur)) {
-		addIssue({
-			issues,
-			code: ISSUE_CODES.UNPROCESSABLE,
-			path: [...path, "reference_generateur"],
-			message: "Le générateur référencé doit être un générateur ECS",
+		ctx.addIssue({
+			code: "custom",
+			path: [...ctx.path, "reference_generateur"],
+			message: "générateur référencé sans usage eau chaude sanitaire",
 		});
-		throw new ParseError();
+		return z.NEVER;
 	}
 
 	return { ...val, generateur };

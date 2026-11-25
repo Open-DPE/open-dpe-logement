@@ -1,7 +1,7 @@
 export {
 	Bouclage,
-	type SystemeSchema,
+	type SystemeDto,
 	type Systeme,
-	type ReseauSchema,
+	type ReseauDto,
 	type Reseau,
 } from "./ecs.systeme.js";

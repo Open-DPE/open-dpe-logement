@@ -15,7 +15,7 @@ export const Orientation = {
 
 export type Orientation = EnumValues<typeof Orientation>;
 
-export const PanneauPhotovoltaiqueSchema = z
+export const PanneauPhotovoltaiqueDto = z
 	.object({
 		reference,
 		description,
@@ -38,8 +38,8 @@ export const PanneauPhotovoltaiqueSchema = z
 	})
 	.meta({ title: "Panneau Photovoltaique" });
 
-export type PanneauPhotovoltaiqueSchema = z.infer<
-	typeof PanneauPhotovoltaiqueSchema
+export type PanneauPhotovoltaiqueDto = z.infer<
+	typeof PanneauPhotovoltaiqueDto
 >;
 
-export type PanneauPhotovoltaique = PanneauPhotovoltaiqueSchema;
+export type PanneauPhotovoltaique = PanneauPhotovoltaiqueDto;

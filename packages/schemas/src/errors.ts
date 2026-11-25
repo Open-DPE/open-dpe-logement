@@ -1,18 +1,18 @@
-import { ScopeError } from "@open-dpe-logement/utils";
-import type { ZodError } from "zod";
+import type * as z from "zod";
 
-export type ValidationIssue = ZodError["issues"][number];
+export type Issue = {
+	/** Chemin depuis la racine de la donnée. */
+	readonly path: readonly PropertyKey[];
+	readonly message: string;
+};
 
-/**
- * Diagnostic invalide. `issues` liste les issues de structure (Zod) et de
- * règles métier (`code: "custom"`, code métier dans `params.code`).
- */
-export class PackageError extends ScopeError<"ValidationError"> {
-	declare readonly cause: ZodError;
-	readonly issues: readonly ValidationIssue[];
+/** Donnée non conforme. Le détail Zod est conservé en `cause`. */
+export class ValidationError extends Error {
+	override readonly name = "ValidationError";
+	readonly issues: readonly Issue[];
 
-	constructor(cause: ZodError) {
-		super("ValidationError", cause.message, { cause });
-		this.issues = cause.issues;
+	constructor(cause: z.ZodError) {
+		super("Données invalides", { cause });
+		this.issues = cause.issues.map(({ path, message }) => ({ path, message }));
 	}
 }

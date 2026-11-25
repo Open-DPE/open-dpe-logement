@@ -1,11 +1,10 @@
 import * as z from "zod";
-import type { Context } from "../context.js";
-import { addIssue, ISSUE_CODES } from "../issues.js";
+import { type Context, checkUniqueReferences } from "../parser.js";
 import type { EnumValues } from "../utils.js";
 import { reference, description } from "../common/common.js";
 import { Mitoyennete } from "./enveloppe.paroi.common.js";
-import { BaieSchema } from "./enveloppe.local-non-chauffe.baie.js";
-import { ParoiSchema } from "./enveloppe.local-non-chauffe.paroi.js";
+import { BaieDto } from "./enveloppe.local-non-chauffe.baie.js";
+import { ParoiDto } from "./enveloppe.local-non-chauffe.paroi.js";
 
 export const TypeLocalNonChauffe = {
 	garage: "garage",
@@ -30,70 +29,96 @@ export const TypeLocalNonChauffe = {
 
 export type TypeLocalNonChauffe = EnumValues<typeof TypeLocalNonChauffe>;
 
-const _LocalNonChauffe = z.object({
+const LocalNonChauffeBaseDto = z.object({
 	reference,
 	description,
 	type: z
 		.enum(TypeLocalNonChauffe)
 		.meta({ title: "Type de local non chauffé" }),
-	parois: z.array(ParoiSchema).meta({ title: "Parois" }),
-	baies: z.array(BaieSchema).meta({ title: "Baies" }),
+	parois: z.array(ParoiDto).meta({ title: "Parois" }),
+	baies: z.array(BaieDto).meta({ title: "Baies" }),
 });
 
-const EspaceTamponSolarise = _LocalNonChauffe.extend({
-	type: _LocalNonChauffe.shape.type.extract([
+const EspaceTamponSolariseDto = LocalNonChauffeBaseDto.extend({
+	type: LocalNonChauffeBaseDto.shape.type.extract([
 		TypeLocalNonChauffe.espace_tampon_solarise,
 	]),
-	baies: _LocalNonChauffe.shape.baies.min(1),
+	baies: LocalNonChauffeBaseDto.shape.baies.min(1),
 });
 
-const AutreLocalNonChauffe = _LocalNonChauffe.extend({
-	type: _LocalNonChauffe.shape.type.exclude([
+const AutreLocalNonChauffeDto = LocalNonChauffeBaseDto.extend({
+	type: LocalNonChauffeBaseDto.shape.type.exclude([
 		TypeLocalNonChauffe.espace_tampon_solarise,
 	]),
 });
 
-export const LocalNonChauffeSchema = z.discriminatedUnion("type", [
-	EspaceTamponSolarise,
-	AutreLocalNonChauffe,
+export const LocalNonChauffeDto = z.discriminatedUnion("type", [
+	EspaceTamponSolariseDto,
+	AutreLocalNonChauffeDto,
 ]);
 
-export type LocalNonChauffeSchema = z.infer<typeof LocalNonChauffeSchema>;
-export type EspaceTamponSolariseSchema = z.infer<typeof EspaceTamponSolarise>;
-export type AutreLocalNonChauffeSchema = z.infer<typeof AutreLocalNonChauffe>;
+export type LocalNonChauffeDto = z.infer<typeof LocalNonChauffeDto>;
+export type EspaceTamponSolariseDto = z.infer<typeof EspaceTamponSolariseDto>;
+export type AutreLocalNonChauffeDto = z.infer<typeof AutreLocalNonChauffeDto>;
 
-export type LocalNonChauffe = LocalNonChauffeSchema;
-export type EspaceTamponSolarise = EspaceTamponSolariseSchema;
-export type AutreLocalNonChauffe = AutreLocalNonChauffeSchema;
+export type LocalNonChauffe = LocalNonChauffeDto;
+export type EspaceTamponSolarise = EspaceTamponSolariseDto;
+export type AutreLocalNonChauffe = AutreLocalNonChauffeDto;
 
-export const isEspaceTamponSolarise = (
+export function isEspaceTamponSolarise(
+	value: LocalNonChauffeDto,
+): value is EspaceTamponSolariseDto;
+
+export function isEspaceTamponSolarise(
 	value: LocalNonChauffe,
-): value is EspaceTamponSolarise =>
-	value.type === TypeLocalNonChauffe.espace_tampon_solarise;
+): value is EspaceTamponSolarise;
 
-export const isAutreLocalNonChauffe = (
+export function isEspaceTamponSolarise(
+	value: LocalNonChauffe | LocalNonChauffeDto,
+): value is EspaceTamponSolarise | EspaceTamponSolariseDto {
+	return value.type === TypeLocalNonChauffe.espace_tampon_solarise;
+}
+
+export function isAutreLocalNonChauffe(
+	value: LocalNonChauffeDto,
+): value is AutreLocalNonChauffeDto;
+
+export function isAutreLocalNonChauffe(
 	value: LocalNonChauffe,
-): value is AutreLocalNonChauffe =>
-	value.type !== TypeLocalNonChauffe.espace_tampon_solarise;
+): value is AutreLocalNonChauffe;
+
+export function isAutreLocalNonChauffe(
+	value: LocalNonChauffe | LocalNonChauffeDto,
+): value is AutreLocalNonChauffe | AutreLocalNonChauffeDto {
+	return value.type !== TypeLocalNonChauffe.espace_tampon_solarise;
+}
 
 /**
- * Règles :
- * - Un local non chauffé doit avoir au moins une paroi ou une baie
- * - Un espace tampon solarisé doit avoir au moins une baie donnant sur l'extérieur
- * - Un espace tampon solarisé doit avoir au moins une baie verticale donnant sur l'extérieur
+ * @assert références des parois uniques
+ * @assert références des baies uniques
+ * @assert local non chauffé avec au moins une paroi ou une baie
+ * @assert espace tampon solarisé avec au moins une baie verticale donnant sur l'extérieur
  */
 export const parseLocalNonChauffe = (
-	val: LocalNonChauffeSchema,
+	val: LocalNonChauffeDto,
 	ctx: Context,
 ): LocalNonChauffe => {
-	const { issues, path } = ctx;
+	checkUniqueReferences(val.parois, {
+		...ctx,
+		path: [...ctx.path, "parois"],
+	});
+	checkUniqueReferences(val.baies, {
+		...ctx,
+		path: [...ctx.path, "baies"],
+	});
 
 	if (val.parois.length < 1 && val.baies.length < 1) {
-		addIssue({
-			issues,
-			code: ISSUE_CODES.UNPROCESSABLE,
-			path,
-			message: "Un local non chauffé doit avoir au moins une paroi ou une baie",
+		ctx.addIssue({
+			code: "too_small",
+			origin: "array",
+			minimum: 1,
+			path: ctx.path,
+			message: "local non chauffé sans paroi ni baie",
 		});
 	}
 
@@ -104,12 +129,13 @@ export const parseLocalNonChauffe = (
 				position.inclinaison !== 0,
 		);
 		if (baies.length < 1) {
-			addIssue({
-				issues,
-				code: ISSUE_CODES.UNPROCESSABLE,
-				path,
+			ctx.addIssue({
+				code: "too_small",
+				origin: "array",
+				minimum: 1,
+				path: [...ctx.path, "baies"],
 				message:
-					"Un espace tampon solarisé doit avoir au moins une baie verticale donnant sur l'extérieur",
+					"espace tampon solarisé sans baie verticale donnant sur l'extérieur",
 			});
 		}
 	}

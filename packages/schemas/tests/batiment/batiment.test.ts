@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { parseDiagnostic } from "../../src/diagnostic/diagnostic.js";
 import { isImmeuble, isMaison } from "../../src/batiment/batiment.js";
 import { DIAGNOSTIC, patchAt } from "../diagnostic/diagnostic.fixtures.js";
-import { expectStructureIssue, expectValid, parseWith } from "../helpers.js";
+import {
+	expectIssue,
+	expectStructureIssue,
+	expectValid,
+	parseWith,
+	tryParse,
+} from "../helpers.js";
 
 const APPARTEMENT = {
 	reference: "appartement-visite",
@@ -23,7 +28,7 @@ const IMMEUBLE = {
 
 describe("Bâtiment", () => {
 	it("accepte une maison", () => {
-		const result = parseDiagnostic(DIAGNOSTIC);
+		const result = tryParse(DIAGNOSTIC);
 		expectValid(result);
 		if (result.success) {
 			expect(isMaison(result.data.batiment)).toBe(true);
@@ -62,7 +67,7 @@ describe("Bâtiment", () => {
 		const value = patchAt(DIAGNOSTIC, ["batiment", "adresse"], {
 			code_postal: "7500",
 		});
-		expectStructureIssue(parseDiagnostic(value), [
+		expectStructureIssue(tryParse(value), [
 			"batiment",
 			"adresse",
 			"code_postal",
@@ -77,9 +82,10 @@ describe("Bâtiment", () => {
 	});
 
 	it("rejette un code INSEE sans département connu", () => {
-		expectStructureIssue(
+		expectIssue(
 			parseWith(["batiment", "adresse"], { code_insee: "00123" }),
-			["batiment", "adresse"],
+			["batiment", "adresse", "code_insee"],
+			"code INSEE hors des départements métropolitains",
 		);
 	});
 

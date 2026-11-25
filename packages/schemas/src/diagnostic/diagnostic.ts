@@ -1,56 +1,48 @@
 import * as z from "zod";
-import type { Context } from "../context.js";
-import type { Override, EnumValues } from "../utils.js";
 import { reference, description } from "../common/common.js";
+import { ValidationError } from "../errors.js";
+import { checkUniqueReferences } from "../parser.js";
+import type { Override, EnumValues } from "../utils.js";
 
-import {
-	ISSUE_CODES,
-	addIssue,
-	capture,
-	checkReferences,
-	type Path,
-} from "../issues.js";
-
-import { GenerateurSchema, parseGenerateur } from "../generateur/generateur.js";
-
-import {
-	type Production,
-	ProductionSchema,
-	parseProduction,
-} from "../production/production.js";
+import { GenerateurDto, parseGenerateur } from "../generateur/generateur.js";
 
 import {
 	type Batiment,
-	BatimentSchema,
+	BatimentDto,
 	parseBatiment,
 } from "../batiment/batiment.js";
 
 import {
 	type Chauffage,
-	ChauffageSchema,
+	ChauffageDto,
 	parseChauffage,
-	serializeChauffage,
 } from "../chauffage/chauffage.js";
 
-import { type Ecs, EcsSchema, parseEcs } from "../ecs/ecs.js";
+import { type Ecs, EcsDto, parseEcs } from "../ecs/ecs.js";
 
 import {
 	type Enveloppe,
-	EnveloppeSchema,
+	EnveloppeDto,
 	parseEnveloppe,
 } from "../enveloppe/enveloppe.js";
 
 import {
 	type Refroidissement,
-	RefroidissementSchema,
+	RefroidissementDto,
 	parseRefroidissement,
 } from "../refroidissement/refroidissement.js";
 
 import {
 	type Ventilation,
-	VentilationSchema,
+	VentilationDto,
 	parseVentilation,
 } from "../ventilation/ventilation.js";
+
+import {
+	type Production,
+	ProductionDto,
+	parseProduction,
+} from "../production/production.js";
 
 export const Methode = {
 	maison: "maison",
@@ -72,7 +64,7 @@ export const Etiquette = {
 
 export type Etiquette = EnumValues<typeof Etiquette>;
 
-const LogementSchema = z.object({
+const LogementDto = z.object({
 	description,
 	surface_habitable: z
 		.number()
@@ -84,27 +76,31 @@ const LogementSchema = z.object({
 		.meta({ title: "Hauteur sous plafond", unit: "m" }),
 });
 
-export type LogementSchema = z.infer<typeof LogementSchema>;
+export type LogementDto = z.infer<typeof LogementDto>;
 
-export const DiagnosticSchema = z.object({
-	reference,
-	date_visite: z.iso.date(),
-	date_etablissement: z.iso.date(),
-	batiment: BatimentSchema,
-	logement: LogementSchema.nullable(),
-	enveloppe: EnveloppeSchema,
-	chauffage: ChauffageSchema,
-	ecs: EcsSchema,
-	refroidissement: RefroidissementSchema,
-	ventilation: VentilationSchema,
-	production: ProductionSchema,
-	generateurs: z.array(GenerateurSchema).min(1),
-});
+export const DiagnosticDto = z
+	.object({
+		reference,
+		date_visite: z.iso.date(),
+		date_etablissement: z.iso.date(),
+		batiment: BatimentDto,
+		logement: LogementDto.nullable(),
+		enveloppe: EnveloppeDto,
+		chauffage: ChauffageDto,
+		ecs: EcsDto,
+		refroidissement: RefroidissementDto,
+		ventilation: VentilationDto,
+		production: ProductionDto,
+		generateurs: z.array(GenerateurDto).min(1),
+	})
+	.superRefine((val, ctx) => {
+		parse(val, ctx);
+	});
 
-export type DiagnosticSchema = z.output<typeof DiagnosticSchema>;
+export type DiagnosticDto = z.infer<typeof DiagnosticDto>;
 
 export type Diagnostic = Override<
-	DiagnosticSchema,
+	DiagnosticDto,
 	{
 		batiment: Batiment;
 		enveloppe: Enveloppe;
@@ -116,129 +112,94 @@ export type Diagnostic = Override<
 	}
 >;
 
-export const parseDiagnostic = (
-	data: unknown,
-): z.ZodSafeParseResult<Diagnostic> => {
-	return DiagnosticSchema.transform((val, ctx) => {
-		// Chemins des issues à la racine de la donnée, comme les issues de structure.
-		const path: Path = [];
-
-		checkReferences({
-			entities: val.generateurs,
-			issues: ctx,
-			path: [...path, "generateurs"],
+/**
+ * @assert date d'établissement supérieure ou égale à la date de visite
+ * @assert références des générateurs uniques
+ */
+const parse = (val: DiagnosticDto, ctx: z.RefinementCtx): Diagnostic => {
+	if (val.date_etablissement < val.date_visite) {
+		ctx.addIssue({
+			code: "custom",
+			path: ["date_etablissement"],
+			message: "date d'établissement inférieure à la date de visite",
 		});
+	}
 
-		// Dates ISO (AAAA-MM-JJ) : l'ordre lexicographique est l'ordre chronologique.
-		if (val.date_visite > val.date_etablissement) {
-			addIssue({
-				issues: ctx,
-				code: ISSUE_CODES.UNPROCESSABLE,
-				path: [...path, "date_visite"],
-				message:
-					"La date de visite doit être antérieure ou égale à la date d'établissement",
-			});
-		}
+	checkUniqueReferences(val.generateurs, {
+		...ctx,
+		path: ["generateurs"],
+	});
 
-		const context: Context = {
-			annee_construction: val.batiment.annee_construction,
-			annee_visite: new Date(val.date_visite).getFullYear(),
-			generateurs: val.generateurs,
-			issues: ctx,
-			path,
-		};
-
-		// Les générateurs non référencés sont conservés : la normalisation
-		// n'altère pas la donnée.
-		const generateurs = val.generateurs.map((generateur, index) =>
+	return {
+		...val,
+		batiment: parseBatiment(val.batiment, {
+			...ctx,
+			payload: val,
+			path: ["batiment"],
+		}),
+		generateurs: val.generateurs.map((generateur, index) =>
 			parseGenerateur(generateur, {
-				...context,
-				path: [...path, "generateurs", index],
+				...ctx,
+				payload: val,
+				path: ["generateurs", index],
 			}),
-		);
-
-		// Chaque domaine est normalisé indépendamment des autres, pour enregistrer
-		// l'ensemble des issues en une passe. Une `ParseError` donne `undefined` ;
-		// toute autre exception (bug) est relancée par `capture`.
-		const batiment = capture(() =>
-			parseBatiment(val.batiment, {
-				...context,
-				path: [...path, "batiment"],
-			}),
-		);
-
-		const refroidissement = capture(() =>
-			parseRefroidissement(val.refroidissement, {
-				...context,
-				path: [...path, "refroidissement"],
-			}),
-		);
-
-		const ventilation = capture(() =>
-			parseVentilation(val.ventilation, {
-				...context,
-				path: [...path, "ventilation"],
-			}),
-		);
-
-		const enveloppe = capture(() =>
-			parseEnveloppe(val.enveloppe, {
-				...context,
-				path: [...path, "enveloppe"],
-			}),
-		);
-
-		const chauffage = capture(() =>
-			parseChauffage(val.chauffage, {
-				...context,
-				path: [...path, "chauffage"],
-			}),
-		);
-
-		const ecs = capture(() =>
-			parseEcs(val.ecs, { ...context, path: [...path, "ecs"] }),
-		);
-
-		const production = parseProduction(val.production, {
-			...context,
-			path: [...path, "production"],
-		});
-
-		if (
-			!batiment ||
-			!refroidissement ||
-			!ventilation ||
-			!chauffage ||
-			!ecs ||
-			!enveloppe
-		)
-			return z.NEVER;
-
-		return {
-			...val,
-			batiment,
-			generateurs,
-			chauffage,
-			ecs,
-			enveloppe,
-			refroidissement,
-			ventilation,
-			production,
-		};
-	}).safeParse(data);
+		),
+		chauffage: parseChauffage(val.chauffage, {
+			...ctx,
+			payload: val,
+			path: ["chauffage"],
+		}),
+		ecs: parseEcs(val.ecs, {
+			...ctx,
+			payload: val,
+			path: ["ecs"],
+		}),
+		enveloppe: parseEnveloppe(val.enveloppe, {
+			...ctx,
+			payload: val,
+			path: ["enveloppe"],
+		}),
+		refroidissement: parseRefroidissement(val.refroidissement, {
+			...ctx,
+			payload: val,
+			path: ["refroidissement"],
+		}),
+		ventilation: parseVentilation(val.ventilation, {
+			...ctx,
+			payload: val,
+			path: ["ventilation"],
+		}),
+		production: parseProduction(val.production, {
+			...ctx,
+			payload: val,
+			path: ["production"],
+		}),
+	};
 };
 
-/**
- * Sérialise un diagnostic normalisé : les entités liées sont retirées, seules
- * les références (`reference_xxx`) sont conservées. Le résultat est une donnée
- * d'entrée valide de `parseDiagnostic`.
- *
- * @throws {ZodError} si le diagnostic a été modifié et n'est plus valide
- */
-export const serializeDiagnostic = (data: Diagnostic): DiagnosticSchema => ({
-	...data,
-	enveloppe: EnveloppeSchema.parse(data.enveloppe),
-	chauffage: serializeChauffage(data.chauffage),
-	ecs: EcsSchema.parse(data.ecs),
-	refroidissement: RefroidissementSchema.parse(data.refroidissement),
-});
+export const parseDiagnosticDto = (data: unknown): DiagnosticDto => {
+	const parsed = DiagnosticDto.safeParse(data);
+	if (!parsed.success) throw new ValidationError(parsed.error);
+	return parsed.data;
+};
+
+export const parseDiagnostic = (data: unknown): Diagnostic => {
+	const parsed = DiagnosticDto.transform(parse).safeParse(data);
+	if (!parsed.success) throw new ValidationError(parsed.error);
+	return parsed.data;
+};
+
+export const serializeDiagnostic = (data: Diagnostic): DiagnosticDto => {
+	const parsed = DiagnosticDto.safeParse({
+		...data,
+		chauffage: {
+			...data.chauffage,
+			cascades: data.chauffage.cascades.map((cascade) => ({
+				...cascade,
+				generateurs: cascade.generateurs.map(({ reference }) => reference),
+			})),
+		},
+	});
+	if (!parsed.success) throw new ValidationError(parsed.error);
+	return parsed.data;
+};

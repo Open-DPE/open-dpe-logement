@@ -1,55 +1,39 @@
 import * as z from "zod";
-import type { Context } from "../context.js";
-import { checkNestedReferences, checkReferences, parseAll } from "../issues.js";
+import { type Context, checkUniqueReferences } from "../parser.js";
 import { type Override } from "../utils.js";
 
 import {
 	type Installation,
-	InstallationSchema,
+	InstallationDto,
 	parseInstallation,
 } from "./ecs.installation.js";
 
-export const EcsSchema = z
+export const EcsDto = z
 	.object({
 		installations: z
-			.array(InstallationSchema)
+			.array(InstallationDto)
 			.min(1)
 			.meta({ title: "Installations" }),
 	})
 	.meta({ title: "ECS" });
 
-export type EcsSchema = z.infer<typeof EcsSchema>;
+export type EcsDto = z.infer<typeof EcsDto>;
 
-export type Ecs = Override<EcsSchema, { installations: Installation[] }>;
+export type Ecs = Override<EcsDto, { installations: Installation[] }>;
 
 /**
- * Règles :
- * - Unicité des références des installations et des systèmes
- *
- * @throws {ParseError}
+ * @assert références des installations uniques
  */
-export const parseEcs = (val: EcsSchema, ctx: Context): Ecs => {
-	const { issues, path } = ctx;
-
-	// Contrôlée avant les liaisons : `bind` retient la première entité trouvée.
-	checkReferences({
-		entities: val.installations,
-		issues,
-		path: [...path, "installations"],
+export const parseEcs = (val: EcsDto, ctx: Context): Ecs => {
+	checkUniqueReferences(val.installations, {
+		path: [...ctx.path, "installations"],
+		addIssue: ctx.addIssue,
 	});
-	checkNestedReferences({
-		collections: val.installations.map((installation, index) => ({
-			entities: installation.systemes,
-			path: [...path, "installations", index, "systemes"],
-		})),
-		issues,
-	});
-
 	return {
-		installations: parseAll(val.installations, (installation, index) =>
+		installations: val.installations.map((installation, index) =>
 			parseInstallation(installation, {
 				...ctx,
-				path: [...path, "installations", index],
+				path: [...ctx.path, "installations", index],
 			}),
 		),
 	};

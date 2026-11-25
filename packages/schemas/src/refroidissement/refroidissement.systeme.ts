@@ -1,6 +1,5 @@
 import * as z from "zod";
-import type { Context } from "../context.js";
-import { ISSUE_CODES, ParseError, addIssue, bind } from "../issues.js";
+import { type Context, checkEntityExists } from "../parser.js";
 import { reference, description } from "../common/common.js";
 
 import {
@@ -8,7 +7,7 @@ import {
 	type GenerateurRefroidissement,
 } from "../generateur/generateur.js";
 
-export const SystemeSchema = z
+export const SystemeDto = z
 	.object({
 		reference,
 		description,
@@ -18,36 +17,32 @@ export const SystemeSchema = z
 	})
 	.meta({ title: "Système" });
 
-export type SystemeSchema = z.infer<typeof SystemeSchema>;
-export type Systeme = SystemeSchema & { generateur: GenerateurRefroidissement };
+export type SystemeDto = z.infer<typeof SystemeDto>;
+export type Systeme = SystemeDto & { generateur: GenerateurRefroidissement };
 
 /**
- * Règles :
- * - Le générateur référencé doit exister dans la liste des générateurs du diagnostic.
- * - Le générateur référencé doit être un générateur de refroidissement.
- *
- * @throws {ParseError}
+ * @assert référence du générateur pointe vers un générateur existant
+ * @assert générateur référencé avec usage refroidissement
  */
-export const parseSysteme = (val: SystemeSchema, ctx: Context): Systeme => {
-	const { generateurs, issues, path } = ctx;
+export const parseSysteme = (val: SystemeDto, ctx: Context): Systeme => {
+	const generateur = checkEntityExists(
+		val.reference_generateur,
+		ctx.payload.generateurs,
+		{
+			...ctx,
+			path: [...ctx.path, "reference_generateur"],
+		},
+	);
 
-	const generateur = bind({
-		entities: generateurs,
-		reference: val.reference_generateur,
-		issues,
-		path: [...path, "reference_generateur"],
-		message: "Le générateur référencé n'existe pas",
-	});
+	if (!generateur) return z.NEVER;
 
 	if (!isGenerateurRefroidissement(generateur)) {
-		addIssue({
-			issues,
-			path: [...path, "reference_generateur"],
-			message:
-				"Le générateur référencé doit être un générateur de refroidissement",
-			code: ISSUE_CODES.UNPROCESSABLE,
+		ctx.addIssue({
+			code: "custom",
+			path: [...ctx.path, "reference_generateur"],
+			message: "générateur référencé sans usage refroidissement",
 		});
-		throw new ParseError();
+		return z.NEVER;
 	}
 
 	return { ...val, generateur };

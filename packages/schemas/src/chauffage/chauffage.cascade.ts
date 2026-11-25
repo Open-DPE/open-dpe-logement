@@ -1,100 +1,102 @@
 import * as z from "zod";
-import type { Context } from "../context.js";
-import { reference, description } from "../common/common.js";
-
 import {
-	ISSUE_CODES,
-	ParseError,
-	addIssue,
-	bind,
-	parseAll,
-} from "../issues.js";
+	type Context,
+	checkEntityExists,
+	checkUniqueItems,
+} from "../parser.js";
+import { reference, description } from "../common/common.js";
 
 import {
 	type ChaudiereCombustion,
 	type PacHybride,
 	type GenerateurInconnu,
+	isGenerateurChauffage,
 	isChaudiereCombustion,
 	isPacHybride,
 	isGenerateurInconnu,
 } from "../generateur/index.js";
 
-export const CascadeSchema = z.object({
+export const CascadeDto = z.object({
 	reference,
 	description,
 	priorite: z.boolean().nullable().meta({ title: "Priorité" }),
-	generateurs: z
-		.array(reference)
-		.min(2)
-		.meta({
-			title: "Générateurs",
-			description:
-				"Pour les cascades avec priorité et en l'absence d'information, le premier générateur de la liste le plus performant ou à défaut le plus puissant est considéré comme prioritaire",
-		})
-		.refine((val) => new Set(val).size === val.length),
+	generateurs: z.array(reference).min(2).meta({
+		title: "Générateurs",
+		description:
+			"Pour les cascades avec priorité et en l'absence d'information, le premier générateur de la liste le plus performant ou à défaut le plus puissant est considéré comme prioritaire",
+	}),
 });
 
-export type CascadeSchema = z.infer<typeof CascadeSchema>;
-
-export type Cascade = Omit<CascadeSchema, "generateurs"> & {
+export type CascadeDto = z.infer<typeof CascadeDto>;
+export type Cascade = Omit<CascadeDto, "generateurs"> & {
 	generateurs: Array<ChaudiereCombustion | PacHybride | GenerateurInconnu>;
 };
 
 /**
- * Règles :
- * - Une cascade doit référencer un générateur de chauffage existant
- * - Une cascade doit référencer une chaudière à combustion ou une PAC hybride ou un générateur collectif inconnu
- * - Une cascade doit référencer des générateurs exclusivement individuels OU exclusivement collectifs
- *
- * @throws {ParseError}
+ * @assert références des générateurs pointent vers des générateurs existants
+ * @assert générateurs référencés avec usage chauffage
+ * @assert générateurs référencés compatibles avec une cascade (chaudière à combustion, PAC hybride ou générateur inconnu)
+ * @assert générateurs référencés exclusivement individuels ou exclusivement collectifs
+ * @assert références des générateurs uniques
  */
-export const parseCascade = (val: CascadeSchema, ctx: Context): Cascade => {
-	const { issues, path } = ctx;
+export const parseCascade = (val: CascadeDto, ctx: Context): Cascade => {
+	let success: boolean = true;
 
-	const generateurs = parseAll(val.generateurs, (reference, index) => {
-		const generateur = bind({
-			entities: ctx.generateurs,
-			reference,
-			issues,
-			path: [...path, "generateurs", index],
-			message: "Le générateur référencé n'existe pas",
+	const generateurs = val.generateurs.map((reference, index) => {
+		const generateur = checkEntityExists(reference, ctx.payload.generateurs, {
+			...ctx,
+			path: [...ctx.path, "generateurs", index],
 		});
+
+		if (!generateur) {
+			success = false;
+			return z.NEVER;
+		}
+
+		if (!isGenerateurChauffage(generateur)) {
+			ctx.addIssue({
+				code: "custom",
+				path: [...ctx.path, "generateurs", index],
+				message: "générateur référencé sans usage chauffage",
+			});
+			success = false;
+			return z.NEVER;
+		}
 
 		if (
 			!isChaudiereCombustion(generateur) &&
 			!isPacHybride(generateur) &&
 			!isGenerateurInconnu(generateur)
 		) {
-			addIssue({
-				issues,
-				code: ISSUE_CODES.UNPROCESSABLE,
-				path: [...path, "generateurs", index],
-				message:
-					"Le générateur référencé doit être une chaudière à combustion, une PAC hybride ou un générateur collectif inconnu",
+			ctx.addIssue({
+				code: "custom",
+				path: [...ctx.path, "generateurs", index],
+				message: "générateur référencé incompatible avec une cascade",
 			});
-			throw new ParseError();
+			success = false;
+			return z.NEVER;
 		}
+
 		return generateur;
+	});
+
+	if (!success) return z.NEVER;
+
+	checkUniqueItems(generateurs, (g) => g.reference, {
+		...ctx,
+		path: [...ctx.path, "generateurs"],
 	});
 
 	if (
 		generateurs.some((g) => g.position.generateur_collectif) &&
 		generateurs.some((g) => !g.position.generateur_collectif)
 	) {
-		addIssue({
-			issues,
-			code: ISSUE_CODES.UNPROCESSABLE,
-			path: [...path, "generateurs"],
-			message:
-				"Une cascade ne peut pas mélanger des générateurs collectifs et non collectifs",
+		ctx.addIssue({
+			code: "custom",
+			path: [...ctx.path, "generateurs"],
+			message: "générateurs référencés individuels et collectifs",
 		});
-		throw new ParseError();
 	}
 
 	return { ...val, generateurs };
 };
-
-export const serializeCascade = (data: Cascade): CascadeSchema => ({
-	...data,
-	generateurs: data.generateurs.map((g) => g.reference),
-});

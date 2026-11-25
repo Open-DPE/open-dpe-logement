@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { parseDiagnostic } from "../../src/diagnostic/diagnostic.js";
 import { DIAGNOSTIC } from "../diagnostic/diagnostic.fixtures.js";
 import { GENERATEURS } from "../generateur/generateurs.fixtures.js";
-import { expectIssue, expectStructureIssue, expectValid } from "../helpers.js";
+import {
+	expectIssue,
+	expectStructureIssue,
+	expectValid,
+	MESSAGES,
+	tryParse,
+} from "../helpers.js";
 
 /** Diagnostic avec une installation de refroidissement sur le générateur donné. */
 const withRefroidissement = (
 	reference_generateur: string,
 	...generateurs: Record<string, unknown>[]
 ) =>
-	parseDiagnostic({
+	tryParse({
 		...DIAGNOSTIC,
 		generateurs: [...DIAGNOSTIC.generateurs, ...generateurs],
 		refroidissement: {
@@ -48,7 +53,7 @@ describe("Refroidissement", () => {
 		expectIssue(
 			withRefroidissement("inconnu"),
 			[...SYSTEME, "reference_generateur"],
-			"NOT_FOUND",
+			MESSAGES.reference_inconnue,
 		);
 	});
 
@@ -56,12 +61,12 @@ describe("Refroidissement", () => {
 		expectIssue(
 			withRefroidissement("chaudiere"),
 			[...SYSTEME, "reference_generateur"],
-			"UNPROCESSABLE",
+			MESSAGES.sans_refroidissement,
 		);
 	});
 
 	it("rejette une installation sans système", () => {
-		const result = parseDiagnostic({
+		const result = tryParse({
 			...DIAGNOSTIC,
 			refroidissement: {
 				installations: [

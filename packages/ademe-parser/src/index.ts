@@ -2,16 +2,16 @@ import { normalize, parser } from "./parser.js";
 
 /**
  * Parse une ressource XML DPE/Audit en objet JS brut, normalisé pour
- * correspondre à la forme des types `ademe-models` (cf. README).
+ * correspondre à la forme des types `ademe-schemas` (cf. README).
  *
  * Le XML a toujours un unique élément racine (`<dpe>` ou `<audit>`) : il est
  * déplié pour que ses champs se retrouvent directement au premier niveau de
  * l'objet retourné. Les attributs XML de la racine (`id`, `hashkey`,
- * `version`) ne sont pas mappés dans `ademe-models` et ne sont donc pas
+ * `version`) ne sont pas mappés dans `ademe-schemas` et ne sont donc pas
  * conservés.
  *
  * Seule la syntaxe XML est contrôlée : la conformité du contenu relève
- * d'`ademe-models`, d'où un retour `unknown`.
+ * d'`ademe-schemas`, d'où un retour `unknown`.
  *
  * @throws {Error} XML mal formé (vide, tronqué, mal balisé...)
  */

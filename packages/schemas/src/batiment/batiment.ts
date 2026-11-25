@@ -1,9 +1,8 @@
 import * as z from "zod";
-import { addIssue, checkAnnee, ISSUE_CODES, ParseError } from "../issues.js";
-import type { Context } from "../context.js";
+import { type Context, checkAnnee, checkUniqueReferences } from "../parser.js";
 import type { EnumValues, Override } from "../utils.js";
 import { annee } from "../common/common.js";
-import { AppartementSchema } from "./batiment.appartement.js";
+import { AppartementDto } from "./batiment.appartement.js";
 
 export const TypeBatiment = {
 	maison: "maison",
@@ -116,7 +115,7 @@ export type CodeDepartement = EnumValues<typeof CodeDepartement>;
 /**
  * TODO: implémenter validation de l'adresse depuis la Base Adresse Nationale
  */
-const AdresseSchema = z
+const AdresseDto = z
 	.object({
 		ban_id: z.string().nullable(),
 		nom: z.string(),
@@ -126,12 +125,12 @@ const AdresseSchema = z
 	})
 	.meta({ title: "Adresse" });
 
-export type AdresseSchema = z.infer<typeof AdresseSchema>;
-export type Adresse = AdresseSchema & {
+export type AdresseDto = z.infer<typeof AdresseDto>;
+export type Adresse = AdresseDto & {
 	code_departement: CodeDepartement;
 };
 
-const _BatimentSchema = z.object({
+const BatimentBaseDto = z.object({
 	type: z.enum(TypeBatiment).meta({ title: "Type de bâtiment" }),
 	annee_construction: annee.meta({ title: "Année de construction" }),
 	annee_renovation: annee.nullable().meta({ title: "Année de rénovation" }),
@@ -157,82 +156,96 @@ const _BatimentSchema = z.object({
 		description:
 			"Identifiant du bâtiment dans le Référentiel National des Bâtiments",
 	}),
-	adresse: AdresseSchema,
+	adresse: AdresseDto,
 	appartements_visites: z
-		.array(AppartementSchema)
+		.array(AppartementDto)
 		.meta({ title: "Appartements visités" }),
 });
 
-const MaisonSchema = _BatimentSchema.extend({
-	type: _BatimentSchema.shape.type.extract([TypeBatiment.maison]),
+const MaisonDto = BatimentBaseDto.extend({
+	type: BatimentBaseDto.shape.type.extract([TypeBatiment.maison]),
 	logements: z.literal([1, 2]),
 	appartements_visites: z.array(z.never()),
 });
 
-const ImmeubleSchema = _BatimentSchema.extend({
-	type: _BatimentSchema.shape.type.extract([TypeBatiment.immeuble]),
+const ImmeubleDto = BatimentBaseDto.extend({
+	type: BatimentBaseDto.shape.type.extract([TypeBatiment.immeuble]),
 	logements: z.number().int().gte(3),
 });
 
-export const BatimentSchema = z
-	.discriminatedUnion("type", [MaisonSchema, ImmeubleSchema])
+export const BatimentDto = z
+	.discriminatedUnion("type", [MaisonDto, ImmeubleDto])
 	.meta({ title: "Bâtiment" });
 
-export type BatimentSchema = z.infer<typeof BatimentSchema>;
-export type MaisonSchema = z.infer<typeof MaisonSchema>;
-export type ImmeubleSchema = z.infer<typeof ImmeubleSchema>;
+export type BatimentDto = z.infer<typeof BatimentDto>;
+export type MaisonDto = z.infer<typeof MaisonDto>;
+export type ImmeubleDto = z.infer<typeof ImmeubleDto>;
 
 export type Batiment = Maison | Immeuble;
-export type Maison = Override<MaisonSchema, { adresse: Adresse }>;
-export type Immeuble = Override<ImmeubleSchema, { adresse: Adresse }>;
+export type Maison = Override<MaisonDto, { adresse: Adresse }>;
+export type Immeuble = Override<ImmeubleDto, { adresse: Adresse }>;
 
-export const isMaison = (value: Batiment): value is Maison => {
+export function isMaison(value: BatimentDto): value is MaisonDto;
+export function isMaison(value: Batiment): value is Maison;
+export function isMaison(
+	value: Batiment | BatimentDto,
+): value is Maison | MaisonDto {
 	return value.type === TypeBatiment.maison;
-};
+}
 
-export const isImmeuble = (value: Batiment): value is Immeuble => {
+export function isImmeuble(value: BatimentDto): value is ImmeubleDto;
+export function isImmeuble(value: Batiment): value is Immeuble;
+export function isImmeuble(
+	value: Batiment | BatimentDto,
+): value is Immeuble | ImmeubleDto {
 	return value.type === TypeBatiment.immeuble;
+}
+
+/**
+ * @assert code INSEE d'un département métropolitain
+ */
+const parseAdresse = (val: AdresseDto, ctx: Context): Adresse => {
+	const code_departement = z
+		.enum(CodeDepartement)
+		.safeParse(val.code_insee.slice(0, 2));
+
+	if (!code_departement.success) {
+		ctx.addIssue({
+			path: [...ctx.path, "code_insee"],
+			code: "custom",
+			message: "code INSEE hors des départements métropolitains",
+		});
+
+		return z.NEVER;
+	}
+	return { ...val, code_departement: code_departement.data };
 };
 
 /**
- * Règles:
- * - L'année de construction doit être inférieure ou égale à l'année d'établissement du diagnostic
- * - L'année de rénovation doit être supérieure ou égale à l'année de construction
- * - L'année de rénovation doit être inférieure ou égale à l'année d'établissement du diagnostic
- * - L'adresse doit être située dans un département métropolitain
+ * @assert année de construction inférieure ou égale à l'année de visite
+ * @assert année de rénovation supérieure ou égale à l'année de construction du bâtiment
+ * @assert année de rénovation inférieure ou égale à l'année de visite
+ * @assert références des appartements visités uniques
  */
-export const parseBatiment = (val: BatimentSchema, ctx: Context): Batiment => {
-	const { annee_visite, issues, path } = ctx;
-
-	if (val.annee_construction > annee_visite) {
-		addIssue({
-			issues,
-			code: ISSUE_CODES.UNPROCESSABLE,
-			path: [...path, "annee_construction"],
-			message:
-				"L'année de construction doit être inférieure ou égale à l'année d'établissement du diagnostic",
-		});
-	}
-
+export const parseBatiment = (val: BatimentDto, ctx: Context): Batiment => {
+	checkAnnee(val.annee_construction, {
+		...ctx,
+		path: [...ctx.path, "annee_construction"],
+	});
 	checkAnnee(val.annee_renovation, {
 		...ctx,
-		path: [...path, "annee_renovation"],
+		path: [...ctx.path, "annee_renovation"],
+	});
+	checkUniqueReferences(val.appartements_visites, {
+		...ctx,
+		path: [...ctx.path, "appartements_visites"],
 	});
 
-	const r = z
-		.enum(CodeDepartement)
-		.safeParse(val.adresse.code_insee.slice(0, 2));
-
-	if (!r.success) {
-		addIssue({
-			issues,
-			code: ISSUE_CODES.UNPROCESSABLE,
-			path: [...path, "adresse", "code_insee"],
-			message: r.error.message,
-		});
-
-		throw new ParseError();
-	}
-
-	return { ...val, adresse: { ...val.adresse, code_departement: r.data } };
+	return {
+		...val,
+		adresse: parseAdresse(val.adresse, {
+			...ctx,
+			path: [...ctx.path, "adresse"],
+		}),
+	};
 };

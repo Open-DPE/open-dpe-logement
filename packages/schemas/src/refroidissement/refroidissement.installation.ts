@@ -1,16 +1,15 @@
 import * as z from "zod";
-import type { Context } from "../context.js";
-import { parseAll } from "../issues.js";
-import type { Override } from "../utils.js";
 import { reference, description } from "../common/common.js";
+import { type Context, checkUniqueReferences } from "../parser.js";
+import type { Override } from "../utils.js";
 
 import {
 	type Systeme,
-	SystemeSchema,
+	SystemeDto,
 	parseSysteme,
 } from "./refroidissement.systeme.js";
 
-export const InstallationSchema = z
+export const InstallationDto = z
 	.object({
 		reference,
 		description,
@@ -19,25 +18,29 @@ export const InstallationSchema = z
 			.positive()
 			.meta({ title: "Surface couverte", unit: "m²" }),
 
-		systemes: z
-			.array(SystemeSchema)
-			.min(1)
-			.meta({ title: "Systèmes associés" }),
+		systemes: z.array(SystemeDto).min(1).meta({ title: "Systèmes associés" }),
 	})
 	.meta({ title: "Installation" });
 
-export type InstallationSchema = z.infer<typeof InstallationSchema>;
-export type Installation = Override<
-	InstallationSchema,
-	{ systemes: Systeme[] }
->;
+export type InstallationDto = z.infer<typeof InstallationDto>;
+export type Installation = Override<InstallationDto, { systemes: Systeme[] }>;
 
+/**
+ * @assert références des systèmes uniques
+ */
 export const parseInstallation = (
-	val: InstallationSchema,
+	val: InstallationDto,
 	ctx: Context,
-): Installation => ({
-	...val,
-	systemes: parseAll(val.systemes, (systeme, index) =>
-		parseSysteme(systeme, { ...ctx, path: [...ctx.path, "systemes", index] }),
-	),
-});
+): Installation => {
+	checkUniqueReferences(val.systemes, {
+		...ctx,
+		path: [...ctx.path, "systemes"],
+	});
+
+	return {
+		...val,
+		systemes: val.systemes.map((systeme, index) =>
+			parseSysteme(systeme, { ...ctx, path: [...ctx.path, "systemes", index] }),
+		),
+	};
+};

@@ -1,28 +1,33 @@
 import * as z from "zod";
-import type { Generateur } from "./generateur.js";
+import type { Generateur, GenerateurDto } from "./generateur.js";
 import {
 	TypeGenerateur,
-	TypeGenerateurSchema,
 	EnergieGenerateur,
-	EnergieGenerateurSchema,
-	PositionSchema,
-	StockageSchema,
-	GenerateurBaseSchema,
+	PositionDto,
+	StockageDto,
+	GenerateurBaseDto,
 } from "./generateur.common.js";
 
-export const ReseauUrbainSchema = GenerateurBaseSchema.extend({
-	type: TypeGenerateurSchema.extract([TypeGenerateur.reseau_urbain]),
-	energie: EnergieGenerateurSchema.extract([EnergieGenerateur.reseau_urbain]),
-	position: PositionSchema.extend({
-		generateur_collectif: z.literal(true).default(true),
-		generateur_multi_batiment: z.literal(true).default(true),
-		position_volume_chauffe: z.literal(false).default(false),
+export const ReseauUrbainDto = GenerateurBaseDto.extend({
+	type: GenerateurBaseDto.shape.type.extract([TypeGenerateur.reseau_urbain]),
+	energie: GenerateurBaseDto.shape.energie.extract([
+		EnergieGenerateur.reseau_urbain,
+	]),
+	position: PositionDto.extend({
+		generateur_collectif: z.literal(true),
+		generateur_multi_batiment: z.literal(true),
+		position_volume_chauffe: z.literal(false),
 	}),
-	stockage: StockageSchema.omit({ ballon_vertical: true }).nullable(),
+	stockage: StockageDto.omit({ ballon_vertical: true }).nullable(),
 }).meta({ title: "Réseau urbain" });
 
-export type ReseauUrbainSchema = z.infer<typeof ReseauUrbainSchema>;
-export type ReseauUrbain = ReseauUrbainSchema;
+export type ReseauUrbainDto = z.infer<typeof ReseauUrbainDto>;
+export type ReseauUrbain = ReseauUrbainDto;
 
-export const isReseauUrbain = (value: Generateur): value is ReseauUrbain =>
-	value.type === TypeGenerateur.reseau_urbain;
+export function isReseauUrbain(value: GenerateurDto): value is ReseauUrbainDto;
+export function isReseauUrbain(value: Generateur): value is ReseauUrbain;
+export function isReseauUrbain(
+	value: GenerateurDto | Generateur,
+): value is ReseauUrbainDto | ReseauUrbain {
+	return value.type === TypeGenerateur.reseau_urbain;
+}

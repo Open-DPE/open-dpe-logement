@@ -1,17 +1,15 @@
 import * as z from "zod";
-import { addIssue, ISSUE_CODES } from "../issues.js";
+import type { Context } from "../parser.js";
 import type { EnumValues, Override } from "../utils.js";
 import { reference, description, annee } from "../common/common.js";
+import { parseParoiOpaque, parsePosition } from "./enveloppe.paroi.js";
 
 import {
 	Inertie,
-	IsolationSchema,
-	PositionLocalNonChauffeSchema,
-	PositionAutresSchema,
+	IsolationDto,
+	PositionLocalNonChauffeDto,
+	PositionAutresDto,
 	type PositionLiee,
-	type ParoiContext,
-	parsePosition,
-	checkAnneesParoi,
 	TypeParoi,
 } from "./enveloppe.paroi.common.js";
 
@@ -20,10 +18,6 @@ export const Configuration = {
 	rampants: "rampants",
 	terrasse: "terrasse",
 } as const;
-
-export const ConfigurationSchema = z
-	.enum(Configuration)
-	.meta({ title: "Configuration" });
 
 export type Configuration = EnumValues<typeof Configuration>;
 
@@ -40,9 +34,8 @@ const TypePlancherHautPlancher = {
 	dalle_beton: "dalle_beton",
 	plafond_lourd: "plafond_lourd",
 	plafond_patre: "plafond_patre",
+	bac_acier: "bac_acier",
 } as const;
-
-const TypePlancherHautPlancherSchema = z.enum(TypePlancherHautPlancher);
 
 const TypePlancherHautRampants = {
 	combles_amenages_sous_rampant: "combles_amenages_sous_rampant",
@@ -50,37 +43,31 @@ const TypePlancherHautRampants = {
 	bac_acier: "bac_acier",
 } as const;
 
-const TypePlancherHautRampantsSchema = z.enum(TypePlancherHautRampants);
-
 export const TypePlancherHaut = {
 	...TypePlancherHautPlancher,
 	...TypePlancherHautRampants,
 } as const;
 
-export const TypePlancherHautSchema = z
-	.enum(TypePlancherHaut)
-	.meta({ title: "Type" });
-
 export type TypePlancherHaut = EnumValues<typeof TypePlancherHaut>;
 
-const _PositionSchema = z.object({
+const PositionBaseDto = z.object({
 	surface: z.number().positive().meta({ title: "Surface", unit: "m²" }),
 });
 
-const PositionSchema = z.discriminatedUnion("mitoyennete", [
-	PositionLocalNonChauffeSchema.extend(_PositionSchema.shape),
-	PositionAutresSchema.extend(_PositionSchema.shape),
+const PositionDto = z.discriminatedUnion("mitoyennete", [
+	PositionLocalNonChauffeDto.extend(PositionBaseDto.shape),
+	PositionAutresDto.extend(PositionBaseDto.shape),
 ]);
 
-export type PositionSchema = z.infer<typeof PositionSchema>;
-export type Position = PositionLiee<PositionSchema>;
+export type PositionDto = z.infer<typeof PositionDto>;
+export type Position = PositionLiee<PositionDto>;
 
-export const PlancherHautSchema = z
+export const PlancherHautDto = z
 	.object({
 		reference,
 		description,
-		configuration: ConfigurationSchema,
-		type: TypePlancherHautSchema.nullable(),
+		configuration: z.enum(Configuration).meta({ title: "Configuration" }),
+		type: z.enum(TypePlancherHaut).nullable().meta({ title: "Type" }),
 		inertie: z.enum(Inertie).nullable().meta({ title: "Inertie" }),
 		annee_construction: annee
 			.nullable()
@@ -94,52 +81,25 @@ export const PlancherHautSchema = z
 			title: "Coefficient de transmission thermique connu et justifié",
 			unit: "W/m².K",
 		}),
-		position: PositionSchema.meta({ title: "Position" }),
-		isolation: IsolationSchema.meta({ title: "Isolation" }),
+		position: PositionDto.meta({ title: "Position" }),
+		isolation: IsolationDto.meta({ title: "Isolation" }),
 	})
 	.meta({ title: "Plancher haut" });
 
-export type PlancherHautSchema = z.infer<typeof PlancherHautSchema>;
+export type PlancherHautDto = z.infer<typeof PlancherHautDto>;
 
-export type PlancherHaut = Override<
-	PlancherHautSchema,
-	{ position: Position }
-> & {
+export type PlancherHaut = Override<PlancherHautDto, { position: Position }> & {
 	_kind: typeof TypeParoi.plancher_haut;
 };
 
 /**
- * Règles :
- * - L'année de construction doit être supérieure ou égale à l'année de construction du bâtiment
- * - L'année de construction doit être inférieure ou égale à l'année d'établissement du diagnostic
- * - L'année de rénovation doit être supérieure ou égale à l'année de construction du plancher haut
- * - L'année de rénovation doit être inférieure ou égale à l'année d'établissement du diagnostic
- * - L'année d'installation de l'isolation doit être supérieure ou égale à l'année de construction du bâtiment et du plancher haut
- * - L'année d'installation de l'isolation doit être inférieure ou égale à l'année d'établissement du diagnostic
- * - Le local non chauffé référencé doit correspondre à un local non chauffé déclaré
+ * @see https://github.com/Open-DPE/open-dpe-logement/issues/60
  */
 export const parsePlancherHaut = (
-	val: PlancherHautSchema,
-	ctx: ParoiContext,
+	val: PlancherHautDto,
+	ctx: Context,
 ): PlancherHaut => {
-	checkAnneesParoi(val, ctx);
-
-	if (val.type) {
-		const r =
-			val.configuration === Configuration.plancher
-				? TypePlancherHautPlancherSchema.safeParse(val.type)
-				: TypePlancherHautRampantsSchema.safeParse(val.type);
-
-		if (!r.success) {
-			addIssue({
-				issues: ctx.issues,
-				code: ISSUE_CODES.UNPROCESSABLE,
-				path: [...ctx.path, "type"],
-				message: "Type de plancher haut incompatible avec la configuration",
-			});
-		}
-	}
-
+	parseParoiOpaque(val, ctx);
 	return {
 		...val,
 		_kind: TypeParoi.plancher_haut,
