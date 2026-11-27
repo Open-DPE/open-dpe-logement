@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Transformation des données de l'observatoire DPE-Audit",
   "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -14,6 +17,8 @@
   ],
   "sideEffects": false,
   "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "prebuild": "npm run clean",
     "build": "tsc -p tsconfig.json",
     "check-types": "tsc --noEmit && tsc -p tsconfig.test.json",
     "format": "prettier --write . --ignore-path ../../.prettierignore",

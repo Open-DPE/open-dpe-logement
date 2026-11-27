@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Composants web pour l'affichage des données du Diagnostic de Performance Énergétique (DPE)",
   "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -14,6 +17,8 @@
     "dist"
   ],
   "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "prebuild": "npm run clean",
     "build": "tsc -p tsconfig.json",
     "prepack": "npm run build",
     "check-types": "tsc --noEmit && tsc -p tsconfig.test.json",

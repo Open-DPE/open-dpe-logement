@@ -1,182 +1,187 @@
 {
-	"name": "@open-dpe-logement/schemas",
-	"version": "1.0.0",
-	"description": "Schémas de données publiques",
-	"type": "module",
-	"exports": {
-		".": {
-			"types": "./dist/index.d.ts",
-			"import": "./dist/index.js"
-		},
-		"./batiment": {
-			"types": "./dist/batiment/index.d.ts",
-			"import": "./dist/batiment/index.js"
-		},
-		"./batiment/appartement": {
-			"types": "./dist/batiment/batiment.appartement.index.d.ts",
-			"import": "./dist/batiment/batiment.appartement.index.js"
-		},
-		"./chauffage": {
-			"types": "./dist/chauffage/index.d.ts",
-			"import": "./dist/chauffage/index.js"
-		},
-		"./chauffage/cascade": {
-			"types": "./dist/chauffage/chauffage.cascade.index.d.ts",
-			"import": "./dist/chauffage/chauffage.cascade.index.js"
-		},
-		"./chauffage/emetteur": {
-			"types": "./dist/chauffage/chauffage.emetteur.index.d.ts",
-			"import": "./dist/chauffage/chauffage.emetteur.index.js"
-		},
-		"./chauffage/installation": {
-			"types": "./dist/chauffage/chauffage.installation.index.d.ts",
-			"import": "./dist/chauffage/chauffage.installation.index.js"
-		},
-		"./chauffage/systeme": {
-			"types": "./dist/chauffage/chauffage.systeme.index.d.ts",
-			"import": "./dist/chauffage/chauffage.systeme.index.js"
-		},
-		"./common": {
-			"types": "./dist/common/index.d.ts",
-			"import": "./dist/common/index.js"
-		},
-		"./diagnostic": {
-			"types": "./dist/diagnostic/index.d.ts",
-			"import": "./dist/diagnostic/index.js"
-		},
-		"./ecs": {
-			"types": "./dist/ecs/index.d.ts",
-			"import": "./dist/ecs/index.js"
-		},
-		"./ecs/installation": {
-			"types": "./dist/ecs/ecs.installation.index.d.ts",
-			"import": "./dist/ecs/ecs.installation.index.js"
-		},
-		"./ecs/systeme": {
-			"types": "./dist/ecs/ecs.systeme.index.d.ts",
-			"import": "./dist/ecs/ecs.systeme.index.js"
-		},
-		"./enveloppe": {
-			"types": "./dist/enveloppe/index.d.ts",
-			"import": "./dist/enveloppe/index.js"
-		},
-		"./enveloppe/baie": {
-			"types": "./dist/enveloppe/enveloppe.baie.index.d.ts",
-			"import": "./dist/enveloppe/enveloppe.baie.index.js"
-		},
-		"./enveloppe/local-non-chauffe": {
-			"types": "./dist/enveloppe/enveloppe.local-non-chauffe.index.d.ts",
-			"import": "./dist/enveloppe/enveloppe.local-non-chauffe.index.js"
-		},
-		"./enveloppe/local-non-chauffe/baie": {
-			"types": "./dist/enveloppe/enveloppe.local-non-chauffe.baie.index.d.ts",
-			"import": "./dist/enveloppe/enveloppe.local-non-chauffe.baie.index.js"
-		},
-		"./enveloppe/local-non-chauffe/paroi": {
-			"types": "./dist/enveloppe/enveloppe.local-non-chauffe.paroi.index.d.ts",
-			"import": "./dist/enveloppe/enveloppe.local-non-chauffe.paroi.index.js"
-		},
-		"./enveloppe/masque": {
-			"types": "./dist/enveloppe/enveloppe.masque.index.d.ts",
-			"import": "./dist/enveloppe/enveloppe.masque.index.js"
-		},
-		"./enveloppe/mur": {
-			"types": "./dist/enveloppe/enveloppe.mur.index.d.ts",
-			"import": "./dist/enveloppe/enveloppe.mur.index.js"
-		},
-		"./enveloppe/niveau": {
-			"types": "./dist/enveloppe/enveloppe.niveau.index.d.ts",
-			"import": "./dist/enveloppe/enveloppe.niveau.index.js"
-		},
-		"./enveloppe/paroi": {
-			"types": "./dist/enveloppe/enveloppe.paroi.index.d.ts",
-			"import": "./dist/enveloppe/enveloppe.paroi.index.js"
-		},
-		"./enveloppe/plancher-bas": {
-			"types": "./dist/enveloppe/enveloppe.plancher-bas.index.d.ts",
-			"import": "./dist/enveloppe/enveloppe.plancher-bas.index.js"
-		},
-		"./enveloppe/plancher-haut": {
-			"types": "./dist/enveloppe/enveloppe.plancher-haut.index.d.ts",
-			"import": "./dist/enveloppe/enveloppe.plancher-haut.index.js"
-		},
-		"./enveloppe/pont-thermique": {
-			"types": "./dist/enveloppe/enveloppe.pont-thermique.index.d.ts",
-			"import": "./dist/enveloppe/enveloppe.pont-thermique.index.js"
-		},
-		"./enveloppe/porte": {
-			"types": "./dist/enveloppe/enveloppe.porte.index.d.ts",
-			"import": "./dist/enveloppe/enveloppe.porte.index.js"
-		},
-		"./generateur": {
-			"types": "./dist/generateur/index.d.ts",
-			"import": "./dist/generateur/index.js"
-		},
-		"./production": {
-			"types": "./dist/production/index.d.ts",
-			"import": "./dist/production/index.js"
-		},
-		"./production/panneau-photovoltaique": {
-			"types": "./dist/production/production.panneau-photovoltaique.index.d.ts",
-			"import": "./dist/production/production.panneau-photovoltaique.index.js"
-		},
-		"./refroidissement": {
-			"types": "./dist/refroidissement/index.d.ts",
-			"import": "./dist/refroidissement/index.js"
-		},
-		"./refroidissement/installation": {
-			"types": "./dist/refroidissement/refroidissement.installation.index.d.ts",
-			"import": "./dist/refroidissement/refroidissement.installation.index.js"
-		},
-		"./refroidissement/systeme": {
-			"types": "./dist/refroidissement/refroidissement.systeme.index.d.ts",
-			"import": "./dist/refroidissement/refroidissement.systeme.index.js"
-		},
-		"./ventilation": {
-			"types": "./dist/ventilation/index.d.ts",
-			"import": "./dist/ventilation/index.js"
-		},
-		"./ventilation/installation": {
-			"types": "./dist/ventilation/ventilation.installation.index.d.ts",
-			"import": "./dist/ventilation/ventilation.installation.index.js"
-		},
-		"./package.json": "./package.json"
-	},
-	"files": [
-		"dist",
-		"src"
-	],
-	"sideEffects": false,
-	"scripts": {
-		"build": "tsc -p tsconfig.json",
-		"prepack": "npm run build",
-		"check-types": "tsc --noEmit && tsc -p tsconfig.test.json",
-		"format": "prettier --write . --ignore-path ../../.prettierignore",
-		"format:check": "prettier --check . --ignore-path ../../.prettierignore",
-		"test": "vitest run --passWithNoTests",
-		"coverage": "vitest run --coverage"
-	},
-	"keywords": [
-		"dpe",
-		"diagnostic",
-		"energie",
-		"3cl",
-		"schemas"
-	],
-	"license": "etalab-2.0",
-	"repository": {
-		"type": "git",
-		"url": "https://github.com/open-dpe/open-dpe-logement",
-		"directory": "packages/schemas"
-	},
-	"publishConfig": {
-		"access": "public"
-	},
-	"devDependencies": {
-		"@vitest/coverage-v8": "^4.1.11",
-		"vitest": "^4.1.6"
-	},
-	"dependencies": {
-		"zod": "^4.5.4"
-	}
+  "name": "@open-dpe-logement/schemas",
+  "version": "1.0.0",
+  "description": "Schémas de données publiques",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./batiment": {
+      "types": "./dist/batiment/index.d.ts",
+      "import": "./dist/batiment/index.js"
+    },
+    "./batiment/appartement": {
+      "types": "./dist/batiment/batiment.appartement.index.d.ts",
+      "import": "./dist/batiment/batiment.appartement.index.js"
+    },
+    "./chauffage": {
+      "types": "./dist/chauffage/index.d.ts",
+      "import": "./dist/chauffage/index.js"
+    },
+    "./chauffage/cascade": {
+      "types": "./dist/chauffage/chauffage.cascade.index.d.ts",
+      "import": "./dist/chauffage/chauffage.cascade.index.js"
+    },
+    "./chauffage/emetteur": {
+      "types": "./dist/chauffage/chauffage.emetteur.index.d.ts",
+      "import": "./dist/chauffage/chauffage.emetteur.index.js"
+    },
+    "./chauffage/installation": {
+      "types": "./dist/chauffage/chauffage.installation.index.d.ts",
+      "import": "./dist/chauffage/chauffage.installation.index.js"
+    },
+    "./chauffage/systeme": {
+      "types": "./dist/chauffage/chauffage.systeme.index.d.ts",
+      "import": "./dist/chauffage/chauffage.systeme.index.js"
+    },
+    "./common": {
+      "types": "./dist/common/index.d.ts",
+      "import": "./dist/common/index.js"
+    },
+    "./diagnostic": {
+      "types": "./dist/diagnostic/index.d.ts",
+      "import": "./dist/diagnostic/index.js"
+    },
+    "./ecs": {
+      "types": "./dist/ecs/index.d.ts",
+      "import": "./dist/ecs/index.js"
+    },
+    "./ecs/installation": {
+      "types": "./dist/ecs/ecs.installation.index.d.ts",
+      "import": "./dist/ecs/ecs.installation.index.js"
+    },
+    "./ecs/systeme": {
+      "types": "./dist/ecs/ecs.systeme.index.d.ts",
+      "import": "./dist/ecs/ecs.systeme.index.js"
+    },
+    "./enveloppe": {
+      "types": "./dist/enveloppe/index.d.ts",
+      "import": "./dist/enveloppe/index.js"
+    },
+    "./enveloppe/baie": {
+      "types": "./dist/enveloppe/enveloppe.baie.index.d.ts",
+      "import": "./dist/enveloppe/enveloppe.baie.index.js"
+    },
+    "./enveloppe/local-non-chauffe": {
+      "types": "./dist/enveloppe/enveloppe.local-non-chauffe.index.d.ts",
+      "import": "./dist/enveloppe/enveloppe.local-non-chauffe.index.js"
+    },
+    "./enveloppe/local-non-chauffe/baie": {
+      "types": "./dist/enveloppe/enveloppe.local-non-chauffe.baie.index.d.ts",
+      "import": "./dist/enveloppe/enveloppe.local-non-chauffe.baie.index.js"
+    },
+    "./enveloppe/local-non-chauffe/paroi": {
+      "types": "./dist/enveloppe/enveloppe.local-non-chauffe.paroi.index.d.ts",
+      "import": "./dist/enveloppe/enveloppe.local-non-chauffe.paroi.index.js"
+    },
+    "./enveloppe/masque": {
+      "types": "./dist/enveloppe/enveloppe.masque.index.d.ts",
+      "import": "./dist/enveloppe/enveloppe.masque.index.js"
+    },
+    "./enveloppe/mur": {
+      "types": "./dist/enveloppe/enveloppe.mur.index.d.ts",
+      "import": "./dist/enveloppe/enveloppe.mur.index.js"
+    },
+    "./enveloppe/niveau": {
+      "types": "./dist/enveloppe/enveloppe.niveau.index.d.ts",
+      "import": "./dist/enveloppe/enveloppe.niveau.index.js"
+    },
+    "./enveloppe/paroi": {
+      "types": "./dist/enveloppe/enveloppe.paroi.index.d.ts",
+      "import": "./dist/enveloppe/enveloppe.paroi.index.js"
+    },
+    "./enveloppe/plancher-bas": {
+      "types": "./dist/enveloppe/enveloppe.plancher-bas.index.d.ts",
+      "import": "./dist/enveloppe/enveloppe.plancher-bas.index.js"
+    },
+    "./enveloppe/plancher-haut": {
+      "types": "./dist/enveloppe/enveloppe.plancher-haut.index.d.ts",
+      "import": "./dist/enveloppe/enveloppe.plancher-haut.index.js"
+    },
+    "./enveloppe/pont-thermique": {
+      "types": "./dist/enveloppe/enveloppe.pont-thermique.index.d.ts",
+      "import": "./dist/enveloppe/enveloppe.pont-thermique.index.js"
+    },
+    "./enveloppe/porte": {
+      "types": "./dist/enveloppe/enveloppe.porte.index.d.ts",
+      "import": "./dist/enveloppe/enveloppe.porte.index.js"
+    },
+    "./generateur": {
+      "types": "./dist/generateur/index.d.ts",
+      "import": "./dist/generateur/index.js"
+    },
+    "./production": {
+      "types": "./dist/production/index.d.ts",
+      "import": "./dist/production/index.js"
+    },
+    "./production/panneau-photovoltaique": {
+      "types": "./dist/production/production.panneau-photovoltaique.index.d.ts",
+      "import": "./dist/production/production.panneau-photovoltaique.index.js"
+    },
+    "./refroidissement": {
+      "types": "./dist/refroidissement/index.d.ts",
+      "import": "./dist/refroidissement/index.js"
+    },
+    "./refroidissement/installation": {
+      "types": "./dist/refroidissement/refroidissement.installation.index.d.ts",
+      "import": "./dist/refroidissement/refroidissement.installation.index.js"
+    },
+    "./refroidissement/systeme": {
+      "types": "./dist/refroidissement/refroidissement.systeme.index.d.ts",
+      "import": "./dist/refroidissement/refroidissement.systeme.index.js"
+    },
+    "./ventilation": {
+      "types": "./dist/ventilation/index.d.ts",
+      "import": "./dist/ventilation/index.js"
+    },
+    "./ventilation/installation": {
+      "types": "./dist/ventilation/ventilation.installation.index.d.ts",
+      "import": "./dist/ventilation/ventilation.installation.index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "prebuild": "npm run clean",
+    "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build",
+    "check-types": "tsc --noEmit && tsc -p tsconfig.test.json",
+    "format": "prettier --write . --ignore-path ../../.prettierignore",
+    "format:check": "prettier --check . --ignore-path ../../.prettierignore",
+    "test": "vitest run --passWithNoTests",
+    "coverage": "vitest run --coverage"
+  },
+  "keywords": [
+    "dpe",
+    "diagnostic",
+    "energie",
+    "3cl",
+    "schemas"
+  ],
+  "license": "etalab-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/open-dpe/open-dpe-logement",
+    "directory": "packages/schemas"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^4.1.11",
+    "vitest": "^4.1.6"
+  },
+  "dependencies": {
+    "zod": "^4.5.4"
+  }
 }
