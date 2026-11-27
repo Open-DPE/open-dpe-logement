@@ -12,4 +12,5 @@ export {
 	isBriqueVerre,
 	isPolycarbonate,
 	isAutreBaie,
+	parseBaieDto,
 } from "./enveloppe.local-non-chauffe.baie.js";

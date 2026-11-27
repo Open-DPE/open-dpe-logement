@@ -24,4 +24,5 @@ export {
 	isMasqueProcheParoiLaterale,
 	isMasqueProcheFondBalconOuLoggias,
 	isMasqueProcheBalconOuAuvent,
+	parseMasqueDto,
 } from "./enveloppe.masque.js";

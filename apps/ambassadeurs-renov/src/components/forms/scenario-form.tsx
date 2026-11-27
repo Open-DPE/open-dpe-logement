@@ -1,157 +1,83 @@
-import { useState } from "react";
-import { scenarios } from "../../models/scenario";
-import { formatAdresse, fromBAN, type Adresse } from "../../models/adresse";
-import { useUserStore } from "../../stores/user";
-import { changeScenario } from "../../handlers/change-scenario";
-import { type Adresse as AdresseBAN } from "@/services/search-adresse";
-import { AdresseAutocomplete } from "./adresse-autocomplete";
-import { Button } from "@/components/ui/button"
-import { Spinner } from "@/components/ui/spinner"
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { toast } from "sonner";
-
-function toAltitude(altitude: number | null | undefined): string {
-  if (altitude === null || altitude === undefined) return "0";
-  if (altitude < 200) return "0";
-  if (altitude < 800) return "600";
-  return "1000";
-}
-
-function toAnneeConstruction(annee: number | null | undefined): string {
-  if (annee === null || annee === undefined) return "1900";
-  if (annee < 1948) return "1900";
-  if (annee < 1975) return "1970";
-  if (annee < 1978) return "1975";
-  if (annee < 1983) return "1978";
-  if (annee < 1989) return "1983";
-  if (annee < 2001) return "1989";
-  if (annee < 2006) return "2001";
-  if (annee < 2013) return "2006";
-  if (annee < 2022) return "2013";
-  return "2022";
-}
+import type { Context } from "@open-dpe-logement/client";
+import { type FormEvent, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { GestesSelect } from "./gestes-select";
 
 interface Props {
-  onSuccess: () => void
+  /** Nom proposé. Absent : le nom n'est pas saisi (modification des gestes). */
+  defaultNom?: string;
+  defaultGestes?: readonly string[];
+  submitLabel: string;
+  onSubmit: (values: { nom: string; gestes: string[] }) => void;
+  /** Quitte le formulaire sans enregistrer. */
+  onCancel: () => void;
+  /** Contexte de la situation initiale, transmis aux fiches des gestes. */
+  engine?: Context;
 }
 
-export function ScenarioForm({ onSuccess }: Props) {
-  const { diagnostic, scenario } = useUserStore();
+/** Création d'un scénario, ou modification de ses gestes. */
+export function ScenarioForm({ defaultNom, defaultGestes = [], submitLabel, onSubmit, onCancel, engine }: Props) {
+  const [nom, setNom] = useState(defaultNom ?? "");
+  const [gestes, setGestes] = useState<string[]>([...defaultGestes]);
+  const [nomError, setNomError] = useState<string>();
+  const [gestesError, setGestesError] = useState<string>();
 
-  const [pending, setPending] = useState(false);
-  const [scenarioId, setScenarioId] = useState<string>(
-    scenario ?? scenarios[0].id
-  );
-  const [adresse, setAdresse] = useState<Adresse | null>(
-    diagnostic?.batiment.adresse ?? null
-  );
-  const [altitude, setAltitude] = useState<string>(
-    toAltitude(diagnostic?.batiment.altitude)
-  );
-  const [anneeConstruction, setAnneeConstruction] = useState<string>(
-    toAnneeConstruction(diagnostic?.batiment.annee_construction)
-  );
-  const [error, setError] = useState<string>();
+  const withNom = defaultNom !== undefined;
 
-  function handleAdresseChange(value: AdresseBAN | null) {
-    setAdresse(value ? fromBAN(value) : null);
-  }
-
-  async function handleSubmit(e: React.SubmitEvent) {
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setPending(true);
-    setError(undefined);
+    const trimmed = nom.trim();
+    const nomInvalide = withNom && !trimmed;
+    const gestesInvalides = gestes.length === 0;
 
-    const { success, message } = await changeScenario({
-      scenarioId,
-      adresse,
-      altitude,
-      anneeConstruction,
-    });
+    setNomError(nomInvalide ? "Le nom est obligatoire." : undefined);
+    setGestesError(gestesInvalides ? "Sélectionnez au moins un geste." : undefined);
+    if (nomInvalide || gestesInvalides) return;
 
-    if (success) {
-      toast.success(message);
-      onSuccess();
-    } else {
-      toast.error(message);
-    }
-
-    setPending(false);
+    onSubmit({ nom: trimmed, gestes });
   }
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      <AdresseAutocomplete
-        className="w-full bg-white"
-        defaultValue={adresse ? formatAdresse(adresse) : undefined}
-        onChange={handleAdresseChange}
+      {withNom && (
+        <Field>
+          <FieldLabel htmlFor="scenario-nom">Nom du scénario</FieldLabel>
+          <Input
+            id="scenario-nom"
+            className="bg-white max-md:h-11 max-md:text-base"
+            value={nom}
+            onChange={(e) => setNom(e.target.value)}
+          />
+          {nomError && <FieldError>{nomError}</FieldError>}
+        </Field>
+      )}
+
+      <GestesSelect
+        engine={engine}
+        value={gestes}
+        onChange={(value) => {
+          setGestes(value);
+          setGestesError(undefined);
+        }}
       />
 
-      <Select value={scenarioId} onValueChange={setScenarioId}>
-        <SelectTrigger className="w-full bg-white">
-          <SelectValue placeholder="Sélectionnez un scénario" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            <SelectLabel>Chauffage</SelectLabel>
-            {scenarios.map(({ id, titre }) => (
-              <SelectItem key={id} value={id}>{titre}</SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-
-      <Select value={altitude} onValueChange={setAltitude}>
-        <SelectTrigger className="w-full bg-white">
-          <SelectValue placeholder="Sélectionnez l'altitude" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            <SelectLabel>Altitude</SelectLabel>
-            <SelectItem value="0">Moins de 200m</SelectItem>
-            <SelectItem value="600">Entre 200 et 800m</SelectItem>
-            <SelectItem value="1000">Au-dessus de 800m</SelectItem>
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-
-      <Select value={anneeConstruction} onValueChange={setAnneeConstruction}>
-        <SelectTrigger className="w-full bg-white">
-          <SelectValue placeholder="Sélectionnez l'année de construction" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            <SelectLabel>Année de construction</SelectLabel>
-            <SelectItem value="1900">Avant 1948</SelectItem>
-            <SelectItem value="1970">1948-1974</SelectItem>
-            <SelectItem value="1975">1975-1977</SelectItem>
-            <SelectItem value="1978">1978-1982</SelectItem>
-            <SelectItem value="1983">1983-1988</SelectItem>
-            <SelectItem value="1989">1989-2000</SelectItem>
-            <SelectItem value="2001">2001-2005</SelectItem>
-            <SelectItem value="2006">2006-2012</SelectItem>
-            <SelectItem value="2013">2013-2021</SelectItem>
-            <SelectItem value="2022">Après 2021</SelectItem>
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-
-      {error && <p className="text-destructive text-sm">{error}</p>}
-
-      <Button type="submit" disabled={pending}>
-        {pending
-          ? <><Spinner data-icon="inline-start" /> Calcul...</>
-          : "Valider"
-        }
-      </Button>
+      {/* Actions toujours visibles : collées au-dessus de la barre de navigation */}
+      <div className="sticky bottom-(--navbar-height) z-10 -mx-4 px-4 py-3 bg-background/95 backdrop-blur border-t">
+        {gestesError && <FieldError className="mb-2">{gestesError}</FieldError>}
+        <div className="flex items-center gap-2">
+          <span className="grow text-sm text-muted-foreground">
+            {gestes.length === 0
+              ? "Aucun geste"
+              : `${gestes.length} geste${gestes.length > 1 ? "s" : ""}`}
+          </span>
+          <Button type="button" variant="outline" onClick={onCancel}>
+            Annuler
+          </Button>
+          <Button type="submit">{submitLabel}</Button>
+        </div>
+      </div>
     </form>
-  )
+  );
 }

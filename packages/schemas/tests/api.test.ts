@@ -40,16 +40,64 @@ function isEnumeration(nom: string, valeur: unknown): boolean {
 
 /**
  * Parcourt un namespace et renvoie le chemin de chaque valeur exportée qui
- * n'est ni une garde de type (`isXxx`), ni une énumération, ni un namespace.
+ * n'est ni une garde de type (`isXxx`), ni une fonction de validation
+ * (`parseXxxDto`), ni une énumération, ni un namespace.
  */
 function valeursInterdites(namespace: object, chemin: string): string[] {
 	return Object.entries(namespace).flatMap(([nom, valeur]) => {
 		const path = `${chemin}.${nom}`;
 		if (isEnumeration(nom, valeur)) return [];
-		if (typeof valeur === "function") return /^is[A-Z]/.test(nom) ? [] : [path];
+		if (typeof valeur === "function")
+			return /^is[A-Z]|^parse[A-Z]\w*Dto$/.test(nom) ? [] : [path];
 		if (valeur && typeof valeur === "object" && !("_zod" in valeur))
 			return valeursInterdites(valeur, path);
 		return [path];
+	});
+}
+
+/** Fonctions de validation d'une entité : contrat public. */
+const VALIDATIONS = [
+	"batiment.parseBatimentDto",
+	"batiment.appartement.parseAppartementDto",
+	"chauffage.parseChauffageDto",
+	"chauffage.cascade.parseCascadeDto",
+	"chauffage.emetteur.parseEmetteurDto",
+	"chauffage.installation.parseInstallationDto",
+	"chauffage.systeme.parseSystemeDto",
+	"ecs.parseEcsDto",
+	"ecs.installation.parseInstallationDto",
+	"ecs.systeme.parseSystemeDto",
+	"enveloppe.parseEnveloppeDto",
+	"enveloppe.baie.parseBaieDto",
+	"enveloppe.localNonChauffe.parseLocalNonChauffeDto",
+	"enveloppe.localNonChauffe.baie.parseBaieDto",
+	"enveloppe.localNonChauffe.paroi.parseParoiDto",
+	"enveloppe.masque.parseMasqueDto",
+	"enveloppe.mur.parseMurDto",
+	"enveloppe.niveau.parseNiveauDto",
+	"enveloppe.plancherBas.parsePlancherBasDto",
+	"enveloppe.plancherHaut.parsePlancherHautDto",
+	"enveloppe.pontThermique.parsePontThermiqueDto",
+	"enveloppe.porte.parsePorteDto",
+	"generateur.parseGenerateurDto",
+	"production.parseProductionDto",
+	"production.panneauPhotovoltaique.parsePanneauPhotovoltaiqueDto",
+	"refroidissement.parseRefroidissementDto",
+	"refroidissement.installation.parseInstallationDto",
+	"refroidissement.systeme.parseSystemeDto",
+	"ventilation.parseVentilationDto",
+	"ventilation.installation.parseInstallationDto",
+];
+
+/** Chemins des fonctions `parseXxx` des domaines (hors racine). */
+function validations(namespace: object, chemin: string): string[] {
+	return Object.entries(namespace).flatMap(([nom, valeur]) => {
+		const path = chemin ? `${chemin}.${nom}` : nom;
+		if (typeof valeur === "function")
+			return chemin && /^parse/.test(nom) ? [path] : [];
+		if (valeur && typeof valeur === "object" && !("_zod" in valeur))
+			return validations(valeur, path);
+		return [];
 	});
 }
 
@@ -67,7 +115,7 @@ describe("API publique", () => {
 	});
 
 	it.each(DOMAINES)(
-		"%s n'expose que des gardes, des énumérations et des namespaces",
+		"%s n'expose que des gardes, des validations DTO, des énumérations et des namespaces",
 		(domaine) => {
 			expect(valeursInterdites(api[domaine], domaine)).toEqual([]);
 		},
@@ -109,6 +157,23 @@ describe("API publique", () => {
 		expect(api.chauffage.systeme.isSystemeCentral).toBeTypeOf("function");
 		expect(api.generateur.isPac).toBeTypeOf("function");
 		expect(api.batiment.isMaison).toBeTypeOf("function");
+	});
+
+	// Le nom `parseXxx` est réservé à la donnée normalisée (cf. `parseDiagnostic`).
+	it("les validations d'entités renvoient un DTO", () => {
+		expect(validations(api, "").sort()).toEqual(VALIDATIONS.sort());
+		expectTypeOf(
+			api.enveloppe.parseEnveloppeDto,
+		).returns.toEqualTypeOf<enveloppe.EnveloppeDto>();
+		expectTypeOf(
+			api.chauffage.systeme.parseSystemeDto,
+		).returns.toEqualTypeOf<chauffage.systeme.SystemeDto>();
+		expectTypeOf(
+			api.ventilation.parseVentilationDto,
+		).returns.toEqualTypeOf<ventilation.VentilationDto>();
+		expectTypeOf(
+			api.ventilation.installation.parseInstallationDto,
+		).returns.toEqualTypeOf<ventilation.installation.InstallationDto>();
 	});
 
 	it("les types des entités et des DTO sont exposés", () => {

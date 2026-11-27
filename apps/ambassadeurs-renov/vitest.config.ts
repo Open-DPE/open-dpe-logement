@@ -1,0 +1,17 @@
+import path from "path";
+import { defineConfig } from "vitest/config";
+
+/**
+ * Tests de la logique de l'application (modèle, gestes, services, API), sans
+ * rendu : configuration indépendante de `vite.config.ts` (PWA, Tailwind…).
+ */
+export default defineConfig({
+	resolve: {
+		alias: { "@": path.resolve(import.meta.dirname, "./src") },
+	},
+	test: {
+		environment: "node",
+		include: ["tests/**/*.test.ts"],
+		testTimeout: 30_000,
+	},
+});

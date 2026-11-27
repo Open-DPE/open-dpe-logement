@@ -3,6 +3,39 @@ export const createReference = (
 ): string => `${keys.filter((k): k is PropertyKey => k != null).join(":")}`;
 
 /**
+ * Référence d'une entité que la donnée source ne permet pas d'identifier. Ne
+ * correspond à aucune entité : rejetée par la validation, sans masquer les
+ * autres règles métier. Les références cherchées sont conservées.
+ */
+export const createReferenceIntrouvable = (
+	...references: (string | null | undefined)[]
+): string => createReference("introuvable", ...references);
+
+/**
+ * Valeur d'une donnée obligatoire que la source ne permet pas d'établir. Jamais
+ * admise par la validation, contrairement à `null` (générateur inconnu, donnée
+ * facultative).
+ */
+export const invalide = <T>(): T => undefined as unknown as T;
+
+/**
+ * Recherche, dans une collection, l'élément désigné par l'une des références
+ * candidates, par égalité stricte.
+ */
+export const findReferenceStricte = <T>(
+	candidates: readonly (string | null | undefined)[],
+	collection: readonly T[],
+	reference: (item: T) => string | null | undefined,
+): T | null => {
+	for (const needle of candidates) {
+		if (!needle) continue;
+		const match = collection.find((item) => reference(item) === needle);
+		if (match) return match;
+	}
+	return null;
+};
+
+/**
  * Recherche, dans une collection, l'élément désigné par l'une des références
  * candidates (références déjà normalisées par `ademe-parser`).
  *
@@ -20,14 +53,11 @@ export const findReference = <T>(
 	collection: readonly T[],
 	reference: (item: T) => string | null | undefined,
 ): T | null => {
-	const needles = candidates.filter((c): c is string => !!c);
+	const match = findReferenceStricte(candidates, collection, reference);
+	if (match) return match;
 
-	for (const needle of needles) {
-		const match = collection.find((item) => reference(item) === needle);
-		if (match) return match;
-	}
-
-	for (const needle of needles) {
+	for (const needle of candidates) {
+		if (!needle) continue;
 		const matches = collection.filter((item) => {
 			const value = reference(item);
 			return !!value && (value.includes(needle) || needle.includes(value));

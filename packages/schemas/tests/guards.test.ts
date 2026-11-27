@@ -7,7 +7,10 @@ import {
 	isSystemeHydraulique,
 } from "../src/chauffage/chauffage.systeme.js";
 import { isFenetre } from "../src/enveloppe/enveloppe.baie.js";
-import { isPontThermiqueBaieMur } from "../src/enveloppe/enveloppe.pont-thermique.js";
+import {
+	isPontThermiqueAutre,
+	isPontThermiqueBaieMur,
+} from "../src/enveloppe/enveloppe.pont-thermique.js";
 import { DIAGNOSTIC } from "./diagnostic/diagnostic.fixtures.js";
 
 const metier = parseDiagnostic(DIAGNOSTIC);
@@ -57,5 +60,13 @@ describe("Gardes", () => {
 			enveloppe.pontThermique.PontThermiqueBaieMur[]
 		>();
 		expect(ponts).not.toHaveLength(0);
+	});
+
+	// Seule variante sans mur : l'écarter suffit pour y accéder.
+	it("écartent un pont thermique sans mur", () => {
+		const [pont] = metier.enveloppe.ponts_thermiques;
+		if (isPontThermiqueAutre(pont!)) throw new Error("Mur attendu");
+		expectTypeOf(pont!.mur).toEqualTypeOf<enveloppe.mur.Mur>();
+		expect(pont!.mur).toBe(metier.enveloppe.murs[0]);
 	});
 });

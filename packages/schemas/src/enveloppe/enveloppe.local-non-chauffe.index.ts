@@ -8,6 +8,7 @@ export {
 	type AutreLocalNonChauffe,
 	isEspaceTamponSolarise,
 	isAutreLocalNonChauffe,
+	parseLocalNonChauffeDto,
 } from "./enveloppe.local-non-chauffe.js";
 
 export * as baie from "./enveloppe.local-non-chauffe.baie.index.js";

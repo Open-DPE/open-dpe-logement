@@ -1,6 +1,11 @@
 import * as z from "zod";
-import { type Context, checkAnnee, checkUniqueReferences } from "../parser.js";
-import type { EnumValues, Override } from "../utils.js";
+import {
+	type Context,
+	checkAnneeConstruction,
+	checkAnneeVisite,
+	checkUniqueReferences,
+} from "../parser.js";
+import { type EnumValues, type Override, parseSchema } from "../utils.js";
 import { annee } from "../common/common.js";
 import { AppartementDto } from "./batiment.appartement.js";
 
@@ -120,7 +125,14 @@ const AdresseDto = z
 		ban_id: z.string().nullable(),
 		nom: z.string(),
 		code_postal: z.string().regex(/^\d{5}$/),
-		code_insee: z.string().regex(/^\d[A-Z0-9]\d{3}$/),
+		code_insee: z
+			.string()
+			.regex(/^\d[A-Z0-9]\d{3}$/)
+			.refine(
+				(val) => z.enum(CodeDepartement).safeParse(val.slice(0, 2)).success,
+				{ message: "code INSEE hors des départements métropolitains" },
+			)
+			.meta({ description: "Code INSEE d'un département métropolitain" }),
 		commune: z.string(),
 	})
 	.meta({ title: "Adresse" });
@@ -159,7 +171,11 @@ const BatimentBaseDto = z.object({
 	adresse: AdresseDto,
 	appartements_visites: z
 		.array(AppartementDto)
-		.meta({ title: "Appartements visités" }),
+		.superRefine(checkUniqueReferences)
+		.meta({
+			title: "Appartements visités",
+			description: "Références des appartements visités uniques",
+		}),
 });
 
 const MaisonDto = BatimentBaseDto.extend({
@@ -175,7 +191,17 @@ const ImmeubleDto = BatimentBaseDto.extend({
 
 export const BatimentDto = z
 	.discriminatedUnion("type", [MaisonDto, ImmeubleDto])
-	.meta({ title: "Bâtiment" });
+	.superRefine((val, ctx) =>
+		checkAnneeConstruction(val.annee_renovation, val.annee_construction, {
+			path: ["annee_renovation"],
+			addIssue: ctx.addIssue,
+		}),
+	)
+	.meta({
+		title: "Bâtiment",
+		description:
+			"Année de rénovation supérieure ou égale à l'année de construction",
+	});
 
 export type BatimentDto = z.infer<typeof BatimentDto>;
 export type MaisonDto = z.infer<typeof MaisonDto>;
@@ -201,51 +227,39 @@ export function isImmeuble(
 	return value.type === TypeBatiment.immeuble;
 }
 
-/**
- * @assert code INSEE d'un département métropolitain
- */
-const parseAdresse = (val: AdresseDto, ctx: Context): Adresse => {
+// Le code INSEE est contrôlé par le schéma : un code invalide a déjà produit une issue.
+const parseAdresse = (val: AdresseDto): Adresse => {
 	const code_departement = z
 		.enum(CodeDepartement)
 		.safeParse(val.code_insee.slice(0, 2));
 
-	if (!code_departement.success) {
-		ctx.addIssue({
-			path: [...ctx.path, "code_insee"],
-			code: "custom",
-			message: "code INSEE hors des départements métropolitains",
-		});
-
-		return z.NEVER;
-	}
+	if (!code_departement.success) return z.NEVER;
 	return { ...val, code_departement: code_departement.data };
 };
 
 /**
+ * Valide un bâtiment, sans les règles qui dépendent du reste du diagnostic.
+ * @throws {ValidationError}
+ */
+export const parseBatimentDto = (val: unknown): BatimentDto =>
+	parseSchema(val, BatimentDto);
+
+/**
  * @assert année de construction inférieure ou égale à l'année de visite
- * @assert année de rénovation supérieure ou égale à l'année de construction du bâtiment
  * @assert année de rénovation inférieure ou égale à l'année de visite
- * @assert références des appartements visités uniques
  */
 export const parseBatiment = (val: BatimentDto, ctx: Context): Batiment => {
-	checkAnnee(val.annee_construction, {
+	checkAnneeVisite(val.annee_construction, {
 		...ctx,
 		path: [...ctx.path, "annee_construction"],
 	});
-	checkAnnee(val.annee_renovation, {
+	checkAnneeVisite(val.annee_renovation, {
 		...ctx,
 		path: [...ctx.path, "annee_renovation"],
-	});
-	checkUniqueReferences(val.appartements_visites, {
-		...ctx,
-		path: [...ctx.path, "appartements_visites"],
 	});
 
 	return {
 		...val,
-		adresse: parseAdresse(val.adresse, {
-			...ctx,
-			path: [...ctx.path, "adresse"],
-		}),
+		adresse: parseAdresse(val.adresse),
 	};
 };

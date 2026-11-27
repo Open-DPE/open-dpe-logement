@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { type Context, checkEntityExists } from "../parser.js";
-import type { EnumValues } from "../utils.js";
+import { type EnumValues, parseSchema } from "../utils.js";
 import { reference, description } from "../common/common.js";
 
 import {
@@ -42,7 +42,10 @@ export const SystemeDto = z
 	.meta({ title: "Système" });
 
 export type SystemeDto = z.infer<typeof SystemeDto>;
-export type Systeme = SystemeDto & { generateur: GenerateurEcs };
+
+export type Systeme<G extends GenerateurEcs = GenerateurEcs> = SystemeDto & {
+	generateur: G;
+};
 
 /**
  * @assert référence du générateur pointe vers un générateur existant
@@ -71,3 +74,10 @@ export const parseSysteme = (val: SystemeDto, ctx: Context): Systeme => {
 
 	return { ...val, generateur };
 };
+
+/**
+ * Valide un système d'eau chaude sanitaire, sans les règles qui dépendent du reste du diagnostic.
+ * @throws {ValidationError}
+ */
+export const parseSystemeDto = (val: unknown): SystemeDto =>
+	parseSchema(val, SystemeDto);

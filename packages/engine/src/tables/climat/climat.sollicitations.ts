@@ -8,6 +8,7 @@ const sollicitations = defineTable({
 		texte: "Méthode 3CL-DPE 2021",
 		section: "18.2 Sollicitations extérieures",
 	},
+	note: "DH19 de décembre en zone H2d corrigé (DH21 − 2 × Nref) : la méthode publie 15639,4, 18255,9 et 20887,4 °Ch selon l'altitude, au lieu de 9533,0, 11021,0 et 12509,0. Correction reprise par le Moteur DPE 2024.6.1.0 (https://github.com/Open-DPE/open-dpe-logement/issues/68).",
 	get: (q: Query): ParMois<Sollicitations> =>
 		TABLE[readCas(q)][readAltitude(q)][q.zone_climatique],
 });
@@ -1560,7 +1561,7 @@ const TABLE = {
 					nref26: 0,
 					nref28: 0,
 					dh14: 6669.3,
-					dh19: 15639.4,
+					dh19: 9533, // Erreur de l'arrêté : 15639.4
 					dh21: 11021,
 					dh26: 0,
 					dh28: 0,
@@ -3306,7 +3307,7 @@ const TABLE = {
 					nref26: 0,
 					nref28: 0,
 					dh14: 8153,
-					dh19: 18255.9,
+					dh19: 11021, // Erreur de l'arrêté : 18255.9
 					dh21: 12509,
 					dh26: 0,
 					dh28: 0,
@@ -5052,7 +5053,7 @@ const TABLE = {
 					nref26: 0,
 					nref28: 0,
 					dh14: 9641,
-					dh19: 20887.4,
+					dh19: 12509, // Erreur de l'arrêté : 20887.4
 					dh21: 13997,
 					dh26: 0,
 					dh28: 0,
@@ -6800,7 +6801,7 @@ const TABLE = {
 					nref26: 0,
 					nref28: 0,
 					dh14: 6669.3,
-					dh19: 15639.4,
+					dh19: 9533, // Erreur de l'arrêté : 15639.4
 					dh21: 11021,
 					dh26: 0,
 					dh28: 0,
@@ -8546,7 +8547,7 @@ const TABLE = {
 					nref26: 0,
 					nref28: 0,
 					dh14: 8153,
-					dh19: 18255.9,
+					dh19: 11021, // Erreur de l'arrêté : 18255.9
 					dh21: 12509,
 					dh26: 0,
 					dh28: 0,
@@ -10292,7 +10293,7 @@ const TABLE = {
 					nref26: 0,
 					nref28: 0,
 					dh14: 9641,
-					dh19: 20887.4,
+					dh19: 12509, // Erreur de l'arrêté : 20887.4
 					dh21: 13997,
 					dh26: 0,
 					dh28: 0,

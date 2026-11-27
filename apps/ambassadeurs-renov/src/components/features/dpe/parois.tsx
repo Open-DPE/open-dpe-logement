@@ -1,19 +1,104 @@
-import * as models from "@open-dpe-logement/models";
-import { useState } from "react";
-import { Content } from "@/components/content";
+import { type Context } from "@open-dpe-logement/client";
+import { type ReactNode, useState } from "react";
 import { PerformanceEnveloppe, PerformanceMur, PerformanceMenuiserie, PerformancePlancherBas, PerformancePlancherHaut } from "@/components/web-components";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Switch } from "@/components/ui/switch"
-import { Label } from "@/components/ui/label"
+import { Card, CardContent } from "@/components/ui/card"
+import { DpeCardHeader } from "./dpe-card-header"
+import { UniteSwitch } from "./unite-switch";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
+import { Filtre } from "./filtre";
 import { Legende } from "./legende";
 
-interface Props {
-  data: models.diagnostic.DiagnosticWithData;
-}
+interface Props { engine: Context; }
 
-export function Parois({ data }: Props) {
-  const [showPercent, setShowPercent] = useState(false);
+type Groupe = "tout" | "mur" | "plafond" | "plancher" | "menuiserie";
+
+const GROUPES: readonly { value: Groupe; label: string }[] = [
+  { value: "tout", label: "Toutes" },
+  { value: "mur", label: "Murs" },
+  { value: "plafond", label: "Plafonds" },
+  { value: "plancher", label: "Planchers" },
+  { value: "menuiserie", label: "Menuiseries" },
+];
+
+type Ligne = {
+  key: string;
+  groupe: Exclude<Groupe, "tout">;
+  description: string;
+  u: ReactNode;
+  sdep: number;
+  dp: number;
+};
+
+const U_CLASS = "font-medium p-1 min-w-[40px]";
+
+export function Parois({ engine }: Props) {
+  const { evalue, situation } = engine;
+  const { enveloppe } = situation;
+
+  const [showPercent, setShowPercent] = useState(true);
+  const [groupe, setGroupe] = useState<Groupe>("tout");
+
+  // Plafonds = planchers hauts, planchers = planchers bas, menuiseries = baies et portes
+  const lignes: Ligne[] = [
+    ...enveloppe.murs.map((item) => ({
+      key: `mur:${item.reference}`,
+      groupe: "mur" as const,
+      description: item.description,
+      u: <PerformanceMur className={U_CLASS} u={evalue("enveloppe . mur . u", item)} />,
+      sdep: evalue("enveloppe . mur . sdep", item),
+      dp: evalue("enveloppe . mur . dp", item),
+    })),
+    ...enveloppe.planchers_hauts.map((item) => ({
+      key: `plancher-haut:${item.reference}`,
+      groupe: "plafond" as const,
+      description: item.description,
+      u: (
+        <PerformancePlancherHaut
+          className={U_CLASS}
+          configuration={item.configuration}
+          u={evalue("enveloppe . plancher haut . u", item)}
+        />
+      ),
+      sdep: evalue("enveloppe . plancher haut . sdep", item),
+      dp: evalue("enveloppe . plancher haut . dp", item),
+    })),
+    ...enveloppe.planchers_bas.map((item) => ({
+      key: `plancher-bas:${item.reference}`,
+      groupe: "plancher" as const,
+      description: item.description,
+      u: <PerformancePlancherBas className={U_CLASS} u={evalue("enveloppe . plancher bas . u", item)} />,
+      sdep: evalue("enveloppe . plancher bas . sdep", item),
+      dp: evalue("enveloppe . plancher bas . dp", item),
+    })),
+    ...enveloppe.baies.map((item) => ({
+      key: `baie:${item.reference}`,
+      groupe: "menuiserie" as const,
+      description: item.description,
+      u: <PerformanceMenuiserie className={U_CLASS} u={evalue("enveloppe . baie . u", item)} />,
+      sdep: evalue("enveloppe . baie . sdep", item),
+      dp: evalue("enveloppe . baie . dp", item),
+    })),
+    ...enveloppe.portes.map((item) => ({
+      key: `porte:${item.reference}`,
+      groupe: "menuiserie" as const,
+      description: item.description,
+      u: <PerformanceMenuiserie className={U_CLASS} u={evalue("enveloppe . porte . u", item)} />,
+      sdep: evalue("enveloppe . porte . sdep", item),
+      dp: evalue("enveloppe . porte . dp", item),
+    })),
+  ];
+
+  // Seules les catégories présentes dans le logement sont proposées
+  const options = GROUPES.filter(
+    (g) => g.value === "tout" || lignes.some((l) => l.groupe === g.value),
+  );
+  const visibles = groupe === "tout" ? lignes : lignes.filter((l) => l.groupe === groupe);
+
+  // Totaux de la sélection : les pourcentages s'y rapportent
+  const total = {
+    sdep: visibles.reduce((acc, l) => acc + l.sdep, 0),
+    dp: visibles.reduce((acc, l) => acc + l.dp, 0),
+  };
 
   const formatValue = (value: number, total: number) => {
     if (showPercent) {
@@ -24,84 +109,46 @@ export function Parois({ data }: Props) {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="text-md text-center relative">
-          Performance des parois
-          <div className="absolute -top-2 right-0">
-            <Content slug="performance-parois" />
-          </div>
-        </CardTitle>
-      </CardHeader>
+      <DpeCardHeader title="Performance des parois" slug="performance-parois" engine={engine} />
 
       <CardContent>
-        <div className="flex items-center justify-end gap-2 my-4">
-          <Switch
-            id="toggle-unit"
-            checked={showPercent}
-            onCheckedChange={setShowPercent}
-          />
-          <Label htmlFor="toggle-unit">Pourcentage</Label>
-        </div>
+        <Filtre value={groupe} onChange={setGroupe} options={options} />
+
+        <UniteSwitch unite="W/K" checked={showPercent} onCheckedChange={setShowPercent} />
 
         <ScrollArea>
           <table className="table text-center">
             <thead>
               <tr>
+                {/* Colonnes numériques resserrées : le tableau tient sur un écran de smartphone */}
                 <th>Description</th>
-                <th>U</th>
-                <th>SDEP</th>
-                <th>DP</th>
+                <th className="min-w-14!">U</th>
+                <th className="min-w-14!">SDEP</th>
+                <th className="min-w-14!">DP</th>
               </tr>
             </thead>
 
             <tbody>
-              {data.enveloppe.murs.map((item: models.enveloppe.mur.MurWithData) => (
-                <tr key={item.id}>
-                  <td className="w-full">{item.description}</td>
-                  <td><PerformanceMur className="font-medium p-1 min-w-[40px]" u={item.data.u} /></td>
-                  <td>{formatValue(item.data.sdep, data.enveloppe.data.sdep)}</td>
-                  <td>{formatValue(item.data.dp, data.enveloppe.data.dp)}</td>
-                </tr>
-              ))}
-              {data.enveloppe.planchers_bas.map((item: models.enveloppe.plancherBas.PlancherBasWithData) => (
-                <tr key={item.id}>
-                  <td className="w-full">{item.description}</td>
-                  <td><PerformancePlancherBas className="font-medium p-1 min-w-[40px]" u={item.data.u} /></td>
-                  <td>{formatValue(item.data.sdep, data.enveloppe.data.sdep)}</td>
-                  <td>{formatValue(item.data.dp, data.enveloppe.data.dp)}</td>
-                </tr>
-              ))}
-              {data.enveloppe.planchers_hauts.map((item: models.enveloppe.plancherHaut.PlancherHautWithData) => (
-                <tr key={item.id}>
-                  <td className="w-full">{item.description}</td>
-                  <td><PerformancePlancherHaut className="font-medium p-1 min-w-[40px]" configuration={item.configuration} u={item.data.u} /></td>
-                  <td>{formatValue(item.data.sdep, data.enveloppe.data.sdep)}</td>
-                  <td>{formatValue(item.data.dp, data.enveloppe.data.dp)}</td>
-                </tr>
-              ))}
-              {data.enveloppe.baies.map((item: models.enveloppe.baie.BaieWithData) => (
-                <tr key={item.id}>
-                  <td className="w-full">{item.description}</td>
-                  <td><PerformanceMenuiserie className="font-medium p-1 min-w-[40px]" u={item.data.u} /></td>
-                  <td>{formatValue(item.data.sdep, data.enveloppe.data.sdep)}</td>
-                  <td>{formatValue(item.data.dp, data.enveloppe.data.dp)}</td>
-                </tr>
-              ))}
-              {data.enveloppe.portes.map((item: models.enveloppe.porte.PorteWithData) => (
-                <tr key={item.id}>
-                  <td className="w-full">{item.description}</td>
-                  <td><PerformanceMenuiserie className="font-medium p-1 min-w-[40px]" u={item.data.u} /></td>
-                  <td>{formatValue(item.data.sdep, data.enveloppe.data.sdep)}</td>
-                  <td>{formatValue(item.data.dp, data.enveloppe.data.dp)}</td>
+              {visibles.map((item) => (
+                <tr key={item.key}>
+                  <td className="w-full whitespace-normal!">{item.description}</td>
+                  <td className="min-w-14!">{item.u}</td>
+                  <td className="min-w-14!">{formatValue(item.sdep, total.sdep)}</td>
+                  <td className="min-w-14!">{formatValue(item.dp, total.dp)}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
               <tr>
                 <td>Total</td>
-                <td><PerformanceEnveloppe className="font-medium p-1 min-w-[40px]" ubat={data.enveloppe.data.ubat} /></td>
-                <td>{showPercent ? "100 %" : Math.trunc(data.enveloppe.data.sdep).toLocaleString("fr-FR")}</td>
-                <td>{showPercent ? "100 %" : Math.trunc(data.enveloppe.data.dp).toLocaleString("fr-FR")}</td>
+                {/* Ubat : performance de l'enveloppe entière, sans équivalent par catégorie */}
+                <td className="min-w-14!">
+                  {groupe === "tout"
+                    ? <PerformanceEnveloppe className={U_CLASS} ubat={evalue("enveloppe . ubat")} />
+                    : "-"}
+                </td>
+                <td className="min-w-14!">{showPercent ? "100 %" : Math.trunc(total.sdep).toLocaleString("fr-FR")}</td>
+                <td className="min-w-14!">{showPercent ? "100 %" : Math.trunc(total.dp).toLocaleString("fr-FR")}</td>
               </tr>
             </tfoot>
           </table>

@@ -1,7 +1,9 @@
-import * as ademe from "@open-dpe-logement/ademe-models";
+import type * as ademe from "@open-dpe-logement/ademe-schemas";
+import { Methode } from "@open-dpe-logement/schemas/diagnostic";
 
 export type Context = {
 	data: Input;
+	methode: Methode;
 	annee_construction: number;
 	annee_visite: number;
 
@@ -36,8 +38,9 @@ export type Context = {
 	pont_thermique_collection(): PontThermique[];
 };
 
-export const buildContext = (data: Input): Context => ({
+export const createContext = (data: Input): Context => ({
 	data,
+	methode: mapMethode(data),
 	annee_construction: mapAnneeConstruction(data),
 	annee_visite: mapAnneeVisite(data),
 
@@ -92,7 +95,7 @@ export const buildContext = (data: Input): Context => ({
 		),
 
 	logement_visite_collection: () =>
-		"dpe_immeuble" in data
+		"dpe_immeuble" in data && null != data.dpe_immeuble
 			? data.dpe_immeuble.logement_visite_collection.map((item, index) => ({
 					...item,
 					index,
@@ -213,6 +216,31 @@ export type PlancherHaut = WithIndex<
 export type PontThermique = WithIndex<
 	ademe.dpe.PontThermique | ademe.audit.PontThermique
 >;
+
+const mapMethode = ({ logement }: Input): Methode => {
+	switch (
+		logement.caracteristique_generale.enum_methode_application_dpe_log_id
+	) {
+		case "1":
+		case "14":
+		case "18":
+			return Methode.maison;
+		case "6":
+		case "7":
+		case "8":
+		case "9":
+		case "17":
+		case "21":
+		case "26":
+		case "27":
+		case "28":
+		case "29":
+		case "30":
+			return Methode.immeuble;
+		default:
+			return Methode.appartement;
+	}
+};
 
 const mapAnneeVisite = (data: Input): number => {
 	switch (data.type) {

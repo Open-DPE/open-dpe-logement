@@ -1,1 +1,0 @@
-export { IconGeste } from "./geste";

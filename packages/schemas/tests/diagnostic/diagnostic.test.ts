@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isSystemeHydraulique } from "../../src/chauffage/chauffage.systeme.js";
+import { isPontThermiquePlancherBasMur } from "../../src/enveloppe/enveloppe.pont-thermique.js";
 import {
 	ANNEE_CONSTRUCTION,
 	ANNEE_ETABLISSEMENT,
@@ -33,10 +34,11 @@ describe("Fixture valide", () => {
 		expect(enveloppe.murs[1]!.position.local_non_chauffe).toBe(
 			enveloppe.locaux_non_chauffes[0],
 		);
-		expect(enveloppe.ponts_thermiques[0]!.mur).toBe(enveloppe.murs[0]);
-		expect(enveloppe.ponts_thermiques[0]!.paroi).toBe(
-			enveloppe.planchers_bas[0],
-		);
+		const pont = enveloppe.ponts_thermiques[0]!;
+		if (!isPontThermiquePlancherBasMur(pont))
+			throw new Error("Pont thermique plancher bas / mur attendu");
+		expect(pont.mur).toBe(enveloppe.murs[0]);
+		expect(pont.paroi).toBe(enveloppe.planchers_bas[0]);
 
 		const systeme = chauffage.installations[0]!.systemes[0]!;
 		expect(systeme.generateur).toBe(generateurs[0]);

@@ -1,23 +1,38 @@
-import { readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { diagnostic } from "@open-dpe-logement/schemas";
+import { loadFixtures as loadSources } from "@open-dpe-logement/ademe-fixtures";
+import {
+	type Criteria,
+	type FixtureAudit,
+	type FixtureDPE,
+	convertAudit,
+	convertDPE,
+	selectFixtures,
+} from "./select-fixtures.js";
 
-const datadir = join(dirname(fileURLToPath(import.meta.url)), "..", "data");
+export type {
+	Fixture,
+	FixtureAudit,
+	FixtureDPE,
+	LogementAudit,
+} from "./select-fixtures.js";
 
-export async function loadFixtures(): Promise<Array<diagnostic.Diagnostic>> {
-	const filename = join(datadir, "fixtures.json");
+export type OptionsDPE = Criteria<FixtureDPE> & { type?: "dpe" };
+export type OptionsAudit = Criteria<FixtureAudit> & { type: "audit" };
 
-	// Seule l'absence du fichier est interceptée : un JSON corrompu remonte
-	// tel quel (SyntaxError) pour ne pas être confondu avec un oubli de génération.
-	let file: string;
-	try {
-		file = await readFile(filename, "utf-8");
-	} catch (cause) {
-		throw new Error(
-			`Fixtures introuvables (${filename}). Générer avec : npm run build --workspace=@open-dpe-logement/fixtures`,
-			{ cause },
-		);
+/**
+ * Charge des diagnostics valides, convertis à la volée depuis `ademe-fixtures`.
+ *
+ * @throws {RangeError} `size` négatif ou nul
+ * @throws {Error} corpus insuffisant, XML mal formé ou défaut du mapper
+ */
+export async function loadFixtures(options?: OptionsDPE): Promise<FixtureDPE[]>;
+export async function loadFixtures(
+	options: OptionsAudit,
+): Promise<FixtureAudit[]>;
+export async function loadFixtures(
+	options: OptionsDPE | OptionsAudit = {},
+): Promise<FixtureDPE[] | FixtureAudit[]> {
+	if (options.type === "audit") {
+		return selectFixtures(await loadSources("audit"), convertAudit, options);
 	}
-	return JSON.parse(file);
+	return selectFixtures(await loadSources("dpe"), convertDPE, options);
 }

@@ -48,7 +48,6 @@ export const ClasseClimat = createWebComponent("open-dpe-logement-classe-climat"
 export const ClasseEnergie = createWebComponent("open-dpe-logement-classe-energie");
 export const ConfortEte = createWebComponent("open-dpe-logement-confort-ete");
 export const Enum = createWebComponent("open-dpe-logement-enum");
-export const Etiquette = createWebComponent("open-dpe-logement-etiquette");
 export const EtiquetteClimat = createWebComponent("open-dpe-logement-etiquette-climat");
 export const EtiquetteEnergie = createWebComponent("open-dpe-logement-etiquette-energie");
 export const IconConfortEte = createWebComponent("open-dpe-logement-icon-confort-ete");

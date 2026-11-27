@@ -27,4 +27,5 @@ export {
 	isPolycarbonate,
 	isFenetre,
 	isVitrageComplexe,
+	parseBaieDto,
 } from "./enveloppe.baie.js";

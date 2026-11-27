@@ -74,6 +74,7 @@ export function AdresseAutocomplete({ className = "", defaultValue = "", onChang
     >
       <ComboboxInput
         className={className}
+        aria-label="Adresse du logement"
         placeholder="1 rue de l'exemple, 84000 Avignon"
         // Le champ peut être pré-rempli : la prise de focus sélectionne le
         // libellé pour que la saisie le remplace au lieu de s'y ajouter.

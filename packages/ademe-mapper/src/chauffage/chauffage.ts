@@ -1,10 +1,11 @@
-import { chauffage } from "@open-dpe-logement/schemas";
 import type { Context } from "../context.js";
 import { mapCascade } from "./chauffage.cascade.js";
 import { mapEmetteur } from "./chauffage.emetteur.js";
 import { mapInstallations } from "./chauffage.installation.js";
 
-export const mapChauffage = (ctx: Context): chauffage.ChauffageSchema => ({
+import { type ChauffageDto } from "@open-dpe-logement/schemas/chauffage";
+
+export const mapChauffage = (ctx: Context): ChauffageDto => ({
 	emetteurs: ctx
 		.installation_chauffage_collection()
 		.flatMap((installation) =>
@@ -21,6 +22,5 @@ export const mapChauffage = (ctx: Context): chauffage.ChauffageSchema => ({
 
 	installations: ctx
 		.installation_chauffage_collection()
-		.flatMap((value) => mapInstallations({ value, ctx }))
-		.filter((item) => null !== item),
+		.flatMap((value) => mapInstallations({ value, ctx })),
 });

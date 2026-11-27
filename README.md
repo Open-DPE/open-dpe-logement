@@ -54,6 +54,7 @@ npx turbo build --filter=@dpe-audit/core    # Build un workspace spécifique
 npm run lint                                # Lint l'ensemble du monorepo
 npm run check-types                         # Vérification TypeScript
 npm run format                              # Formatage avec Prettier
+npm run format:check                        # Vérification du formatage, sans modification
 npm run abaques:generate                    # Régénère `/packages/abaques/data` depuis `/packages/abaques/doctrine`
 npm run schemas:generate                    # Exporte les schémas de données publiques depuis `/schemas` vers `/packages/schemas`
 

@@ -25,6 +25,7 @@ type ApiHandler = (
 	req: { query: Record<string, string | string[] | undefined> },
 	res: {
 		status(code: number): unknown;
+		setHeader(name: string, value: string): unknown;
 		json(body: unknown): void;
 	},
 ) => void | Promise<void>;
@@ -62,6 +63,9 @@ function apiMiddleware(
 			status(code: number) {
 				res.statusCode = code;
 				return response;
+			},
+			setHeader(name: string, value: string) {
+				res.setHeader(name, value);
 			},
 			json(body: unknown) {
 				res.setHeader("Content-Type", "application/json");
@@ -226,6 +230,25 @@ export default defineConfig(({ mode }) => {
 					maximumFileSizeToCacheInBytes: 4000000,
 					navigateFallback: "/index.html",
 					navigateFallbackDenylist: [/^\/api\//],
+					// Diagnostics consultables hors ligne : le store ne conserve
+					// que les simulations, le DPE est récupéré à chaque ouverture.
+					runtimeCaching: [
+						{
+							urlPattern: ({ url }) => url.pathname === "/api/dpe",
+							// Réseau d'abord : après un déploiement, un DTO en cache
+							// pourrait ne plus être conforme au schéma
+							handler: "NetworkFirst",
+							options: {
+								cacheName: "api-dpe",
+								networkTimeoutSeconds: 10,
+								expiration: {
+									maxEntries: 50,
+									maxAgeSeconds: 30 * 24 * 60 * 60,
+								},
+								cacheableResponse: { statuses: [200] },
+							},
+						},
+					],
 				},
 
 				devOptions: {

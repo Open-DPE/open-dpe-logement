@@ -36,4 +36,5 @@ export {
 	isGenerateurChauffageHydraulique,
 	isGenerateurChauffageAerothermique,
 	isGenerateurChauffageDivise,
+	parseSystemeDto,
 } from "./chauffage.systeme.js";

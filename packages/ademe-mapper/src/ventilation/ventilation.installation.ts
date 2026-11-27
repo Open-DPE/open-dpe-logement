@@ -1,13 +1,14 @@
-import { ventilation } from "@open-dpe-logement/schemas";
 import type { Context, Ventilation } from "../context.js";
 import { createReference } from "../utils.js";
 
+import {
+	type InstallationDto,
+	TypeVentilation,
+} from "@open-dpe-logement/schemas/ventilation/installation";
+
 type Input = { value: Ventilation; ctx: Context };
 
-export const mapInstallation = ({
-	value,
-	ctx,
-}: Input): ventilation.installation.InstallationSchema => {
+export const mapInstallation = ({ value, ctx }: Input): InstallationDto => {
 	const common = {
 		reference: createReference(
 			"installation",
@@ -21,15 +22,13 @@ export const mapInstallation = ({
 	const type = mapType(value);
 
 	switch (type) {
-		case ventilation.installation.enums.type.ventilation_ouverture_fenetres:
-		case ventilation.installation.enums.type
-			.ventilation_entrees_air_hautes_basses:
-		case ventilation.installation.enums.type
-			.ventilation_naturelle_conduit_entrees_air_hygroreglables:
-		case ventilation.installation.enums.type.ventilation_naturelle_conduit:
+		case TypeVentilation.ventilation_ouverture_fenetres:
+		case TypeVentilation.ventilation_entrees_air_hautes_basses:
+		case TypeVentilation.ventilation_naturelle_conduit_entrees_air_hygroreglables:
+		case TypeVentilation.ventilation_naturelle_conduit:
 			return { ...common, type };
-		case ventilation.installation.enums.type.vmc_double_flux:
-		case ventilation.installation.enums.type.puits_climatique:
+		case TypeVentilation.vmc_double_flux:
+		case TypeVentilation.puits_climatique:
 			return {
 				...common,
 				type,
@@ -47,73 +46,62 @@ export const mapInstallation = ({
 	}
 };
 
-const mapType = (
-	value: Ventilation,
-): ventilation.installation.TypeVentilation => {
+const mapType = (value: Ventilation): TypeVentilation => {
 	switch (value.donnee_entree.enum_type_ventilation_id) {
 		case "1":
-			return ventilation.installation.enums.type.ventilation_ouverture_fenetres;
+			return TypeVentilation.ventilation_ouverture_fenetres;
 		case "2":
-			return ventilation.installation.enums.type
-				.ventilation_entrees_air_hautes_basses;
+			return TypeVentilation.ventilation_entrees_air_hautes_basses;
 		case "3":
 		case "4":
 		case "5":
 		case "6":
-			return ventilation.installation.enums.type.vmc_simple_flux_autoreglable;
+			return TypeVentilation.vmc_simple_flux_autoreglable;
 		case "7":
 		case "8":
 		case "9":
-			return ventilation.installation.enums.type
-				.vmc_simple_flux_hygroreglable_a;
+			return TypeVentilation.vmc_simple_flux_hygroreglable_a;
 		case "10":
 		case "11":
 		case "12":
-			return ventilation.installation.enums.type
-				.vmc_simple_flux_hygroreglable_gaz;
+			return TypeVentilation.vmc_simple_flux_hygroreglable_gaz;
 		case "13":
 		case "14":
 		case "15":
-			return ventilation.installation.enums.type
-				.vmc_simple_flux_hygroreglable_b;
+			return TypeVentilation.vmc_simple_flux_hygroreglable_b;
 		case "16":
-			return ventilation.installation.enums.type
-				.vmc_basse_pression_autoreglable;
+			return TypeVentilation.vmc_basse_pression_autoreglable;
 		case "17":
-			return ventilation.installation.enums.type
-				.vmc_basse_pression_hygroreglable_a;
+			return TypeVentilation.vmc_basse_pression_hygroreglable_a;
 		case "18":
-			return ventilation.installation.enums.type
-				.vmc_basse_pression_hygroreglable_b;
+			return TypeVentilation.vmc_basse_pression_hygroreglable_b;
 		case "19":
 		case "20":
 		case "21":
 		case "22":
 		case "23":
 		case "24":
-			return ventilation.installation.enums.type.vmc_double_flux;
+			return TypeVentilation.vmc_double_flux;
 		case "25":
-			return ventilation.installation.enums.type.ventilation_naturelle_conduit;
+			return TypeVentilation.ventilation_naturelle_conduit;
 		case "26":
 		case "27":
 		case "28":
-			return ventilation.installation.enums.type.ventilation_hybride;
+			return TypeVentilation.ventilation_hybride;
 		case "29":
 		case "30":
 		case "31":
-			return ventilation.installation.enums.type
-				.ventilation_hybride_entrees_air_hygroreglables;
+			return TypeVentilation.ventilation_hybride_entrees_air_hygroreglables;
 		case "32":
 		case "33":
-			return ventilation.installation.enums.type.ventilation_mecanique_conduit;
+			return TypeVentilation.ventilation_mecanique_conduit;
 		case "34":
-			return ventilation.installation.enums.type
-				.ventilation_naturelle_conduit_entrees_air_hygroreglables;
+			return TypeVentilation.ventilation_naturelle_conduit_entrees_air_hygroreglables;
 		case "35":
 		case "36":
 		case "37":
 		case "38":
-			return ventilation.installation.enums.type.puits_climatique;
+			return TypeVentilation.puits_climatique;
 	}
 };
 

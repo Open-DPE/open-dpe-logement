@@ -15,4 +15,5 @@ export {
 	isPlancherChauffant,
 	isPlafondChauffant,
 	isAutreEmetteur,
+	parseEmetteurDto,
 } from "./chauffage.emetteur.js";

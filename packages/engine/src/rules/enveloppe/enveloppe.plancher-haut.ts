@@ -1,6 +1,7 @@
 import { type Context } from "../../context.js";
 import { defineRule } from "../rule.js";
 import tables from "../../tables/index.js";
+
 import {
 	type PlancherHaut,
 	TypePlancherHaut,
@@ -8,48 +9,36 @@ import {
 
 export type Scope = PlancherHaut;
 
-const plancher_haut = defineRule({
-	titre: "Données calculées du plancher haut",
-	evaluate: (
-		{ get }: Context,
-		scope: Scope,
-	): {
-		dp: number;
-		u: number;
-		u0: number;
-		b: number;
-		aiu: number;
-		isolation: boolean;
-	} => ({
-		dp: get("enveloppe . plancher haut . dp", scope),
-		u: get("enveloppe . plancher haut . u", scope),
-		u0: get("enveloppe . plancher haut . u0", scope),
-		b: get("enveloppe . paroi . b", scope),
-		aiu: get("enveloppe . paroi . aiu", scope),
-		isolation: get("enveloppe . paroi . isolation", scope),
-	}),
-});
-
 const dp = defineRule({
 	titre: "Déperditions thermiques du plancher haut",
 	unite: "W/K",
 	source: { texte: "3CL-DPE 2021", sections: ["§3"] },
-	evaluate: ({ get }: Context, scope: Scope): number => {
-		const u = get("enveloppe . plancher haut . u", scope);
-		const b = get("enveloppe . paroi . b", scope);
+	formule: ({ evalue }: Context, scope: Scope): number => {
+		const u = evalue("enveloppe . plancher haut . u", scope);
+		const b = evalue("enveloppe . paroi . b", scope);
 		const sdep = scope.position.surface;
-		return sdep * b * u;
+		return Math.max(0, sdep * b * u);
 	},
+});
+
+const sdep = defineRule({
+	titre: "Surface déperditive",
+	unite: "m²",
+	source: { texte: "3CL-DPE 2021", sections: ["§3"] },
+	formule: ({ evalue }: Context, scope: Scope): number =>
+		evalue("enveloppe . plancher haut . dp", scope) > 0
+			? scope.position.surface
+			: 0,
 });
 
 const u = defineRule({
 	titre: "Coefficient de transmission thermique du plancher haut",
 	unite: "W/(m²·K)",
 	source: { texte: "3CL-DPE 2021", sections: ["§3.2.3"] },
-	evaluate: ({ get }: Context, scope: Scope): number => {
+	formule: ({ evalue }: Context, scope: Scope): number => {
 		if (scope.u) return scope.u;
 
-		const u0 = get("enveloppe . plancher haut . u0", scope);
+		const u0 = evalue("enveloppe . plancher haut . u0", scope);
 		const { isolation } = scope;
 		if (false === isolation.etat) return u0;
 		if (isolation.etat && isolation.resistance_thermique)
@@ -57,7 +46,7 @@ const u = defineRule({
 		if (isolation.etat && isolation.epaisseur)
 			return 1 / (1 / u0 + isolation.epaisseur / 1000 / 0.04);
 
-		return Math.min(u0, get("enveloppe . plancher haut . utab", scope));
+		return Math.min(u0, evalue("enveloppe . plancher haut . utab", scope));
 	},
 });
 
@@ -69,8 +58,8 @@ const utab = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/60" },
 	],
-	evaluate: ({ get }: Context, scope: Scope): number => {
-		let annee_construction_isolation = get(
+	formule: ({ evalue }: Context, scope: Scope): number => {
+		let annee_construction_isolation = evalue(
 			"enveloppe . plancher haut . annee construction",
 			scope,
 		);
@@ -83,8 +72,8 @@ const utab = defineRule({
 		}
 
 		return tables["enveloppe . uph"].get({
-			zone_climatique: get("climat . zone climatique"),
-			effet_joule: get("chauffage . effet joule"),
+			zone_climatique: evalue("climat . zone climatique"),
+			effet_joule: evalue("chauffage . effet joule"),
 			configuration: scope.configuration,
 			local_non_chauffe: scope.position.local_non_chauffe?.type ?? null,
 			annee_construction_isolation,
@@ -96,7 +85,7 @@ const u0 = defineRule({
 	titre: "Coefficient de transmission thermique du plancher haut non isolé",
 	unite: "W/(m²·K)",
 	source: { texte: "3CL-DPE 2021", sections: ["§3.2.3"] },
-	evaluate: (ctx: Context, { u0, type }: Scope): number => {
+	formule: (ctx: Context, { u0, type }: Scope): number => {
 		if (u0) return u0;
 		switch (type) {
 			case TypePlancherHaut.plafond_avec_ou_sans_remplissage:
@@ -124,13 +113,13 @@ const annee_construction = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/57" },
 	],
-	evaluate: ({ situation }: Context, { annee_construction }: Scope): number =>
+	formule: ({ situation }: Context, { annee_construction }: Scope): number =>
 		annee_construction ?? situation.batiment.annee_construction,
 });
 
 export default {
-	"enveloppe . plancher haut": plancher_haut,
 	"enveloppe . plancher haut . dp": dp,
+	"enveloppe . plancher haut . sdep": sdep,
 	"enveloppe . plancher haut . u": u,
 	"enveloppe . plancher haut . utab": utab,
 	"enveloppe . plancher haut . u0": u0,

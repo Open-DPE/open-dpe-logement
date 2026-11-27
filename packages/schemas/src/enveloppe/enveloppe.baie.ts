@@ -1,12 +1,7 @@
 import * as z from "zod";
-import type { EnumValues, Override } from "../utils.js";
+import { type EnumValues, type Override, parseSchema } from "../utils.js";
 
-import {
-	type Context,
-	checkAnnee,
-	checkEntityExists,
-	checkUniqueReferences,
-} from "../parser.js";
+import { type Context, checkAnnee, checkUniqueReferences } from "../parser.js";
 
 import {
 	reference,
@@ -88,7 +83,10 @@ const PositionBaseDto = z.object({
 	reference_baie: reference.nullable().meta({ title: "Référence de la baie" }),
 	inclinaison,
 	orientation: z.enum(Orientation).meta({ title: "Orientation" }),
-	masques: z.array(MasqueDto).meta({ title: "Masques" }),
+	masques: z.array(MasqueDto).superRefine(checkUniqueReferences).meta({
+		title: "Masques",
+		description: "Références des masques uniques",
+	}),
 });
 
 // Deux axes indépendants : l'orientation (et son inclinaison) et la mitoyenneté.
@@ -292,7 +290,19 @@ export type Fenetre = Override<FenetreDto, { position: Position }> & {
 
 export const BaieDto = z
 	.discriminatedUnion("type", [BriqueVerreDto, PolycarbonateDto, FenetreDto])
-	.meta({ title: "Baie" });
+	.superRefine((val, ctx) => {
+		if (val.position.reference_baie === val.reference) {
+			ctx.addIssue({
+				code: "custom",
+				path: ["position", "reference_baie"],
+				message: "baie référencée par elle-même",
+			});
+		}
+	})
+	.meta({
+		title: "Baie",
+		description: "Baie associée (double fenêtre) distincte de la baie",
+	});
 
 export type BaieDto = z.infer<typeof BaieDto>;
 export type Baie = BriqueVerre | Polycarbonate | Fenetre;
@@ -347,47 +357,15 @@ export function isVitrageComplexe(
 }
 
 /**
- * @assert références des masques uniques
  * @assert année d'installation supérieure ou égale à l'année de construction du bâtiment
  * @assert année d'installation inférieure ou égale à l'année de visite
- * @assert référence de la baie pointe vers une autre baie existante
- * @assert baie référencée avec référence en retour
  */
 export const parseBaie = (val: BaieDto, ctx: Context): Baie => {
-	checkUniqueReferences(val.position.masques, {
-		...ctx,
-		path: [...ctx.path, "position", "masques"],
-	});
-
 	checkAnnee(val.annee_installation, {
 		...ctx,
 		path: [...ctx.path, "annee_installation"],
 	});
 
-	if (val.position.reference_baie) {
-		const path = [...ctx.path, "position", "reference_baie"];
-
-		if (val.position.reference_baie === val.reference) {
-			ctx.addIssue({
-				code: "custom",
-				path,
-				message: "baie référencée par elle-même",
-			});
-		} else {
-			const entity = checkEntityExists(
-				val.position.reference_baie,
-				ctx.payload.enveloppe.baies,
-				{ ...ctx, path },
-			);
-			if (entity && entity.position.reference_baie !== val.reference) {
-				ctx.addIssue({
-					code: "custom",
-					path,
-					message: "baie référencée sans référence en retour",
-				});
-			}
-		}
-	}
 	return {
 		...val,
 		_kind: TypeParoi.baie,
@@ -397,3 +375,10 @@ export const parseBaie = (val: BaieDto, ctx: Context): Baie => {
 		}),
 	};
 };
+
+/**
+ * Valide une baie, sans les règles qui dépendent du reste du diagnostic.
+ * @throws {ValidationError}
+ */
+export const parseBaieDto = (val: unknown): BaieDto =>
+	parseSchema(val, BaieDto);

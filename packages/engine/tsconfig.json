@@ -2,18 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "rootDir": "src",
-    "outDir": "dist",
-    "tsBuildInfoFile": ".tsbuildinfo",
-    "strictFunctionTypes": true,
+    "outDir": "dist"
   },
-  "include": [
-    "src/**/*",
-    "src/**/*.json"
-  ],
-  "exclude": [
-    "node_modules",
-    "dist",
-    "tests",
-    "vitest.config.ts"
-  ]
+  "include": ["src"]
 }

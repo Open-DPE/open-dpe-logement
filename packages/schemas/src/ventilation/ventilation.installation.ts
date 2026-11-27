@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { type Context, checkAnnee } from "../parser.js";
-import type { EnumValues } from "../utils.js";
+import { type EnumValues, parseSchema } from "../utils.js";
 
 import {
 	type InstallationNaturelle,
@@ -62,6 +62,14 @@ export function isVentilationMecanique(
 		Object.values(TypeVentilationMecanique) as TypeVentilation[]
 	).includes(value.type);
 }
+
+/**
+ * Valide une installation de ventilation, sans les règles qui dépendent du
+ * reste du diagnostic (années).
+ * @throws {ValidationError}
+ */
+export const parseInstallationDto = (val: unknown): InstallationDto =>
+	parseSchema(val, InstallationDto);
 
 /**
  * @assert année d'installation supérieure ou égale à l'année de construction du bâtiment

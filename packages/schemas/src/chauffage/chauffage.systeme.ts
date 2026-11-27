@@ -1,11 +1,12 @@
 import * as z from "zod";
-import type { Override, EnumValues } from "../utils.js";
+import { type Override, type EnumValues, parseSchema } from "../utils.js";
 import { reference, description } from "../common/common.js";
 
 import {
 	type Context,
-	checkUniqueItems,
 	checkEntityExists,
+	checkUniqueItems,
+	findEntity,
 } from "../parser.js";
 
 import {
@@ -99,7 +100,7 @@ const ReseauBaseDto = z.object({
 	circulateur_externe: z
 		.boolean()
 		.nullable()
-		.meta({ title: "Présence de circulateur externe" }),
+		.meta({ title: "Présence d'un circulateur externe" }),
 	niveaux_desservis: z
 		.number()
 		.int()
@@ -112,7 +113,11 @@ const ReseauHydrauliqueDto = ReseauBaseDto.extend({
 	type_distribution: ReseauBaseDto.shape.type_distribution.extract([
 		TypeDistribution.hydraulique,
 	]),
-	emissions: z.array(EmissionDto).min(1),
+	emissions: z
+		.array(EmissionDto)
+		.min(1)
+		.superRefine(checkUniqueItems((item) => item.reference_emetteur))
+		.meta({ description: "Émetteurs desservis uniques" }),
 });
 
 export type ReseauHydrauliqueDto = z.infer<typeof ReseauHydrauliqueDto>;
@@ -155,9 +160,11 @@ const SystemeHydrauliqueDto = SystemeBaseDto.extend({
 });
 
 export type SystemeHydrauliqueDto = z.infer<typeof SystemeHydrauliqueDto>;
-export type SystemeHydraulique = Override<
+export type SystemeHydraulique<
+	G extends GenerateurChauffageHydraulique = GenerateurChauffageHydraulique,
+> = Override<
 	SystemeHydrauliqueDto,
-	{ generateur: GenerateurChauffageHydraulique; reseau: ReseauHydraulique }
+	{ generateur: G; reseau: ReseauHydraulique }
 >;
 
 const SystemeAerauliqueDto = SystemeBaseDto.extend({
@@ -166,20 +173,18 @@ const SystemeAerauliqueDto = SystemeBaseDto.extend({
 
 export type SystemeAerauliqueDto = z.infer<typeof SystemeAerauliqueDto>;
 
-export type SystemeAeraulique = Override<
-	SystemeAerauliqueDto,
-	{ generateur: GenerateurChauffageAerothermique; reseau: ReseauAeraulique }
->;
+export type SystemeAeraulique<
+	G extends GenerateurChauffageAerothermique = GenerateurChauffageAerothermique,
+> = Override<SystemeAerauliqueDto, { generateur: G; reseau: ReseauAeraulique }>;
 
 const SystemeDiviseDto = SystemeBaseDto.extend({
 	reseau: z.null(),
 });
 
 export type SystemeDiviseDto = z.infer<typeof SystemeDiviseDto>;
-export type SystemeDivise = Override<
-	SystemeDiviseDto,
-	{ generateur: GenerateurChauffageDivise }
->;
+export type SystemeDivise<
+	G extends GenerateurChauffageDivise = GenerateurChauffageDivise,
+> = Override<SystemeDiviseDto, { generateur: G }>;
 
 const SystemeCentralDto = z.union([
 	SystemeHydrauliqueDto,
@@ -374,17 +379,11 @@ export function isGenerateurChauffageDivise(
 	);
 }
 
-/**
- * @assert référence de l'émetteur pointe vers un émetteur existant
- */
+// L'existence de l'émetteur est contrôlée par le schéma du chauffage.
 const parseEmission = (val: EmissionDto, ctx: Context): Emission => {
-	const emetteur = checkEntityExists(
+	const emetteur = findEntity(
 		val.reference_emetteur,
 		ctx.payload.chauffage.emetteurs,
-		{
-			...ctx,
-			path: [...ctx.path, "reference_emetteur"],
-		},
 	);
 	return emetteur ? { ...val, emetteur } : z.NEVER;
 };
@@ -393,7 +392,6 @@ const parseEmission = (val: EmissionDto, ctx: Context): Emission => {
  * @assert référence du générateur pointe vers un générateur existant
  * @assert générateur référencé avec usage chauffage
  * @assert générateur référencé compatible avec le système (divisé, aéraulique ou hydraulique)
- * @assert références des émetteurs uniques
  */
 export const parseSysteme = (val: SystemeDto, ctx: Context): Systeme => {
 	const generateur = checkEntityExists(
@@ -457,11 +455,6 @@ export const parseSysteme = (val: SystemeDto, ctx: Context): Systeme => {
 				return z.NEVER;
 			}
 
-			checkUniqueItems(reseau.emissions, (item) => item.reference_emetteur, {
-				...ctx,
-				path: [...ctx.path, "reseau", "emissions"],
-			});
-
 			return {
 				...val,
 				generateur,
@@ -478,3 +471,10 @@ export const parseSysteme = (val: SystemeDto, ctx: Context): Systeme => {
 		}
 	}
 };
+
+/**
+ * Valide un système de chauffage, sans les règles qui dépendent du reste du diagnostic.
+ * @throws {ValidationError}
+ */
+export const parseSystemeDto = (val: unknown): SystemeDto =>
+	parseSchema(val, SystemeDto);

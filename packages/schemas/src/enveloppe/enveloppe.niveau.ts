@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { parseSchema } from "../utils.js";
 import { reference, description } from "../common/common.js";
 import { Inertie } from "./enveloppe.paroi.common.js";
 
@@ -24,3 +25,10 @@ export const NiveauDto = z
 
 export type NiveauDto = z.infer<typeof NiveauDto>;
 export type Niveau = NiveauDto;
+
+/**
+ * Valide un niveau.
+ * @throws {ValidationError}
+ */
+export const parseNiveauDto = (val: unknown): NiveauDto =>
+	parseSchema(val, NiveauDto);

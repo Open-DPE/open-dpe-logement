@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createReference, findReference } from "../src/utils.js";
+import {
+	createReference,
+	createReferenceIntrouvable,
+	findReference,
+	findReferenceStricte,
+	invalide,
+} from "../src/utils.js";
 
 type Item = { reference: string | null };
 
@@ -25,6 +31,34 @@ describe("createReference", () => {
 
 	it("conserve les clés falsy non nulles", () => {
 		expect(createReference("mur", 0, "")).toBe("mur:0:");
+	});
+});
+
+describe("createReferenceIntrouvable", () => {
+	it("conserve les références cherchées", () => {
+		expect(createReferenceIntrouvable("mur 1", null, "baie 2")).toBe(
+			"introuvable:mur 1:baie 2",
+		);
+	});
+
+	it("sans référence cherchée", () => {
+		expect(createReferenceIntrouvable(undefined)).toBe("introuvable");
+	});
+});
+
+describe("findReferenceStricte", () => {
+	it("ne retient pas une correspondance approchée", () => {
+		const collection = items("mur 1 nord", "mur 2");
+		const trouve = (candidates: (string | null)[]) =>
+			findReferenceStricte(candidates, collection, (i) => i.reference);
+		expect(trouve([null, "mur 2"])).toBe(collection[1]);
+		expect(trouve(["mur 1"])).toBeNull();
+	});
+});
+
+describe("invalide", () => {
+	it("n'est jamais null : valeur admise d'une donnée facultative", () => {
+		expect(invalide()).toBeUndefined();
 	});
 });
 

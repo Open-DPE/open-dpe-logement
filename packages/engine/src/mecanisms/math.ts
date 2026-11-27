@@ -1,28 +1,21 @@
-import { NonApplicable, isApplicable } from "../types.js";
-
-export function moyenne(...values: Array<number | NonApplicable>): number {
-	const applicables = values.filter((v) => isApplicable(v));
-	const total = applicables.reduce((acc, val) => acc + val, 0);
-	return applicables.length ? total / applicables.length : 0;
+export function moyenne(...values: number[]): number {
+	const total = values.reduce((acc, val) => acc + val, 0);
+	return values.length ? total / values.length : 0;
 }
 
 export function moyennePonderee(props: {
-	values: Array<number | NonApplicable>;
-	weights: Array<number | NonApplicable>;
+	values: number[];
+	weights: number[];
 }): number {
 	if (props.values.length !== props.weights.length)
 		throw new Error(
 			`Moyenne pondérée : ${props.values.length} valeurs pour ${props.weights.length} poids.`,
 		);
 
-	// Les couples (valeur, poids) sont filtrés ensemble pour conserver leur
-	// correspondance : un couple est écarté si l'un de ses membres est non applicable
-	const couples = props.values
-		.map((value, index) => ({ value, weight: props.weights[index]! }))
-		.filter(
-			(couple): couple is { value: number; weight: number } =>
-				isApplicable(couple.value) && isApplicable(couple.weight),
-		);
+	const couples = props.values.map((value, index) => ({
+		value,
+		weight: props.weights[index]!,
+	}));
 
 	if (0 === couples.length) return 0;
 

@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { type Context, checkUniqueReferences } from "../parser.js";
-import { type Override } from "../utils.js";
+import { type Override, parseSchema } from "../utils.js";
 
 import {
 	type Installation,
@@ -13,7 +13,11 @@ export const EcsDto = z
 		installations: z
 			.array(InstallationDto)
 			.min(1)
-			.meta({ title: "Installations" }),
+			.superRefine(checkUniqueReferences)
+			.meta({
+				title: "Installations",
+				description: "Références des installations uniques",
+			}),
 	})
 	.meta({ title: "ECS" });
 
@@ -21,14 +25,7 @@ export type EcsDto = z.infer<typeof EcsDto>;
 
 export type Ecs = Override<EcsDto, { installations: Installation[] }>;
 
-/**
- * @assert références des installations uniques
- */
 export const parseEcs = (val: EcsDto, ctx: Context): Ecs => {
-	checkUniqueReferences(val.installations, {
-		path: [...ctx.path, "installations"],
-		addIssue: ctx.addIssue,
-	});
 	return {
 		installations: val.installations.map((installation, index) =>
 			parseInstallation(installation, {
@@ -38,3 +35,9 @@ export const parseEcs = (val: EcsDto, ctx: Context): Ecs => {
 		),
 	};
 };
+
+/**
+ * Valide l'eau chaude sanitaire, sans les règles qui dépendent du reste du diagnostic.
+ * @throws {ValidationError}
+ */
+export const parseEcsDto = (val: unknown): EcsDto => parseSchema(val, EcsDto);

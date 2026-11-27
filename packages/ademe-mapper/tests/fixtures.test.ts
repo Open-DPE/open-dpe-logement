@@ -1,159 +1,116 @@
 import { loadFixtures } from "@open-dpe-logement/ademe-fixtures";
 import { parseXML } from "@open-dpe-logement/ademe-parser";
-import { type audit, type dpe, parse } from "@open-dpe-logement/ademe-models";
-import * as schemas from "@open-dpe-logement/schemas";
+import { audit, dpe } from "@open-dpe-logement/ademe-schemas";
+import {
+	type DiagnosticDto,
+	ValidationError,
+	parseDiagnostic,
+} from "@open-dpe-logement/schemas";
 import { describe, expect, it } from "vitest";
-import { map } from "../src/index.js";
-import { PackageError } from "../src/errors.js";
-import { EXPECTED_INVALID } from "./expected-invalid.js";
+import { type Input, createContext, mapDiagnostic } from "../src/index.js";
+import {
+	INCOMPATIBILITES,
+	OBJECTIFS,
+	PONTS_AUTRES_MAX,
+} from "./incompatibilites.js";
 
 /**
- * Tests d'intégration sur le corpus réel.
+ * Tests d'intégration sur le corpus réel (régénérable, hors dépôt).
  *
- * Non-régression par fixture (et non par taux) : chaque fixture doit produire
- * un diagnostic valide, sauf celles recensées dans `EXPECTED_INVALID`, qui
- * doivent être rejetées (`UNPROCESSABLE`) aux seuls chemins attendus. Une
- * fixture recensée devenue valide fait échouer le test : la retirer de la
- * liste. Le suivi des taux relève de `npm run coverage`.
+ * - Un diagnostic est mappé sans exception.
+ * - Ses issues de validation ne portent que sur les chemins recensés dans
+ *   `INCOMPATIBILITES`.
+ * - Le taux de transformation par version atteint son objectif (`OBJECTIFS`).
+ * - La part des ponts thermiques de repli est limitée (`PONTS_AUTRES_MAX`) : le
+ *   diagnostic restant valide, une stratégie d'identification défaillante ne
+ *   serait pas détectée autrement.
  */
 
-/**
- * Versions dont l'issue n'est pas vérifiée (références optionnelles : la
- * plupart des diagnostics ne sont pas reconstituables). Seuls l'absence
- * d'exception et le format d'erreur sont vérifiés.
- */
-const UNVERIFIED_VERSIONS = new Set(["2", "2.1"]);
-
-/**
- * Fixture XML → DPE validé par `ademe-models`. Un échec lève : le corpus est
- * garanti valide par les tests d'`ademe-models`, l'ignorer masquerait une
- * fixture non couverte.
- */
-function load(fixture: { id: string; xml: string }): dpe.DPE {
-	const parsed = parseXML(fixture.xml);
-	if (!parsed.success)
-		throw new Error(`${fixture.id} : ${parsed.error.message}`);
-
-	const result = parse("dpe", parsed.data);
-	if (!result.success)
-		throw new Error(`${fixture.id} : ${result.error.message}`);
-
-	return result.data;
-}
+type Type = "dpe" | "audit";
+type Diagnostic = { id: string; version: string; input: Input };
 
 /** Chemin d'issue normalisé : index de tableau remplacés par `*`. */
 const normalizePath = (path: readonly PropertyKey[]): string =>
 	path.map((part) => (typeof part === "number" ? "*" : String(part))).join(".");
 
-const fixtures = (await loadFixtures("dpe")).map(load).map((data) => ({
-	numero: data.numero_dpe,
-	version: data.administratif.enum_version_id,
-	data,
-}));
-
-const unverified = fixtures.filter((f) => UNVERIFIED_VERSIONS.has(f.version));
-const verified = fixtures.filter((f) => !UNVERIFIED_VERSIONS.has(f.version));
-const valid = verified.filter((f) => !(f.numero in EXPECTED_INVALID));
-const invalid = verified.filter((f) => f.numero in EXPECTED_INVALID);
-
-/** Erreur `UNPROCESSABLE` complète : validation en cause, diagnostic en `data`. */
-function expectUnprocessable(error: unknown): schemas.PackageError {
-	expect(error).toBeInstanceOf(PackageError);
-	const packageError = error as PackageError;
-	expect(packageError.code).toBe("UNPROCESSABLE");
-	expect(packageError.data).not.toBeNull();
-	expect(packageError.cause).toBeInstanceOf(schemas.PackageError);
-	return packageError.cause as schemas.PackageError;
+/** Chemins distincts des issues de validation du diagnostic mappé. */
+function cheminsInvalides(data: DiagnosticDto): string[] {
+	try {
+		parseDiagnostic(data);
+		return [];
+	} catch (error) {
+		if (!(error instanceof ValidationError)) throw error;
+		return [...new Set(error.issues.map(({ path }) => normalizePath(path)))];
+	}
 }
 
-describe("map — DPE", () => {
-	it("EXPECTED_INVALID ne recense que des fixtures du corpus", () => {
-		const numeros = new Set(verified.map((f) => f.numero));
-		const orphelins = Object.keys(EXPECTED_INVALID).filter(
-			(numero) => !numeros.has(numero),
-		);
-		expect(orphelins).toEqual([]);
-	});
+// Un échec lève : le corpus est garanti valide par les tests d'`ademe-schemas`,
+// l'ignorer masquerait une fixture non couverte.
+const corpus: Record<Type, Diagnostic[]> = {
+	dpe: (await loadFixtures("dpe")).map(({ id, xml }): Diagnostic => {
+		const data = dpe.parseDPE(parseXML(xml));
+		return {
+			id,
+			version: data.enum_version_id,
+			input: { ...data, type: "dpe" },
+		};
+	}),
+	audit: (await loadFixtures("audit")).flatMap(({ id, xml }) => {
+		const data = audit.parseAudit(parseXML(xml));
+		return data.logement_collection.map((logement): Diagnostic => {
+			const { enum_scenario_id, enum_etape_id } =
+				logement.caracteristique_generale;
+			return {
+				id: `${id} ${enum_scenario_id}/${enum_etape_id}`,
+				version: data.enum_version_audit_id,
+				input: { ...data, type: "audit", logement },
+			};
+		});
+	}),
+};
 
-	it.each(valid)("$numero (v$version) : diagnostic valide", ({ data }) => {
-		const result = map({ type: "dpe", data });
+describe.each<Type>(["dpe", "audit"])("mapDiagnostic — %s", (type) => {
+	const taux = new Map<string, { total: number; valides: number }>();
+	const ponts = { total: 0, autres: 0 };
 
-		// Message explicite : chemins des issues de validation.
-		if (!result.success) {
-			const cause = expectUnprocessable(result.error);
-			expect.fail(
-				[...new Set(cause.issues.map((i) => normalizePath(i.path)))].join(
-					", ",
-				),
+	it.each(corpus[type])(
+		"$id (v$version) : diagnostic valide ou incompatibilité connue",
+		({ version, input }) => {
+			const data = mapDiagnostic(createContext(input));
+			const chemins = cheminsInvalides(data);
+
+			for (const { type } of data.enveloppe.ponts_thermiques) {
+				ponts.total++;
+				if (type === "autre") ponts.autres++;
+			}
+
+			const item = taux.get(version) ?? { total: 0, valides: 0 };
+			item.total++;
+			if (chemins.length === 0) item.valides++;
+			taux.set(version, item);
+
+			expect(chemins.filter((chemin) => !(chemin in INCOMPATIBILITES))).toEqual(
+				[],
 			);
-		}
-	});
-
-	it.each(invalid)(
-		"$numero (v$version) : UNPROCESSABLE attendu",
-		({ numero, data }) => {
-			const expected = EXPECTED_INVALID[numero]!;
-			const result = map({ type: "dpe", data });
-
-			if (result.success)
-				expect.fail(
-					`diagnostic désormais valide : retirer ${numero} de EXPECTED_INVALID`,
-				);
-
-			const cause = expectUnprocessable(result.error);
-			const chemins = new Set(cause.issues.map((i) => normalizePath(i.path)));
-			expect([...chemins].sort()).toEqual([...expected.chemins].sort());
 		},
 	);
 
-	it.each(unverified)(
-		"$numero (v$version) : diagnostic valide ou UNPROCESSABLE",
-		({ data }) => {
-			const result = map({ type: "dpe", data });
-			if (!result.success) expectUnprocessable(result.error);
+	// Évalués après les tests ci-dessus, qui alimentent les taux.
+	it(`au plus ${PONTS_AUTRES_MAX[type]} % de ponts thermiques de repli`, () => {
+		if (ponts.total === 0) return; // Corpus non chargé
+		expect((ponts.autres / ponts.total) * 100).toBeLessThanOrEqual(
+			PONTS_AUTRES_MAX[type],
+		);
+	});
+
+	it.each(Object.entries(OBJECTIFS[type]))(
+		"v%s : au moins %d %% de diagnostics valides",
+		(version, objectif) => {
+			const item = taux.get(version);
+			if (!item) return; // Version absente du corpus chargé
+			expect((item.valides / item.total) * 100).toBeGreaterThanOrEqual(
+				objectif,
+			);
 		},
 	);
-});
-
-describe("map — Audit", () => {
-	// Aucun corpus Audit à date : audit minimal, suffisant pour la recherche
-	// de scénario qui précède tout mapping.
-	const empty = { logement_collection: [] } as unknown as audit.Audit;
-
-	it("scénario introuvable : BAD_REQUEST", () => {
-		const result = map({
-			type: "audit",
-			data: empty,
-			scenario: "0",
-			etape: "0",
-		});
-
-		if (result.success) expect.fail("succès inattendu");
-		expect(result.error).toBeInstanceOf(PackageError);
-		expect(result.error.code).toBe("BAD_REQUEST");
-		expect(result.error.message).toContain("0");
-		expect((result.error as PackageError).data).toBeNull();
-	});
-});
-
-describe("PackageError", () => {
-	it("data vaut null par défaut", () => {
-		const error = new PackageError("BAD_REQUEST", "Requête invalide");
-
-		expect(error.data).toBeNull();
-		expect(error.cause).toBeUndefined();
-	});
-
-	it("porte le diagnostic mappé et la cause", () => {
-		const data = {} as schemas.diagnostic.DiagnosticSchema;
-		const cause = new Error("cause");
-		const error = new PackageError("UNPROCESSABLE", "Diagnostic invalide", {
-			data,
-			cause,
-		});
-
-		expect(error.code).toBe("UNPROCESSABLE");
-		expect(error.data).toBe(data);
-		expect(error.cause).toBe(cause);
-	});
 });

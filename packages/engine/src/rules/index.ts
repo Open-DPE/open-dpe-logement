@@ -1,4 +1,4 @@
-import type { Rule } from "../context.js";
+import type { Rule } from "./rule.js";
 import common from "./common/index.js";
 import chauffage from "./chauffage/index.js";
 import climat from "./climat/index.js";

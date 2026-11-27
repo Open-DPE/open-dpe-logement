@@ -1,10 +1,18 @@
-import { chauffage } from "@open-dpe-logement/schemas";
 import type {
 	Context,
 	InstallationChauffage,
 	EmetteurChauffage,
 } from "../context.js";
+
 import { createReference } from "../utils.js";
+import { isEmetteurNonRepertorie } from "./chauffage.distribution.js";
+import { isGenerateurHydraulique } from "../generateur/generateur.chauffage.js";
+
+import {
+	type EmetteurDto,
+	TypeEmetteur,
+	TemperatureDistribution,
+} from "@open-dpe-logement/schemas/chauffage/emetteur";
 
 type Input = {
 	value: EmetteurChauffage;
@@ -14,7 +22,7 @@ type Input = {
 /**
  * Liste des énumérations `enum_type_emission_distribution_id` supportées. Les émetteurs directs sont exclus.
  */
-export type SupportTypeEmetteur = Extract<
+type SupportTypeEmetteur = Extract<
 	EmetteurChauffage["donnee_entree"]["enum_type_emission_distribution_id"],
 	| "11"
 	| "12"
@@ -50,7 +58,7 @@ export type SupportTypeEmetteur = Extract<
 	| "49"
 >;
 
-export const supportsEmetteur = (
+const supportsEmetteur = (
 	value: EmetteurChauffage["donnee_entree"]["enum_type_emission_distribution_id"],
 ): value is SupportTypeEmetteur => {
 	switch (value) {
@@ -111,6 +119,26 @@ export const supportsEmetteur = (
 };
 
 /**
+ * Émetteur alimenté par un réseau. Un émetteur non répertorié l'est s'il est
+ * associé à un générateur hydraulique (même `enum_lien_generateur_emetteur_id`).
+ */
+export const isEmetteurReseau = ({ value, ctx }: Input): boolean => {
+	if (!isEmetteurNonRepertorie(value))
+		return supportsEmetteur(
+			value.donnee_entree.enum_type_emission_distribution_id,
+		);
+
+	return ctx
+		.generateur_chauffage_collection(ctx.installation)
+		.some(
+			(generateur) =>
+				generateur.donnee_entree.enum_lien_generateur_emetteur_id ===
+					value.donnee_entree.enum_lien_generateur_emetteur_id &&
+				isGenerateurHydraulique({ value: generateur, ctx }),
+		);
+};
+
+/**
  * Référence unique de l'émetteur utilisée pour assurer le lien avec les systèmes de chauffage associés
  */
 export const mapReferenceEmetteur = ({ value, ctx }: Input) =>
@@ -124,12 +152,13 @@ export const mapReferenceEmetteur = ({ value, ctx }: Input) =>
 /**
  * `null` si l'émetteur d'origine est un émetteur direct ou un émetteur d'air chaud
  */
-export const mapEmetteur = ({
-	value,
-	ctx,
-}: Input): chauffage.emetteur.EmetteurSchema | null => {
+export const mapEmetteur = ({ value, ctx }: Input): EmetteurDto | null => {
 	const { enum_type_emission_distribution_id } = value.donnee_entree;
-	if (!supportsEmetteur(enum_type_emission_distribution_id)) return null;
+	if (
+		!supportsEmetteur(enum_type_emission_distribution_id) ||
+		!isEmetteurReseau({ value, ctx })
+	)
+		return null;
 	const type = mapType(enum_type_emission_distribution_id);
 
 	const base = {
@@ -140,38 +169,36 @@ export const mapEmetteur = ({
 	};
 
 	switch (type) {
-		case chauffage.emetteur.enums.type.radiateur:
-		case chauffage.emetteur.enums.type.radiateur_monotube:
-		case chauffage.emetteur.enums.type.radiateur_bitube:
+		case TypeEmetteur.radiateur:
+		case TypeEmetteur.radiateur_monotube:
+		case TypeEmetteur.radiateur_bitube:
 			return {
 				...base,
 				type,
 				robinet_thermostatique: mapRobinetThermostatique(value),
 			};
 
-		case chauffage.emetteur.enums.type.plancher_chauffant:
-		case chauffage.emetteur.enums.type.plafond_chauffant:
-		case chauffage.emetteur.enums.type.autres:
+		case TypeEmetteur.plancher_chauffant:
+		case TypeEmetteur.plafond_chauffant:
+		case TypeEmetteur.autres:
 			return { ...base, type };
 	}
 };
 
-const mapType = (
-	value: SupportTypeEmetteur,
-): chauffage.emetteur.TypeEmetteur => {
+const mapType = (value: SupportTypeEmetteur): TypeEmetteur => {
 	switch (value) {
 		case "11":
 		case "12":
 		case "13":
 		case "14":
 		case "43":
-			return chauffage.emetteur.enums.type.plancher_chauffant;
+			return TypeEmetteur.plancher_chauffant;
 		case "15":
 		case "16":
 		case "17":
 		case "18":
 		case "44":
-			return chauffage.emetteur.enums.type.plafond_chauffant;
+			return TypeEmetteur.plafond_chauffant;
 		case "24":
 		case "25":
 		case "26":
@@ -180,7 +207,7 @@ const mapType = (
 		case "29":
 		case "30":
 		case "31":
-			return chauffage.emetteur.enums.type.radiateur_monotube;
+			return TypeEmetteur.radiateur_monotube;
 		case "32":
 		case "33":
 		case "34":
@@ -189,29 +216,29 @@ const mapType = (
 		case "37":
 		case "38":
 		case "39":
-			return chauffage.emetteur.enums.type.radiateur_bitube;
+			return TypeEmetteur.radiateur_bitube;
 		case "41":
-			return chauffage.emetteur.enums.type.autres;
+			return TypeEmetteur.autres;
 		case "45":
-			return chauffage.emetteur.enums.type.radiateur;
+			return TypeEmetteur.radiateur;
 		case "46":
 		case "47":
 		case "48":
 		case "49":
-			return chauffage.emetteur.enums.type.autres;
+			return TypeEmetteur.autres;
 	}
 };
 
 const mapTemperatureDistribution = (
 	value: EmetteurChauffage,
-): chauffage.emetteur.TemperatureDistribution | null => {
+): TemperatureDistribution | null => {
 	switch (value.donnee_entree.enum_temp_distribution_ch_id) {
 		case "2":
-			return chauffage.emetteur.enums.temperatureDistribution.basse;
+			return TemperatureDistribution.basse;
 		case "3":
-			return chauffage.emetteur.enums.temperatureDistribution.moyenne;
+			return TemperatureDistribution.moyenne;
 		case "4":
-			return chauffage.emetteur.enums.temperatureDistribution.haute;
+			return TemperatureDistribution.haute;
 	}
 
 	switch (value.donnee_entree.enum_type_emission_distribution_id) {
@@ -227,7 +254,7 @@ const mapTemperatureDistribution = (
 		case "35":
 		case "37":
 		case "39":
-			return chauffage.emetteur.enums.temperatureDistribution.moyenne;
+			return TemperatureDistribution.moyenne;
 		case "11":
 		case "13":
 		case "15":
@@ -240,7 +267,7 @@ const mapTemperatureDistribution = (
 		case "34":
 		case "36":
 		case "38":
-			return chauffage.emetteur.enums.temperatureDistribution.haute;
+			return TemperatureDistribution.haute;
 		default:
 			return null;
 	}

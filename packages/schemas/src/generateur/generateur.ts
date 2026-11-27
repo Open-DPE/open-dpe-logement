@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { parseSchema } from "../utils.js";
 import { type Context, checkAnnee } from "../parser.js";
 
 import {
@@ -175,3 +176,10 @@ export const parseGenerateur = (
 	});
 	return val;
 };
+
+/**
+ * Valide un générateur, sans les règles qui dépendent du reste du diagnostic.
+ * @throws {ValidationError}
+ */
+export const parseGenerateurDto = (val: unknown): GenerateurDto =>
+	parseSchema(val, GenerateurDto);

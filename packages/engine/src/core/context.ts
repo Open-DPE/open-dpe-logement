@@ -1,72 +1,80 @@
 import type { diagnostic } from "@open-dpe-logement/schemas";
 import { Scenario } from "@open-dpe-logement/schemas/common";
-import {
-	type Context,
-	type RuleDef,
-	type Scope,
-	isPrivateRuleDef,
-} from "../context.js";
+import { type Context } from "../context.js";
+import { type RuleDef, type Scope, isPrivateRuleDef } from "../rules/rule.js";
 import { registry } from "../rules/index.js";
 import { Cache, cacheKey } from "./cache.js";
 
-type Props = {
-	situation: diagnostic.Diagnostic;
-	scenario?: Scenario;
-};
-
-type AnyRule = (ctx: Context, scope: unknown) => unknown;
-
-/** Contexte d'évaluation enrichi du journal des valeurs calculées. */
-export interface EngineContext extends Context {
-	/** Valeurs calculées, indexées par `règle` ou `règle [scope]`. */
-	log(): ReadonlyMap<string, unknown>;
-}
+type AnyFormule = (ctx: Context, scope: unknown) => unknown;
+type AnyCondition = (ctx: Context, scope: unknown) => boolean;
 
 /**
  * Contexte d'évaluation d'une situation : chaque règle du registre est
- * évaluée à la demande (`get`), une seule fois par couple (règle, scope).
+ * évaluée à la demande (`evalue`), une seule fois par couple (règle, scope).
  */
-export function createContext(props: Props): EngineContext {
+export function createContext(
+	situation: diagnostic.Diagnostic,
+	scenario: Scenario = Scenario.conventionnel,
+): Context {
 	const cache = new Cache();
 	// Pile des règles en cours d'évaluation, pour la détection de cycles.
 	const pending: string[] = [];
 
-	const context: EngineContext = {
+	const definition = (rule: string): RuleDef => {
+		const def = registry[rule as keyof typeof registry] as RuleDef | undefined;
+		if (!def) throw new Error(`[Context] Règle inconnue : "${rule}"`);
+		return def;
+	};
+
+	const applicable = (def: RuleDef, scope: unknown): boolean =>
+		!def.condition || (def.condition as AnyCondition)(context, scope);
+
+	const evalue = (rule: string, ...args: unknown[]): never => {
+		const def = definition(rule);
+
+		// Règle privée : fonction pure évaluée à chaque appel, sans clé de
+		// cache (son argument est libre) ni journalisation. Un cycle qui la
+		// traverse est détecté sur la règle publique qui l'appelle.
+		if (isPrivateRuleDef(def)) {
+			return (def.formule as AnyFormule)(context, args[0]) as never;
+		}
+
+		const scope = args[0] as Scope | undefined;
+		const key = cacheKey(rule, scope);
+
+		if (cache.has(key)) return cache.get(key) as never;
+
+		if (pending.includes(key)) {
+			throw new Error(
+				`[Context] Cycle détecté : ${[...pending, key].join(" → ")}`,
+			);
+		}
+
+		// Vérifiée une seule fois : une valeur en cache a passé la condition.
+		if (!applicable(def, scope)) {
+			throw new Error(`[Context] Règle non applicable : "${key}"`);
+		}
+
+		pending.push(key);
+		try {
+			return cache.set(
+				key,
+				(def.formule as AnyFormule)(context, scope),
+			) as never;
+		} finally {
+			pending.pop();
+		}
+	};
+
+	const context: Context = {
 		annee: new Date().getFullYear(),
-		situation: props.situation,
-		scenario: props.scenario ?? Scenario.conventionnel,
+		situation,
+		scenario,
 
-		get(rule, ...args) {
-			const def = registry[rule] as RuleDef | undefined;
-			if (!def) throw new Error(`[Context] Règle inconnue : "${rule}"`);
+		evalue: evalue as Context["evalue"],
 
-			// Règle privée : fonction pure évaluée à chaque appel, sans clé de
-			// cache (son argument est libre) ni journalisation. Un cycle qui la
-			// traverse est détecté sur la règle publique qui l'appelle.
-			if (isPrivateRuleDef(def)) {
-				return (def.evaluate as AnyRule)(context, args[0]) as never;
-			}
-
-			const scope = (args as unknown[])[0] as Scope | undefined;
-			const key = cacheKey(rule, scope);
-
-			if (cache.has(key)) return cache.get(key);
-
-			if (pending.includes(key)) {
-				throw new Error(
-					`[Context] Cycle détecté : ${[...pending, key].join(" → ")}`,
-				);
-			}
-
-			const fn = def.evaluate as AnyRule;
-
-			pending.push(key);
-			try {
-				return cache.set(key, fn(context, scope)) as never;
-			} finally {
-				pending.pop();
-			}
-		},
+		applicable: ((rule: string, scope?: unknown) =>
+			applicable(definition(rule), scope)) as Context["applicable"],
 
 		log() {
 			return cache.all();

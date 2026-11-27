@@ -19,6 +19,8 @@ import {
 	isMasqueProcheParoiLaterale,
 } from "../../src/enveloppe/enveloppe.masque.js";
 import {
+	TypePontThermique,
+	isPontThermiqueAutre,
 	isPontThermiqueBaieMur,
 	isPontThermiquePlancherBasMur,
 	isPontThermiquePlancherHautMur,
@@ -508,19 +510,55 @@ describe("Parois", () => {
 });
 
 describe("Ponts thermiques", () => {
-	it("gardes de type", () => {
+	const enveloppe = () => {
 		const result = tryParse(DIAGNOSTIC);
 		if (!result.success) throw result.error;
-		const [pb, ph, baie, porte, refend, intermediaire] =
-			result.data.enveloppe.ponts_thermiques;
-		expect(isPontThermiquePlancherBasMur(pb!)).toBe(true);
-		expect(isPontThermiquePlancherHautMur(ph!)).toBe(true);
-		expect(isPontThermiqueBaieMur(baie!)).toBe(true);
-		expect(isPontThermiquePorteMur(porte!)).toBe(true);
-		expect(isPontThermiqueRefendMur(refend!)).toBe(true);
-		expect(isPontThermiquePlancherIntermediaireMur(intermediaire!)).toBe(true);
-		expect(refend!.paroi).toBeNull();
-		expect(porte!.paroi).toBe(result.data.enveloppe.portes[0]);
+		return result.data.enveloppe;
+	};
+
+	/** Une garde par variante, dans l'ordre des ponts thermiques de la fixture. */
+	const gardes = [
+		isPontThermiquePlancherBasMur,
+		isPontThermiquePlancherHautMur,
+		isPontThermiqueBaieMur,
+		isPontThermiquePorteMur,
+		isPontThermiqueRefendMur,
+		isPontThermiquePlancherIntermediaireMur,
+		isPontThermiqueAutre,
+	];
+
+	it("la fixture couvre chaque variante", () => {
+		expect(
+			enveloppe()
+				.ponts_thermiques.map(({ type }) => type)
+				.sort(),
+		).toEqual(Object.values(TypePontThermique).sort());
+	});
+
+	it("gardes de type", () => {
+		const ponts = enveloppe().ponts_thermiques;
+		// Une seule garde reconnaît le pont thermique.
+		expect(ponts.map((pont) => gardes.filter((g) => g(pont)))).toEqual(
+			gardes.map((garde) => [garde]),
+		);
+	});
+
+	it("lie le mur et la paroi", () => {
+		const { ponts_thermiques, murs, portes } = enveloppe();
+		const porte = ponts_thermiques.find(isPontThermiquePorteMur);
+		expect(porte?.mur).toBe(murs[1]);
+		expect(porte?.paroi).toBe(portes[0]);
+	});
+
+	it.each([
+		["refend", isPontThermiqueRefendMur],
+		["plancher intermédiaire", isPontThermiquePlancherIntermediaireMur],
+	])("lie le mur seul : %s", (_, garde) => {
+		const { ponts_thermiques, murs } = enveloppe();
+		expect(ponts_thermiques.find((pont) => garde(pont))).toMatchObject({
+			mur: murs[0],
+			paroi: null,
+		});
 	});
 
 	it("rejette une paroi d'un autre type que celui du pont thermique", () => {
@@ -535,6 +573,75 @@ describe("Ponts thermiques", () => {
 	it("rejette un type de pont thermique inconnu", () => {
 		const path = ["enveloppe", "ponts_thermiques", 0];
 		expectStructureIssue(parseWith(path, { type: "mur_mur" }), path);
+	});
+
+	it.each([0, 1, 2, 3, 4, 5])(
+		"accepte un kpt non renseigné si le mur est connu (variante %i)",
+		(index) => {
+			expectValid(
+				parseWith(["enveloppe", "ponts_thermiques", index], { kpt: null }),
+			);
+		},
+	);
+
+	describe("Autre", () => {
+		const AUTRE: Path = ["enveloppe", "ponts_thermiques", 6];
+
+		it("n'est lié ni à un mur ni à une paroi", () => {
+			const pont = enveloppe().ponts_thermiques.find(isPontThermiqueAutre);
+			expect(pont).toEqual(DIAGNOSTIC.enveloppe.ponts_thermiques[6]);
+			expect(pont).not.toHaveProperty("mur");
+			expect(pont).not.toHaveProperty("paroi");
+		});
+
+		it("accepte un diagnostic dont aucun pont thermique n'est lié", () => {
+			expectValid(
+				parseWith(["enveloppe"], {
+					ponts_thermiques: [DIAGNOSTIC.enveloppe.ponts_thermiques[6]],
+				}),
+			);
+		});
+
+		it.each([true, false])("accepte pont_thermique_partiel %s", (partiel) => {
+			expectValid(parseWith(AUTRE, { pont_thermique_partiel: partiel }));
+		});
+
+		it("ignore une référence de mur ou de paroi", () => {
+			const result = parseWith(AUTRE, {
+				reference_mur: "inconnue",
+				reference_paroi: "inconnue",
+			});
+			expectValid(result);
+			if (!result.success) throw result.error;
+			const pont = result.data.enveloppe.ponts_thermiques[6];
+			expect(pont).not.toHaveProperty("reference_mur");
+			expect(pont).not.toHaveProperty("reference_paroi");
+		});
+
+		// Sans paroi liée, aucune valeur forfaitaire ne peut être déterminée.
+		it.each([
+			["non renseigné", null],
+			["absent", undefined],
+			["nul", 0],
+			["négatif", -0.1],
+		])("rejette un kpt %s", (_, kpt) => {
+			expectStructureIssue(parseWith(AUTRE, { kpt }), [...AUTRE, "kpt"]);
+		});
+
+		it("rejette un pont_thermique_partiel absent", () => {
+			expectStructureIssue(
+				parseWith(AUTRE, { pont_thermique_partiel: undefined }),
+				[...AUTRE, "pont_thermique_partiel"],
+			);
+		});
+
+		it("rejette une référence déjà utilisée par un autre pont thermique", () => {
+			expectIssue(
+				parseWith(AUTRE, { reference: "pt-refend" }),
+				[...AUTRE, "reference"],
+				MESSAGES.reference_dupliquee,
+			);
+		});
 	});
 });
 

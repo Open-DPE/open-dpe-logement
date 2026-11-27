@@ -1,5 +1,5 @@
 import * as z from "zod";
-import type { EnumValues } from "../utils.js";
+import { type EnumValues, parseSchema } from "../utils.js";
 import { reference, description } from "../common/common.js";
 
 export const Typologie = {
@@ -41,3 +41,10 @@ export const AppartementDto = z
 
 export type AppartementDto = z.infer<typeof AppartementDto>;
 export type Appartement = AppartementDto;
+
+/**
+ * Valide un appartement visité.
+ * @throws {ValidationError}
+ */
+export const parseAppartementDto = (val: unknown): AppartementDto =>
+	parseSchema(val, AppartementDto);

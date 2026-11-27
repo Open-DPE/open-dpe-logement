@@ -1,5 +1,3 @@
-import { chauffage } from "@open-dpe-logement/schemas";
-
 import type {
 	Context,
 	GenerateurChauffage,
@@ -9,14 +7,19 @@ import type {
 
 import { createReference } from "../utils.js";
 import { mapRobinetThermostatique } from "./chauffage.emetteur.js";
-import * as systeme from "./chauffage.systeme.js";
+import { mapTypeDistributionEmetteur } from "./chauffage.distribution.js";
+import { mapSysteme } from "./chauffage.systeme.js";
+
+import {
+	type InstallationDto,
+	TypeProgrammation,
+	TypeRegulation,
+	UsageSolaire,
+} from "@open-dpe-logement/schemas/chauffage/installation";
 
 type Input = { value: InstallationChauffage; ctx: Context };
 
-type Intermittence = Pick<
-	chauffage.installation.InstallationSchema,
-	"regulation" | "programmation"
->;
+type Intermittence = Pick<InstallationDto, "regulation" | "programmation">;
 
 /** Émetteurs ADEME partageant la même intermittence. */
 type Groupe = { intermittence: Intermittence; emetteurs: EmetteurChauffage[] };
@@ -26,10 +29,7 @@ type Groupe = { intermittence: Intermittence; emetteurs: EmetteurChauffage[] };
  * d'intermittences distinctes parmi ses émetteurs, l'appoint électrique de la
  * salle de bain étant traité séparément.
  */
-export const mapInstallations = ({
-	value,
-	ctx,
-}: Input): chauffage.installation.InstallationSchema[] => {
+export const mapInstallations = ({ value, ctx }: Input): InstallationDto[] => {
 	const surfaceSdb = mapSurfaceSdb({ value, ctx });
 
 	const installations = mapGroupes({
@@ -66,7 +66,7 @@ type GroupesInput = Input & {
 	description: string;
 	/** Surface à répartir entre les groupes. */
 	surface: number;
-	solaire_thermique: chauffage.installation.SolaireThermiqueSchema | null;
+	solaire_thermique: InstallationDto["solaire_thermique"] | null;
 	emetteurs: EmetteurChauffage[];
 	generateurs: GenerateurChauffage[];
 };
@@ -93,7 +93,7 @@ const mapGroupes = ({
 	solaire_thermique,
 	emetteurs,
 	generateurs,
-}: GroupesInput): chauffage.installation.InstallationSchema[] => {
+}: GroupesInput): InstallationDto[] => {
 	const groupes = groupEmetteurs(emetteurs);
 	const surfaces = mapSurfaces(groupes, surface);
 
@@ -111,7 +111,7 @@ const mapGroupes = ({
 					isGenerateurDuGroupe(generateur, groupe, index, groupes),
 				)
 				.map((item) =>
-					systeme.mapSysteme({
+					mapSysteme({
 						value: item,
 						ctx: {
 							...ctx,
@@ -150,8 +150,8 @@ const groupEmetteurs = (emetteurs: EmetteurChauffage[]): Groupe[] => {
 		return [
 			{
 				intermittence: {
-					regulation: chauffage.installation.enums.typeRegulation.absent,
-					programmation: chauffage.installation.enums.typeProgrammation.absent,
+					regulation: TypeRegulation.absent,
+					programmation: TypeProgrammation.absent,
 				},
 				emetteurs: [],
 			},
@@ -224,40 +224,38 @@ const isGenerateurDuGroupe = (
  *
  * @see {mapRegulationPieceParPiece}
  */
-export const mapIntermittence = (value: EmetteurChauffage): Intermittence => {
-	const { typeRegulation, typeProgrammation } = chauffage.installation.enums;
-
+const mapIntermittence = (value: EmetteurChauffage): Intermittence => {
 	switch (value.donnee_entree.enum_equipement_intermittence_id) {
 		case "1":
 			return {
 				regulation: mapRegulationPieceParPiece(value),
-				programmation: typeProgrammation.absent,
+				programmation: TypeProgrammation.absent,
 			};
 		case "2":
 			return {
 				regulation: mapRegulationPieceParPiece(value),
-				programmation: typeProgrammation.central_sans_minimum_temperature,
+				programmation: TypeProgrammation.central_sans_minimum_temperature,
 			};
 		case "3":
 		case "6":
 			return {
 				regulation: mapRegulationPieceParPiece(value),
-				programmation: typeProgrammation.central_avec_minimum_temperature,
+				programmation: TypeProgrammation.central_avec_minimum_temperature,
 			};
 		case "4":
 			return {
-				regulation: typeRegulation.sans_detection_presence,
-				programmation: typeProgrammation.absent,
+				regulation: TypeRegulation.sans_detection_presence,
+				programmation: TypeProgrammation.absent,
 			};
 		case "5":
 			return {
-				regulation: typeRegulation.avec_detection_presence,
-				programmation: typeProgrammation.absent,
+				regulation: TypeRegulation.avec_detection_presence,
+				programmation: TypeProgrammation.absent,
 			};
 		case "7":
 			return {
-				regulation: typeRegulation.avec_detection_presence,
-				programmation: typeProgrammation.central_avec_minimum_temperature,
+				regulation: TypeRegulation.avec_detection_presence,
+				programmation: TypeProgrammation.central_avec_minimum_temperature,
 			};
 	}
 };
@@ -276,14 +274,12 @@ export const mapIntermittence = (value: EmetteurChauffage): Intermittence => {
  */
 const mapRegulationPieceParPiece = (
 	value: EmetteurChauffage,
-): chauffage.installation.TypeRegulation => {
-	const { typeRegulation } = chauffage.installation.enums;
+): TypeRegulation => {
 	if (value.donnee_entree.enum_type_regulation_id !== "2")
-		return typeRegulation.absent;
-	if (systeme.mapTypeDistributionEmetteur(value) === null)
-		return typeRegulation.absent;
-	if (mapRobinetThermostatique(value)) return typeRegulation.absent;
-	return typeRegulation.sans_detection_presence;
+		return TypeRegulation.absent;
+	if (mapTypeDistributionEmetteur(value) === null) return TypeRegulation.absent;
+	if (mapRobinetThermostatique(value)) return TypeRegulation.absent;
+	return TypeRegulation.sans_detection_presence;
 };
 
 const mapSurfaceSdb = ({ value, ctx }: Input): number => {
@@ -307,12 +303,12 @@ const mapComptageIndividuel = (emetteurs: EmetteurChauffage[]): boolean =>
 
 const mapSolaireThermique = (
 	val: InstallationChauffage,
-): chauffage.installation.SolaireThermiqueSchema | null => {
+): InstallationDto["solaire_thermique"] => {
 	switch (val.donnee_entree.enum_cfg_installation_ch_id) {
 		case "2":
 		case "7":
 			return {
-				usage: chauffage.installation.enums.usageSolaire.chauffage,
+				usage: UsageSolaire.chauffage,
 				annee_installation: null,
 				fch: val.donnee_entree.fch_saisi || null,
 			};

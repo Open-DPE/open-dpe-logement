@@ -1,15 +1,13 @@
 import { loadFixtures } from "@open-dpe-logement/ademe-fixtures";
 import { parseXML } from "@open-dpe-logement/ademe-parser";
-import { type dpe, parse } from "@open-dpe-logement/ademe-models";
-import type { diagnostic } from "@open-dpe-logement/schemas";
+import { dpe } from "@open-dpe-logement/ademe-schemas";
+import type { DiagnosticDto } from "@open-dpe-logement/schemas";
 import { describe, expect, it } from "vitest";
-import { PackageError, map } from "../src/index.js";
+import { createContext, mapDiagnostic } from "../src/index.js";
 
 /**
  * Intermittence et découpage des installations de chauffage, vérifiés sur
- * des fixtures réelles représentatives. La donnée mappée est testée avant
- * validation : certaines fixtures sont rejetées pour des motifs étrangers au
- * chauffage (`EXPECTED_INVALID`, versions à références optionnelles).
+ * des fixtures réelles représentatives.
  */
 
 const fixtures = new Map(
@@ -17,22 +15,15 @@ const fixtures = new Map(
 );
 
 /** Diagnostic mappé (non nécessairement valide) de la fixture `numero`. */
-function mapFixture(numero: string): diagnostic.DiagnosticSchema {
+function mapFixture(numero: string): DiagnosticDto {
 	const xml = fixtures.get(numero);
 	if (!xml) throw new Error(`Fixture introuvable : ${numero}`);
-	const parsed = parseXML(xml);
-	if (!parsed.success) throw parsed.error;
-	const data = parse("dpe", parsed.data);
-	if (!data.success) throw data.error;
-	const result = map({ type: "dpe", data: data.data as dpe.DPE });
-	if (result.success) return result.data;
-	if (result.error instanceof PackageError && result.error.data)
-		return result.error.data;
-	throw result.error;
+	const data = dpe.parseDPE(parseXML(xml));
+	return mapDiagnostic(createContext({ ...data, type: "dpe" }));
 }
 
 /** Résumé des installations : référence, surface et intermittence. */
-const installations = (value: diagnostic.DiagnosticSchema) =>
+const installations = (value: DiagnosticDto) =>
 	value.chauffage.installations.map(
 		({ reference, surface, regulation, programmation }) => ({
 			reference,

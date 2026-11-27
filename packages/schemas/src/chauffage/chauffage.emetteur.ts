@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { type Context, checkAnnee } from "../parser.js";
-import type { EnumValues } from "../utils.js";
+import { type EnumValues, parseSchema } from "../utils.js";
 import { reference, description, annee } from "../common/common.js";
 
 export const TypeEmetteur = {
@@ -147,3 +147,10 @@ export const parseEmetteur = (val: EmetteurDto, ctx: Context): Emetteur => {
 	});
 	return val;
 };
+
+/**
+ * Valide un émetteur, sans les règles qui dépendent du reste du diagnostic.
+ * @throws {ValidationError}
+ */
+export const parseEmetteurDto = (val: unknown): EmetteurDto =>
+	parseSchema(val, EmetteurDto);

@@ -1,11 +1,13 @@
+export type FetchXMLOptions = {
+	client_id: string;
+	client_secret: string;
+	timeoutMs?: number;
+};
+
 export type FetchXMLRequest = {
 	type: "dpe" | "audit";
 	id: string;
-	options: {
-		client_id: string;
-		client_secret: string;
-		timeoutMs?: number;
-	};
+	options: FetchXMLOptions;
 };
 
 type FetchXMLErrorResponse = {

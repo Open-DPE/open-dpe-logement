@@ -6,38 +6,13 @@ import { totalise, mergeParMois } from "../../mecanisms/index.js";
 import type { Totalise, ParMois, ParUsageElectricite } from "../../types.js";
 import tables from "../../tables/index.js";
 
-const production = defineRule({
-	titre: "Données calculées de la production d'électricité",
-	evaluate: ({
-		get,
-	}: Context): {
-		epv: ParMois<number>;
-		ppv: Totalise<ParMois<number>>;
-		tap: number;
-		tcv: number;
-		tapl: number;
-		taplp: Totalise<ParUsageElectricite<number>>;
-		celec: Totalise<ParUsageElectricite<number>>;
-		celec_ac: Totalise<ParUsageElectricite<number>>;
-	} => ({
-		epv: get("production . epv"),
-		ppv: get("production . ppv"),
-		tap: get("production . tap"),
-		tcv: get("production . tcv"),
-		tapl: get("production . tapl"),
-		taplp: get("production . taplp"),
-		celec: get("production . celec"),
-		celec_ac: get("production . celec ac"),
-	}),
-});
-
 const epv = defineRule({
 	titre: "Ensoleillement",
 	unite: "kWh/m²",
 	source: { texte: "3CL-DPE 2021", sections: ["§16.2"] },
-	evaluate: ({ get }: Context): ParMois<number> =>
+	formule: ({ evalue }: Context): ParMois<number> =>
 		tables["production . epv"].get({
-			zone_climatique: get("climat . zone climatique"),
+			zone_climatique: evalue("climat . zone climatique"),
 		}),
 });
 
@@ -45,11 +20,11 @@ const ppv = defineRule({
 	titre: "Production d'électricité photovoltaïque",
 	unite: "kWh",
 	source: { texte: "3CL-DPE 2021", sections: ["§16.2"] },
-	evaluate: ({ get, situation }: Context): Totalise<ParMois<number>> =>
+	formule: ({ evalue, situation }: Context): Totalise<ParMois<number>> =>
 		totalise(
 			mergeParMois(
 				...situation.production.panneaux_photovoltaiques.map((item) =>
-					get("production . panneau photovoltaique . ppv", item),
+					evalue("production . panneau photovoltaique . ppv", item),
 				),
 			),
 		),
@@ -58,9 +33,9 @@ const ppv = defineRule({
 const tap = defineRule({
 	titre: "Taux d'auto-production",
 	source: { texte: "3CL-DPE 2021", sections: ["§16.2"] },
-	evaluate: ({ get }: Context): number => {
-		const tcv = get("production . tcv");
-		const tapl = get("production . tapl");
+	formule: ({ evalue }: Context): number => {
+		const tcv = evalue("production . tcv");
+		const tapl = evalue("production . tapl");
 		return 1 / (1 / tcv + 1 / tapl);
 	},
 });
@@ -68,9 +43,9 @@ const tap = defineRule({
 const tcv = defineRule({
 	titre: "Taux de couverture photovoltaïque",
 	source: { texte: "3CL-DPE 2021", sections: ["§16.2"] },
-	evaluate: ({ get }: Context): number => {
-		const ppv = get("production . ppv").total;
-		const celec = get("production . celec").total;
+	formule: ({ evalue }: Context): number => {
+		const ppv = evalue("production . ppv").total;
+		const celec = evalue("production . celec").total;
 		return ppv / celec;
 	},
 });
@@ -78,9 +53,9 @@ const tcv = defineRule({
 const tapl = defineRule({
 	titre: "Coefficient de calage",
 	source: { texte: "3CL-DPE 2021", sections: ["§16.2"] },
-	evaluate: ({ get }: Context): number => {
-		const celec = get("production . celec").total;
-		const taplp = get("production . taplp").total;
+	formule: ({ evalue }: Context): number => {
+		const celec = evalue("production . celec").total;
+		const taplp = evalue("production . taplp").total;
 		return taplp / celec;
 	},
 });
@@ -89,8 +64,8 @@ const taplp = defineRule({
 	titre: "Autoproduction partielle pondérée par usage",
 	unite: "kWh/an",
 	source: { texte: "3CL-DPE 2021", sections: ["§16.2"] },
-	evaluate: ({ get }: Context): Totalise<ParUsageElectricite<number>> => {
-		const celec = get("production . celec");
+	formule: ({ evalue }: Context): Totalise<ParUsageElectricite<number>> => {
+		const celec = evalue("production . celec");
 		return totalise(createParUsageElectricite((u) => TAPLP[u] * celec[u]));
 	},
 });
@@ -99,24 +74,25 @@ const celec = defineRule({
 	titre: "Consommations d'électricité par usage",
 	unite: "kWh/an",
 	source: { texte: "3CL-DPE 2021", sections: ["§16.2"] },
-	evaluate: ({
-		get,
+	formule: ({
+		evalue,
 		situation,
 	}: Context): Totalise<ParUsageElectricite<number>> => {
 		const parUsage = {
-			chauffage: get("chauffage . cch . elec") + get("chauffage . caux . gen"),
-			ecs: get("ecs . cecs . elec") + get("ecs . caux . gen"),
-			refroidissement: get("refroidissement . cfr . elec"),
-			eclairage: get("eclairage . cecl"),
-			auxiliaires_ventilation: get("ventilation . caux"),
+			chauffage:
+				evalue("chauffage . cch . elec") + evalue("chauffage . caux . gen"),
+			ecs: evalue("ecs . cecs . elec") + evalue("ecs . caux . gen"),
+			refroidissement: evalue("refroidissement . cfr . elec"),
+			eclairage: evalue("eclairage . cecl"),
+			auxiliaires_ventilation: evalue("ventilation . caux"),
 			auxiliaires_distribution:
-				get("chauffage . caux . dist") +
-				get("ecs . caux . dist") +
-				get("refroidissement . caux . dist"),
+				evalue("chauffage . caux . dist") +
+				evalue("ecs . caux . dist") +
+				evalue("refroidissement . caux . dist"),
 			autres:
 				situation.batiment.type === TypeBatiment.maison
-					? 29 * get("diagnostic . sh")
-					: 28.1 * get("diagnostic . sh"),
+					? 29 * evalue("diagnostic . sh")
+					: 28.1 * evalue("diagnostic . sh"),
 		};
 		return {
 			...parUsage,
@@ -129,11 +105,11 @@ const celec_ac = defineRule({
 	titre: "Autoconsommation électrique d'origine photovoltaïque par usage",
 	unite: "kWh/an",
 	source: { texte: "3CL-DPE 2021", sections: ["§16.2"] },
-	evaluate: ({ get }: Context): Totalise<ParUsageElectricite<number>> => {
-		const celec = get("production . celec").total;
-		const tap = get("production . tap");
-		const tapl = get("production . tapl");
-		const taplp = get("production . taplp");
+	formule: ({ evalue }: Context): Totalise<ParUsageElectricite<number>> => {
+		const celec = evalue("production . celec").total;
+		const tap = evalue("production . tap");
+		const tapl = evalue("production . tapl");
+		const taplp = evalue("production . taplp");
 		const total = celec * tap;
 		const parUsage = createParUsageElectricite(
 			(u) => total * (taplp[u] / (tapl * celec)),
@@ -160,7 +136,6 @@ const createParUsageElectricite = <T>(
 	) as ParUsageElectricite<T>;
 
 export default {
-	production,
 	"production . epv": epv,
 	"production . ppv": ppv,
 	"production . tap": tap,

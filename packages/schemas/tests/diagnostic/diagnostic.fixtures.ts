@@ -326,6 +326,14 @@ export const DIAGNOSTIC: DiagnosticDto = {
 				reference_mur: "mur-exterieur",
 				pont_thermique_partiel: true,
 			},
+			{
+				reference: "pt-autre",
+				description: "Liaison de parois non identifiées",
+				type: "autre",
+				longueur: 3,
+				kpt: 0.4,
+				pont_thermique_partiel: false,
+			},
 		],
 	},
 	chauffage: {

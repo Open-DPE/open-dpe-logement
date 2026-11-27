@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { parseSchema } from "../utils.js";
 import { type Context, checkEntityExists } from "../parser.js";
 import { reference, description } from "../common/common.js";
 
@@ -18,7 +19,10 @@ export const SystemeDto = z
 	.meta({ title: "Système" });
 
 export type SystemeDto = z.infer<typeof SystemeDto>;
-export type Systeme = SystemeDto & { generateur: GenerateurRefroidissement };
+
+export type Systeme<
+	G extends GenerateurRefroidissement = GenerateurRefroidissement,
+> = SystemeDto & { generateur: G };
 
 /**
  * @assert référence du générateur pointe vers un générateur existant
@@ -47,3 +51,10 @@ export const parseSysteme = (val: SystemeDto, ctx: Context): Systeme => {
 
 	return { ...val, generateur };
 };
+
+/**
+ * Valide un système de refroidissement, sans les règles qui dépendent du reste du diagnostic.
+ * @throws {ValidationError}
+ */
+export const parseSystemeDto = (val: unknown): SystemeDto =>
+	parseSchema(val, SystemeDto);

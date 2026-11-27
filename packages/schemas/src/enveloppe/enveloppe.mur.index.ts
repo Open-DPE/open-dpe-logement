@@ -7,4 +7,5 @@ export {
 	type Composant,
 	type MurDto,
 	type Mur,
+	parseMurDto,
 } from "./enveloppe.mur.js";

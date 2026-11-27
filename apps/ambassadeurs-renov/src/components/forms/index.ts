@@ -1,4 +1,5 @@
 export { AdresseAutocomplete } from "./adresse-autocomplete";
-export { GestesForm } from "./gestes-form";
+export { GestesSelect } from "./gestes-select";
+export { ImportSimulationForm } from "./import-simulation-form";
 export { RechercheDpeForm } from "./recherche-dpe-form";
 export { ScenarioForm } from "./scenario-form";

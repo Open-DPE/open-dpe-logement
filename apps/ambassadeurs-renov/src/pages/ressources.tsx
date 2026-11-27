@@ -54,7 +54,7 @@ export function Ressources() {
             </Button>
           ))}
           {selectedTags.length > 0 && (
-            <Button variant="outline" size="sm" onClick={() => setSelectedTags([])}>
+            <Button variant="outline" size="sm" onClick={() => setSelectedTags([])} aria-label="Effacer les filtres">
               ×
             </Button>
           )}
@@ -69,7 +69,7 @@ export function Ressources() {
                   <ItemDescription>{r.description}</ItemDescription>
                 </ItemContent>
                 <ItemActions>
-                  <a href={r.url} target="_blank" rel="noopener noreferrer">
+                  <a href={r.url} target="_blank" rel="noopener noreferrer" aria-label={`Ouvrir « ${r.titre} » (nouvel onglet)`}>
                     <ChevronRightIcon />
                   </a>
                 </ItemActions>

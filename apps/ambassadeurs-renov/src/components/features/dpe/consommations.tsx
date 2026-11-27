@@ -1,36 +1,52 @@
-import * as models from "@open-dpe-logement/models";
+import { type Context, common } from "@open-dpe-logement/client";
 import { useState } from "react";
-import { Content } from "@/components/content";
 import { IconEnergie, IconUsage, Enum } from "@/components/web-components";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Switch } from "@/components/ui/switch"
-import { Label } from "@/components/ui/label"
+import { Card, CardContent } from "@/components/ui/card"
+import { DpeCardHeader } from "./dpe-card-header"
+import { UniteSwitch } from "./unite-switch";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Legende } from "./legende";
 
-interface Props {
-  data: models.diagnostic.DiagnosticWithData;
-}
+interface Props { engine: Context; }
 
-export function Consommations({ data }: Props) {
-  const [showPercent, setShowPercent] = useState(false);
+export function Consommations({ engine }: Props) {
+  const { evalue } = engine;
+  const [showPercent, setShowPercent] = useState(true);
 
-  const consommations = data.data.consommations;
-  const total = models.common.reduceConsommations(consommations);
-  const parEnergie = models.common.reduceConsommationsParEnergie(consommations);
-  const parUsage = models.common.reduceConsommationsParUsage(consommations);
-  const tableParEnergie = Array.from(Object.entries(parEnergie)).map(([energie, consommation]) => ({
-    key: energie,
-    cef: consommation.cef,
-    cep: consommation.cep,
-    eges: consommation.eges,
-  }));
-  const tableParUsage = Array.from(Object.entries(parUsage)).map(([usage, consommation]) => ({
-    key: usage,
-    cef: consommation.cef,
-    cep: consommation.cep,
-    eges: consommation.eges,
-  }));
+  // Performances par usage, puis par énergie au sein de chaque usage
+  const cef = evalue("diagnostic . cef");
+  const cep = evalue("diagnostic . cep");
+  const eges = evalue("diagnostic . eges");
+
+  const total = { cef: cef.total, cep: cep.total, eges: eges.total };
+  const usages = Object.values(common.Usage);
+  const energies = Object.values(common.Energie);
+
+  // Somme d'une énergie sur l'ensemble des usages
+  const sommeEnergie = (performance: typeof cef, energie: common.Energie) =>
+    usages.reduce((acc, usage) => acc + (performance[usage]?.[energie] ?? 0), 0);
+
+  // Lignes nulles masquées : énergie ou usage absent du logement
+  const nonNulle = (item: { cef: number; cep: number; eges: number }) =>
+    item.cef !== 0 || item.cep !== 0 || item.eges !== 0;
+
+  const tableParEnergie = energies
+    .map((energie) => ({
+      key: energie,
+      cef: sommeEnergie(cef, energie),
+      cep: sommeEnergie(cep, energie),
+      eges: sommeEnergie(eges, energie),
+    }))
+    .filter(nonNulle);
+
+  const tableParUsage = usages
+    .map((usage) => ({
+      key: usage,
+      cef: cef[usage]?.total ?? 0,
+      cep: cep[usage]?.total ?? 0,
+      eges: eges[usage]?.total ?? 0,
+    }))
+    .filter(nonNulle);
 
   const formatValue = (value: number, total: number) => {
     if (showPercent) {
@@ -41,24 +57,10 @@ export function Consommations({ data }: Props) {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="text-md text-center relative">
-          Consommations
-          <div className="absolute -top-2 right-0">
-            <Content slug="consommations" />
-          </div>
-        </CardTitle>
-      </CardHeader>
+      <DpeCardHeader title="Consommations" slug="consommations" engine={engine} />
 
       <CardContent>
-        <div className="flex items-center justify-end gap-2 my-4">
-          <Switch
-            id="toggle-unit"
-            checked={showPercent}
-            onCheckedChange={setShowPercent}
-          />
-          <Label htmlFor="toggle-unit">Pourcentage</Label>
-        </div>
+        <UniteSwitch unite="kWh" checked={showPercent} onCheckedChange={setShowPercent} />
 
         <ScrollArea>
           <table className="table text-center">

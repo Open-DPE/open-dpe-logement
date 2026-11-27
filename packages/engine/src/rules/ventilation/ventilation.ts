@@ -4,55 +4,14 @@ import { defineRule } from "../rule.js";
 import { mergePerformances } from "../../mecanisms/index.js";
 import type { Performance } from "../../types.js";
 
-const ventilation = defineRule({
-	titre: "Données de ventilation calculées",
-	evaluate: ({
-		get,
-	}: Context): {
-		cef: Performance;
-		cep: Performance;
-		eges: Performance;
-		caux: number;
-		dr: number;
-		hvent: number;
-		hperm: number;
-		qvinf: number;
-		n50: number;
-		q4pa: number;
-		q4pa_env: number;
-		q4pa_conv: number;
-		smea_conv: number;
-		qvarep_conv: number;
-		qvasouf_conv: number;
-		presence_joints: boolean;
-	} => ({
-		cef: get("ventilation . cef"),
-		cep: get("ventilation . cep"),
-		eges: get("ventilation . eges"),
-		caux: get("ventilation . caux"),
-		dr: get("ventilation . dr"),
-		hvent: get("ventilation . hvent"),
-		hperm: get("ventilation . hperm"),
-		qvinf: get("ventilation . qvinf"),
-		n50: get("ventilation . n50"),
-		q4pa: get("ventilation . q4pa"),
-		q4pa_env: get("ventilation . q4pa env"),
-		q4pa_conv: get("ventilation . q4pa conv"),
-		smea_conv: get("ventilation . smea conv"),
-		qvarep_conv: get("ventilation . qvarep conv"),
-		qvasouf_conv: get("ventilation . qvasouf conv"),
-		presence_joints: get("ventilation . presence joints"),
-	}),
-});
-
 const cef = defineRule({
 	titre: "Consommations d'énergie finale",
 	unite: "kWh/an",
 	source: { texte: "Arrêté du 31 mars 2021", sections: ["Article 4"] },
-	evaluate: ({ get, situation }: Context): Performance =>
+	formule: ({ evalue, situation }: Context): Performance =>
 		mergePerformances(
 			...situation.ventilation.installations.map((item) =>
-				get("ventilation . installation . cef", item),
+				evalue("ventilation . installation . cef", item),
 			),
 		),
 });
@@ -61,10 +20,10 @@ const cep = defineRule({
 	titre: "Consommations d'énergie primaire",
 	unite: "kWh/an",
 	source: { texte: "Arrêté du 31 mars 2021", sections: ["Article 4"] },
-	evaluate: ({ get, situation }: Context): Performance =>
+	formule: ({ evalue, situation }: Context): Performance =>
 		mergePerformances(
 			...situation.ventilation.installations.map((item) =>
-				get("ventilation . installation . cep", item),
+				evalue("ventilation . installation . cep", item),
 			),
 		),
 });
@@ -73,10 +32,10 @@ const eges = defineRule({
 	titre: "Émissions de gaz à effet de serre",
 	unite: "kgCO2e/an",
 	source: { texte: "Arrêté du 31 mars 2021", sections: ["Article 4"] },
-	evaluate: ({ get, situation }: Context): Performance =>
+	formule: ({ evalue, situation }: Context): Performance =>
 		mergePerformances(
 			...situation.ventilation.installations.map((item) =>
-				get("ventilation . installation . eges", item),
+				evalue("ventilation . installation . eges", item),
 			),
 		),
 });
@@ -85,9 +44,9 @@ const caux = defineRule({
 	titre: "Consommation des auxiliaires de ventilation",
 	unite: "kWh/an",
 	source: { texte: "3CL-DPE 2021", sections: ["§5"] },
-	evaluate: ({ get, situation }: Context): number =>
+	formule: ({ evalue, situation }: Context): number =>
 		situation.ventilation.installations.reduce(
-			(acc, i) => acc + get("ventilation . installation . caux", i),
+			(acc, i) => acc + evalue("ventilation . installation . caux", i),
 			0,
 		),
 });
@@ -96,17 +55,17 @@ const dr = defineRule({
 	titre: "Déperditions thermiques par renouvellement d'air",
 	unite: "W/K",
 	source: { texte: "3CL-DPE 2021", sections: ["§4"] },
-	evaluate: ({ get }: Context): number =>
-		get("ventilation . hperm") + get("ventilation . hvent"),
+	formule: ({ evalue }: Context): number =>
+		evalue("ventilation . hperm") + evalue("ventilation . hvent"),
 });
 
 const hvent = defineRule({
 	titre: "Déperditions thermiques dues aux systèmes de ventilation",
 	unite: "W/K",
 	source: { texte: "3CL-DPE 2021", sections: ["§4"] },
-	evaluate: ({ get }: Context): number => {
-		const sh = get("diagnostic . sh");
-		const qvarep_conv = get("ventilation . qvarep conv");
+	formule: ({ evalue }: Context): number => {
+		const sh = evalue("diagnostic . sh");
+		const qvarep_conv = evalue("ventilation . qvarep conv");
 		return 0.34 * sh * qvarep_conv;
 	},
 });
@@ -115,8 +74,8 @@ const hperm = defineRule({
 	titre: "Déperditions thermiques par renouvellement d'air due au vent",
 	unite: "W/K",
 	source: { texte: "3CL-DPE 2021", sections: ["§4"] },
-	evaluate: ({ get }: Context): number => {
-		const qvinf = get("ventilation . qvinf");
+	formule: ({ evalue }: Context): number => {
+		const qvinf = evalue("ventilation . qvinf");
 		return 0.34 * qvinf;
 	},
 });
@@ -125,17 +84,17 @@ const qvinf = defineRule({
 	titre: "Débit d'air dû aux infiltrations liées au vent",
 	unite: "m³/h",
 	source: { texte: "3CL-DPE 2021", sections: ["§4"] },
-	evaluate: ({ get, situation }: Context): number => {
-		const sh = get("diagnostic . sh");
-		const hsp = get("diagnostic . hsp");
-		const qvarep_conv = get("ventilation . qvarep conv");
-		const qvasouf_conv = get("ventilation . qvasouf conv");
-		const n50 = get("ventilation . n50");
+	formule: ({ evalue, situation }: Context): number => {
+		const sh = evalue("diagnostic . sh");
+		const hsp = evalue("diagnostic . hsp");
+		const qvarep_conv = evalue("ventilation . qvarep conv");
+		const qvasouf_conv = evalue("ventilation . qvasouf conv");
+		const n50 = evalue("ventilation . n50");
 		const { exposition_multiple } = situation.enveloppe;
 		const e = exposition_multiple ? 0.07 : 0.02;
 		const f = exposition_multiple ? 15 : 20;
 		return (
-			(hsp * sh * e) /
+			(hsp * sh * n50 * e) /
 			(1 + (f / e) * ((qvasouf_conv - qvarep_conv) / (hsp * n50)) ** 2)
 		);
 	},
@@ -145,10 +104,10 @@ const n50 = defineRule({
 	titre: "Renouvellement d'air sous 50 Pascals",
 	unite: "h⁻¹",
 	source: { texte: "3CL-DPE 2021", sections: ["§4"] },
-	evaluate: ({ get }: Context): number => {
-		const sh = get("diagnostic . sh");
-		const hsp = get("diagnostic . hsp");
-		const q4pa = get("ventilation . q4pa");
+	formule: ({ evalue }: Context): number => {
+		const sh = evalue("diagnostic . sh");
+		const hsp = evalue("diagnostic . hsp");
+		const q4pa = evalue("ventilation . q4pa");
 		return hsp && sh ? q4pa / ((4 / 50) ** (2 / 3) * hsp * sh) : 0;
 	},
 });
@@ -157,10 +116,10 @@ const q4pa = defineRule({
 	titre: "Perméabilité de la zone sous 4Pa",
 	unite: "m³/h",
 	source: { texte: "3CL-DPE 2021", sections: ["§4"] },
-	evaluate: ({ get }: Context): number => {
-		const sh = get("diagnostic . sh");
-		const q4pa_env = get("ventilation . q4pa env");
-		const smea_conv = get("ventilation . smea conv");
+	formule: ({ evalue }: Context): number => {
+		const sh = evalue("diagnostic . sh");
+		const q4pa_env = evalue("ventilation . q4pa env");
+		const smea_conv = evalue("ventilation . smea conv");
 		return 0.45 * smea_conv * sh + q4pa_env;
 	},
 });
@@ -169,10 +128,10 @@ const q4pa_env = defineRule({
 	titre: "Perméabilité de l'enveloppe",
 	unite: "m³/h",
 	source: { texte: "3CL-DPE 2021", sections: ["§4"] },
-	evaluate: ({ get }: Context): number => {
-		const { total, plancher_bas } = get("enveloppe . sdep");
+	formule: ({ evalue }: Context): number => {
+		const { total, plancher_bas } = evalue("enveloppe . sdep");
 		const sdep = total - plancher_bas;
-		const q4pa_conv = get("ventilation . q4pa conv");
+		const q4pa_conv = evalue("ventilation . q4pa conv");
 		return q4pa_conv * sdep;
 	},
 });
@@ -181,11 +140,18 @@ const q4pa_conv = defineRule({
 	titre: "Débit d'air conventionnel à 4 Pa",
 	unite: "m³/(h.m²)",
 	source: { texte: "3CL-DPE 2021", sections: ["§4"] },
-	evaluate: ({ get, situation }: Context): number => {
+	formule: ({ evalue, situation }: Context): number => {
 		const { type: type_batiment, annee_construction } = situation.batiment;
 		if (situation.enveloppe.q4pa_conv) return situation.enveloppe.q4pa_conv;
-		const isolation_murs_plafonds = get("enveloppe . isolation murs plafonds");
-		const presence_joints = get("ventilation . presence joints");
+
+		const sdep = evalue("enveloppe . sdep");
+		const sdep_isolee = evalue("enveloppe . sdep . isolee");
+		const presence_joints = evalue("ventilation . presence joints");
+
+		const isolation_murs_plafonds =
+			sdep_isolee.mur > sdep.mur / 2 ||
+			sdep_isolee.plancher_haut > sdep.plancher_haut / 2;
+
 		switch (type_batiment) {
 			case TypeBatiment.maison: {
 				switch (true) {
@@ -228,11 +194,11 @@ const smea_conv = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/56" },
 	],
-	evaluate: ({ get, situation }: Context): number =>
+	formule: ({ evalue, situation }: Context): number =>
 		situation.ventilation.installations
 			.map((item) => ({
-				val: get("ventilation . installation . smea conv", item),
-				rdim: get("ventilation . installation . rdim", item),
+				val: evalue("ventilation . installation . smea conv", item),
+				rdim: evalue("ventilation . installation . rdim", item),
 			}))
 			.reduce((acc, { val, rdim }) => acc + val * rdim, 0),
 });
@@ -244,11 +210,11 @@ const qvarep_conv = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/56" },
 	],
-	evaluate: ({ get, situation }: Context): number =>
+	formule: ({ evalue, situation }: Context): number =>
 		situation.ventilation.installations
 			.map((item) => ({
-				val: get("ventilation . installation . qvarep conv", item),
-				rdim: get("ventilation . installation . rdim", item),
+				val: evalue("ventilation . installation . qvarep conv", item),
+				rdim: evalue("ventilation . installation . rdim", item),
 			}))
 			.reduce((acc, { val, rdim }) => acc + val * rdim, 0),
 });
@@ -260,11 +226,11 @@ const qvasouf_conv = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/56" },
 	],
-	evaluate: ({ get, situation }: Context): number =>
+	formule: ({ evalue, situation }: Context): number =>
 		situation.ventilation.installations
 			.map((item) => ({
-				val: get("ventilation . installation . qvasouf conv", item),
-				rdim: get("ventilation . installation . rdim", item),
+				val: evalue("ventilation . installation . qvasouf conv", item),
+				rdim: evalue("ventilation . installation . rdim", item),
 			}))
 			.reduce((acc, { val, rdim }) => acc + val * rdim, 0),
 });
@@ -272,7 +238,7 @@ const qvasouf_conv = defineRule({
 const presence_joints = defineRule({
 	titre: "Présence majoritaire de joints au niveau des menuiseries",
 	source: { texte: "3CL-DPE 2021", sections: ["§4"] },
-	evaluate: ({ situation }: Context): boolean => {
+	formule: ({ situation }: Context): boolean => {
 		const surface =
 			situation.enveloppe.baies.reduce(
 				(acc, { position }) => acc + position.surface,
@@ -301,7 +267,7 @@ const surface = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/56" },
 	],
-	evaluate: ({ situation }: Context): number =>
+	formule: ({ situation }: Context): number =>
 		situation.ventilation.installations.reduce(
 			(acc, { surface }) => acc + surface,
 			0,
@@ -309,7 +275,6 @@ const surface = defineRule({
 });
 
 export default {
-	ventilation,
 	"ventilation . cef": cef,
 	"ventilation . cep": cep,
 	"ventilation . eges": eges,

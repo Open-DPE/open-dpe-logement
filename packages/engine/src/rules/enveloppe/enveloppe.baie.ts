@@ -12,8 +12,6 @@ import {
 	type ParMois,
 	type Totalise,
 	type NonNullableAll,
-	NonApplicable,
-	isApplicable,
 } from "../../types.js";
 
 import {
@@ -46,86 +44,45 @@ import { isEspaceTamponSolarise } from "@open-dpe-logement/schemas/enveloppe/loc
 
 export type Scope<T extends Baie = Baie> = T;
 
-const baie = defineRule({
-	titre: "Données calculées de la baie",
-	evaluate: (
-		{ get }: Context,
-		scope: Scope,
-	): {
-		dp: number;
-		u: number;
-		deltar: 0.08 | 0.15 | 0.19 | 0.25 | 0;
-		uw: number;
-		uw1: number;
-		uw2: number | NonApplicable;
-		ug: number;
-		sse: Totalise<ParMois<number>>;
-		c1: ParMois<number>;
-		t: number;
-		fe: number;
-		fe1: number;
-		fe2: number;
-		omb: number;
-		sw: number;
-		sw1: number;
-		sw2: number | NonApplicable;
-		est_double_fenetre: boolean;
-		b: number;
-		aiu: number;
-		isolation: boolean;
-	} => ({
-		dp: get("enveloppe . baie . dp", scope),
-		u: get("enveloppe . baie . u", scope),
-		deltar: get("enveloppe . baie . deltar", scope),
-		uw: get("enveloppe . baie . uw", scope),
-		uw1: get("enveloppe . baie . uw1", scope),
-		uw2: get("enveloppe . baie . uw2", scope),
-		ug: get("enveloppe . baie . ug", scope),
-		sse: get("enveloppe . baie . sse", scope),
-		c1: get("enveloppe . baie . c1", scope),
-		t: get("enveloppe . baie . t", scope),
-		fe: get("enveloppe . baie . fe", scope),
-		fe1: get("enveloppe . baie . fe1", scope),
-		fe2: get("enveloppe . baie . fe2", scope),
-		omb: get("enveloppe . baie . omb", scope),
-		sw: get("enveloppe . baie . sw", scope),
-		sw1: get("enveloppe . baie . sw1", scope),
-		sw2: get("enveloppe . baie . sw2", scope),
-		est_double_fenetre: get("enveloppe . baie . est double fenetre", scope),
-		b: get("enveloppe . paroi . b", scope),
-		aiu: get("enveloppe . paroi . aiu", scope),
-		isolation: get("enveloppe . paroi . isolation", scope),
-	}),
-});
-
 const dp = defineRule({
 	titre: "Déperditions thermiques de la baie",
 	unite: "W/K",
 	source: { texte: "3CL-DPE 2021", sections: ["§3"] },
-	evaluate: ({ get }: Context, scope: Scope): number => {
-		if (get("enveloppe . baie . est double fenetre", scope)) return 0;
-		const u = get("enveloppe . baie . u", scope);
-		const b = get("enveloppe . paroi . b", scope);
+	formule: ({ evalue }: Context, scope: Scope): number => {
+		if (evalue("enveloppe . baie . est double fenetre", scope)) return 0;
+		const u = evalue("enveloppe . baie . u", scope);
+		const b = evalue("enveloppe . paroi . b", scope);
 		const sdep = scope.position.surface;
-		return sdep * b * u;
+		return Math.max(0, sdep * b * u);
 	},
+});
+
+const sdep = defineRule({
+	titre: "Surface déperditive",
+	unite: "m²",
+	source: { texte: "3CL-DPE 2021", sections: ["§3"] },
+	formule: ({ evalue }: Context, scope: Scope): number =>
+		evalue("enveloppe . baie . dp", scope) > 0 ? scope.position.surface : 0,
 });
 
 const u = defineRule({
 	titre: "Coefficient de transmission thermique de la baie",
 	unite: "W/(m²·K)",
 	source: { texte: "3CL-DPE 2021", sections: ["§3.3"] },
-	evaluate: ({ get }: Context, scope: Scope): number => {
+	formule: ({ evalue }: Context, scope: Scope): number => {
 		if (scope.u) return scope.u;
-		const uw = get("enveloppe . baie . uw", scope);
-		const deltar = get("enveloppe . baie . deltar", scope);
+		const uw = evalue("enveloppe . baie . uw", scope);
+		const deltar = evalue("enveloppe . baie . deltar", scope);
 		if (deltar === 0) return uw;
-		return interpolation({
-			x: uw,
-			points: tables["enveloppe . ujn"]
-				.get({ deltar })
-				.map(({ uw, ujn }) => ({ x: uw, y: ujn })),
-		});
+		return Math.max(
+			0,
+			interpolation({
+				x: uw,
+				points: tables["enveloppe . ujn"]
+					.get({ deltar })
+					.map(({ uw, ujn }) => ({ x: uw, y: ujn })),
+			}),
+		);
 	},
 });
 
@@ -133,7 +90,7 @@ const deltar = defineRule({
 	titre: "Résistance thermique additionnelle de la fermeture",
 	unite: "m²K/W",
 	source: { texte: "3CL-DPE 2021", sections: ["§3.3.3"] },
-	evaluate: (
+	formule: (
 		ctx: Context,
 		{ type_fermeture }: Scope,
 	): 0.08 | 0.15 | 0.19 | 0.25 | 0 => {
@@ -166,10 +123,11 @@ const uw = defineRule({
 	titre: "Coefficient de transmission thermique de la menuiserie + vitrage",
 	unite: "W/(m²·K)",
 	source: { texte: "3CL-DPE 2021", sections: ["§3.3.2"] },
-	evaluate: ({ get }: Context, scope: Scope): number => {
-		const uw1 = get("enveloppe . baie . uw1", scope);
-		const uw2 = get("enveloppe . baie . uw2", scope);
-		return isApplicable(uw2) ? 1 / (1 / uw1 + 1 / uw2 + 0.07) : uw1;
+	formule: ({ applicable, evalue }: Context, scope: Scope): number => {
+		const uw1 = evalue("enveloppe . baie . uw1", scope);
+		if (!applicable("enveloppe . baie . uw2", scope)) return uw1;
+		const uw2 = evalue("enveloppe . baie . uw2", scope);
+		return 1 / (1 / uw1 + 1 / uw2 + 0.07);
 	},
 });
 
@@ -178,7 +136,7 @@ const uw1 = defineRule({
 		"Coefficient de transmission thermique de la menuiserie + vitrage - Baie principale",
 	unite: "W/(m²·K)",
 	source: { texte: "3CL-DPE 2021", sections: ["§3.3.2"] },
-	evaluate: ({ get }: Context, scope: Scope): number => {
+	formule: ({ evalue }: Context, scope: Scope): number => {
 		if (scope.uw) return scope.uw;
 
 		switch (scope.type) {
@@ -190,23 +148,26 @@ const uw1 = defineRule({
 				return 3;
 
 			default: {
-				return interpolation({
-					x: get("enveloppe . baie . ug", scope),
-					points: tables["enveloppe . uw"]
-						.get({
-							type_baie: scope.type,
-							soubassement: scope.menuiserie.soubassement,
-							materiau: get("enveloppe . baie . materiau", scope),
-							rupteur_pont_thermique: get(
-								"enveloppe . baie . rupteur pont thermique",
-								scope,
-							),
-						})
-						.map((value) => ({
-							x: value["ug"],
-							y: value["uw"],
-						})),
-				});
+				return Math.max(
+					0,
+					interpolation({
+						x: evalue("enveloppe . baie . ug", scope),
+						points: tables["enveloppe . uw"]
+							.get({
+								type_baie: scope.type,
+								soubassement: scope.menuiserie.soubassement,
+								materiau: evalue("enveloppe . baie . materiau", scope),
+								rupteur_pont_thermique: evalue(
+									"enveloppe . baie . rupteur pont thermique",
+									scope,
+								),
+							})
+							.map((value) => ({
+								x: value["ug"],
+								y: value["uw"],
+							})),
+					}),
+				);
 			}
 		}
 	},
@@ -217,19 +178,16 @@ const uw2 = defineRule({
 		"Coefficient de transmission thermique de la menuiserie + vitrage - Double fenêtre",
 	unite: "W/(m²·K)",
 	source: { texte: "3CL-DPE 2021", sections: ["§3.3.2"] },
-	evaluate: ({ get }: Context, scope: Scope): number | NonApplicable => {
-		const doubleFenetre = get("enveloppe . baie . double fenetre", scope);
-		return doubleFenetre
-			? get("enveloppe . baie . uw1", doubleFenetre)
-			: NonApplicable;
-	},
+	condition: isDoubleFenetre,
+	formule: ({ evalue }: Context, scope: Scope): number =>
+		evalue("enveloppe . baie . uw1", doubleFenetre(evalue, scope)),
 });
 
 const ug = defineRule({
 	titre: "Coefficient de transmission thermique du vitrage",
 	unite: "W/(m²·K)",
 	source: { texte: "3CL-DPE 2021", sections: ["§3.3.1"] },
-	evaluate: ({ get }: Context, scope: Scope): number => {
+	formule: ({ evalue }: Context, scope: Scope): number => {
 		if (scope.ug) return scope.ug;
 
 		switch (scope.type) {
@@ -239,7 +197,7 @@ const ug = defineRule({
 				return 5.8;
 
 			default: {
-				const vitrage = get("enveloppe . baie . vitrage", scope);
+				const vitrage = evalue("enveloppe . baie . vitrage", scope);
 				switch (vitrage.type) {
 					case TypeVitrage.double_vitrage:
 					case TypeVitrage.double_vitrage_fe:
@@ -253,7 +211,7 @@ const ug = defineRule({
 						});
 
 					case TypeVitrage.simple_vitrage: {
-						const survitrage = get("enveloppe . baie . survitrage", scope);
+						const survitrage = evalue("enveloppe . baie . survitrage", scope);
 						if (!survitrage) return 5.8;
 
 						return (
@@ -278,17 +236,17 @@ const ug = defineRule({
 const sw = defineRule({
 	titre: "Proportion d'énergie solaire incidente de la baie",
 	source: { texte: "3CL-DPE 2021", sections: ["§6.2.1"] },
-	evaluate: ({ get }: Context, scope: Scope): number => {
-		const sw1 = get("enveloppe . baie . sw1", scope);
-		const sw2 = get("enveloppe . baie . sw2", scope);
-		return isApplicable(sw2) ? sw1 * sw2 : sw1;
+	formule: ({ applicable, evalue }: Context, scope: Scope): number => {
+		const sw1 = evalue("enveloppe . baie . sw1", scope);
+		if (!applicable("enveloppe . baie . sw2", scope)) return sw1;
+		return sw1 * evalue("enveloppe . baie . sw2", scope);
 	},
 });
 
 const sw1 = defineRule({
 	titre: "Proportion d'énergie solaire incidente de la baie principale",
 	source: { texte: "3CL-DPE 2021", sections: ["§6.2.1"] },
-	evaluate: ({ get }: Context, scope: Scope): number => {
+	formule: ({ evalue }: Context, scope: Scope): number => {
 		if (scope.sw) return scope.sw;
 
 		switch (scope.type) {
@@ -297,14 +255,14 @@ const sw1 = defineRule({
 			case TypeBaie.brique_verre_pleine:
 				return 0.4;
 			default: {
-				const vitrage = get("enveloppe . baie . vitrage", scope);
+				const vitrage = evalue("enveloppe . baie . vitrage", scope);
 				const query = {
 					type_baie: scope.type,
 					type_vitrage: vitrage.type,
 					type_pose: scope.position.type_pose,
 					soubassement: scope.menuiserie.soubassement,
-					materiau: get("enveloppe . baie . materiau", scope),
-					rupteur_pont_thermique: get(
+					materiau: evalue("enveloppe . baie . materiau", scope),
+					rupteur_pont_thermique: evalue(
 						"enveloppe . baie . rupteur pont thermique",
 						scope,
 					),
@@ -318,7 +276,7 @@ const sw1 = defineRule({
 						return tables["enveloppe . sw"].get(query);
 					}
 					default: {
-						const survitrage = get("enveloppe . baie . survitrage", scope);
+						const survitrage = evalue("enveloppe . baie . survitrage", scope);
 						return survitrage
 							? tables["enveloppe . sw"].get({
 									...query,
@@ -338,12 +296,9 @@ const sw1 = defineRule({
 const sw2 = defineRule({
 	titre: "Proportion d'énergie solaire incidente de la double fenêtre",
 	source: { texte: "3CL-DPE 2021", sections: ["§6.2.1"] },
-	evaluate: ({ get }: Context, scope: Scope): number | NonApplicable => {
-		const doubleFenetre = get("enveloppe . baie . double fenetre", scope);
-		return doubleFenetre
-			? get("enveloppe . baie . sw1", doubleFenetre)
-			: NonApplicable;
-	},
+	condition: isDoubleFenetre,
+	formule: ({ evalue }: Context, scope: Scope): number =>
+		evalue("enveloppe . baie . sw1", doubleFenetre(evalue, scope)),
 });
 
 const sse = defineRule({
@@ -353,15 +308,15 @@ const sse = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/58" },
 	],
-	evaluate: ({ get }: Context, scope: Scope): Totalise<ParMois<number>> => {
-		if (get("enveloppe . baie . est double fenetre", scope))
+	formule: ({ evalue }: Context, scope: Scope): Totalise<ParMois<number>> => {
+		if (evalue("enveloppe . baie . est double fenetre", scope))
 			return totalise(createParMois(() => 0));
 
 		const { surface, mitoyennete } = scope.position;
-		const t = get("enveloppe . baie . t", scope);
-		const c1 = get("enveloppe . baie . c1", scope);
-		const fe = get("enveloppe . baie . fe", scope);
-		const sw = get("enveloppe . baie . sw", scope);
+		const t = evalue("enveloppe . baie . t", scope);
+		const c1 = evalue("enveloppe . baie . c1", scope);
+		const fe = evalue("enveloppe . baie . fe", scope);
+		const sw = evalue("enveloppe . baie . sw", scope);
 
 		switch (mitoyennete) {
 			case Mitoyennete.exterieur:
@@ -382,14 +337,14 @@ const t = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/58" },
 	],
-	evaluate: ({ get }: Context, { position }: Scope): number => {
+	formule: ({ evalue }: Context, { position }: Scope): number => {
 		switch (position.mitoyennete) {
 			case Mitoyennete.exterieur:
 				return 1;
 			case Mitoyennete.local_non_chauffe: {
 				const { local_non_chauffe } = position;
 				return isEspaceTamponSolarise(local_non_chauffe)
-					? get("enveloppe . local non chauffe . t", local_non_chauffe)
+					? evalue("enveloppe . local non chauffe . t", local_non_chauffe)
 					: 0;
 			}
 
@@ -402,9 +357,9 @@ const t = defineRule({
 const c1 = defineRule({
 	titre: "Coefficient d'orientation et d'inclinaison",
 	source: { texte: "3CL-DPE 2021", sections: ["§18.5"] },
-	evaluate: ({ get }: Context, { position }: Scope): ParMois<number> =>
+	formule: ({ evalue }: Context, { position }: Scope): ParMois<number> =>
 		tables["climat . c1"].get({
-			zone_climatique: get("climat . zone climatique"),
+			zone_climatique: evalue("climat . zone climatique"),
 			orientation: position.orientation,
 			inclinaison: position.inclinaison,
 		}),
@@ -413,9 +368,9 @@ const c1 = defineRule({
 const fe = defineRule({
 	titre: "Facteur d'ensoleillement",
 	source: { texte: "3CL-DPE 2021", sections: ["§6.2.2"] },
-	evaluate: ({ get }: Context, scope: Scope): number => {
-		const fe1 = get("enveloppe . baie . fe1", scope);
-		const fe2 = get("enveloppe . baie . fe2", scope);
+	formule: ({ evalue }: Context, scope: Scope): number => {
+		const fe1 = evalue("enveloppe . baie . fe1", scope);
+		const fe2 = evalue("enveloppe . baie . fe2", scope);
 		return fe1 * fe2;
 	},
 });
@@ -423,13 +378,13 @@ const fe = defineRule({
 const fe1 = defineRule({
 	titre: "Facteur d'ensoleillement dû aux masques proches",
 	source: { texte: "3CL-DPE 2021", sections: ["§6.2.2.2.1"] },
-	evaluate: ({ get }: Context, scope: Scope): number =>
+	formule: ({ evalue }: Context, scope: Scope): number =>
 		Math.min(
 			1,
 			...scope.position.masques
 				.filter((item) => isMasqueProche(item))
 				.map((item) =>
-					get("enveloppe . masque . fe1", { ...item, baie: scope }),
+					evalue("enveloppe . masque . fe1", { ...item, baie: scope }),
 				),
 		),
 });
@@ -437,14 +392,14 @@ const fe1 = defineRule({
 const fe2 = defineRule({
 	titre: "Facteur d'ensoleillement dû aux masques lointains",
 	source: { texte: "3CL-DPE 2021", sections: ["§6.2.2.2"] },
-	evaluate: ({ get }: Context, scope: Scope): number => {
-		const omb = get("enveloppe . baie . omb", scope);
+	formule: ({ evalue }: Context, scope: Scope): number => {
+		const omb = evalue("enveloppe . baie . omb", scope);
 		return Math.min(
 			(100 - omb) / 100,
 			...scope.position.masques
 				.filter((item) => isMasqueLointainHomogene(item))
 				.map((item) =>
-					get("enveloppe . masque . fe2", { ...item, baie: scope }),
+					evalue("enveloppe . masque . fe2", { ...item, baie: scope }),
 				),
 		);
 	},
@@ -454,14 +409,15 @@ const omb = defineRule({
 	titre: "Coefficient d'ombrage dû aux masques lointains non homogènes",
 	unite: "%",
 	source: { texte: "3CL-DPE 2021", sections: ["§6.2.2.2.2"] },
-	evaluate: ({ get }: Context, scope: Scope): number =>
+	formule: ({ evalue }: Context, scope: Scope): number =>
 		Math.min(
 			100,
 			scope.position.masques
 				.filter((masque) => isMasqueLointainNonHomogene(masque))
 				.reduce(
 					(acc, masque) =>
-						acc + get("enveloppe . masque . omb", { ...masque, baie: scope }),
+						acc +
+						evalue("enveloppe . masque . omb", { ...masque, baie: scope }),
 					0,
 				),
 		),
@@ -474,12 +430,12 @@ const vitrage = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/55" },
 	],
-	evaluate: (
-		{ get }: Context,
+	formule: (
+		{ evalue }: Context,
 		scope: Scope<Fenetre>,
 	): NonNullableAll<VitrageSimple> | NonNullableAll<VitrageComplexe> => {
 		const val = scope.vitrage;
-		const annee_installation = get(
+		const annee_installation = evalue(
 			"enveloppe . baie . annee installation",
 			scope,
 		);
@@ -505,7 +461,11 @@ const materiau = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/55" },
 	],
-	evaluate: ({ get }: Context, scope: Scope<Fenetre>): MateriauMenuiserie =>
+
+	condition: (ctx: Context, scope: Scope): scope is Scope<Fenetre> =>
+		isFenetre(scope),
+
+	formule: ({ evalue }: Context, scope: Scope<Fenetre>): MateriauMenuiserie =>
 		scope.menuiserie.materiau ?? MateriauMenuiserie.pvc,
 });
 
@@ -515,7 +475,7 @@ const rupteur_pont_thermique = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/55" },
 	],
-	evaluate: (ctx: Context, scope: Scope): boolean =>
+	formule: (ctx: Context, scope: Scope): boolean =>
 		isFenetre(scope)
 			? (scope.menuiserie?.rupteur_pont_thermique ?? false)
 			: false,
@@ -528,7 +488,7 @@ const survitrage = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/55" },
 	],
-	evaluate: (ctx: Context, scope: Scope): NonNullableAll<Survitrage> | null =>
+	formule: (ctx: Context, scope: Scope): NonNullableAll<Survitrage> | null =>
 		scope.survitrage
 			? {
 					type: scope.survitrage.type,
@@ -543,7 +503,7 @@ const annee_installation = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/55" },
 	],
-	evaluate: ({ situation }: Context, scope: Scope): number =>
+	formule: ({ situation }: Context, scope: Scope): number =>
 		scope.annee_installation ?? situation.batiment.annee_construction,
 });
 
@@ -551,20 +511,33 @@ const est_double_fenetre = defineRule({
 	titre:
 		"Baie retenue comme une double fenêtre pour les calculs (partie secondaire)",
 	note: "DP et Sse sont alors négligés",
-	evaluate: ({ get }: Context, scope: Scope): boolean => {
-		const doubleFenetre = get("enveloppe . baie . double fenetre", scope);
+	formule: ({ evalue }: Context, scope: Scope): boolean => {
+		const doubleFenetre = evalue("enveloppe . baie . double fenetre", scope);
 		if (!doubleFenetre) return false;
-		const uw1 = get("enveloppe . baie . uw1", scope);
-		const uw2 = get("enveloppe . baie . uw1", doubleFenetre);
+		const uw1 = evalue("enveloppe . baie . uw1", scope);
+		const uw2 = evalue("enveloppe . baie . uw1", doubleFenetre);
 		if (uw1 !== uw2) return uw2 < uw1;
 		return doubleFenetre.reference < scope.reference;
 	},
 });
 
+/** Baie doublée d'une seconde fenêtre (double fenêtre). */
+function isDoubleFenetre({ evalue }: Context, scope: Scope): boolean {
+	return evalue("enveloppe . baie . double fenetre", scope) !== null;
+}
+
+/** Seconde fenêtre d'une baie dont la condition `isDoubleFenetre` est remplie. */
+function doubleFenetre(evalue: Context["evalue"], scope: Scope): Scope {
+	const baie = evalue("enveloppe . baie . double fenetre", scope);
+	if (!baie)
+		throw new Error(`[Règle] Baie sans double fenêtre : "${scope.reference}"`);
+	return baie;
+}
+
 const double_fenetre = defineRule({
 	titre: "Double fenêtre",
 	prive: true,
-	evaluate: ({ situation }: Context, { position }: Scope): Scope | null =>
+	formule: ({ situation }: Context, { position }: Scope): Scope | null =>
 		position.reference_baie
 			? (situation.enveloppe.baies.find(
 					({ reference }) => reference === position.reference_baie,
@@ -573,8 +546,8 @@ const double_fenetre = defineRule({
 });
 
 export default {
-	"enveloppe . baie": baie,
 	"enveloppe . baie . dp": dp,
+	"enveloppe . baie . sdep": sdep,
 	"enveloppe . baie . u": u,
 	"enveloppe . baie . deltar": deltar,
 	"enveloppe . baie . uw": uw,

@@ -1,7 +1,7 @@
 {
   "name": "@open-dpe-logement/engine",
   "version": "1.0.0",
-  "description": "Moteur de calcul 3CL-DPE pour l'établissement du Diagnostic de Performance Énergétique (DPE)",
+  "description": "Moteur de calcul 3CL-DPE",
   "type": "module",
   "exports": {
     ".": {
@@ -9,27 +9,17 @@
       "import": "./dist/index.js"
     }
   },
-  "imports": {
-    "#*": {
-      "development": "./src/*",
-      "default": "./dist/*"
-    }
-  },
   "files": [
-    "data",
-    "dist",
-    "src"
+    "dist"
   ],
   "sideEffects": false,
   "scripts": {
-    "generate": "node scripts/generate.mjs",
-    "prepare": "npm run generate",
-    "prebuild": "npm run generate",
     "build": "tsc -p tsconfig.json",
-    "precheck-types": "npm run generate",
-    "check-types": "tsc --noEmit",
-    "pretest": "npm run generate",
-    "test": "vitest run --passWithNoTests"
+    "calcule": "turbo run build --filter=@open-dpe-logement/engine... --output-logs=errors-only && node scripts/calcule.mjs",
+    "check-types": "tsc --noEmit && tsc -p tsconfig.test.json",
+    "format": "prettier --write . --ignore-path ../../.prettierignore",
+    "format:check": "prettier --check . --ignore-path ../../.prettierignore",
+    "test": "vitest run"
   },
   "keywords": [
     "dpe",
@@ -47,15 +37,14 @@
     "access": "public"
   },
   "dependencies": {
-    "@open-dpe-logement/engine-abaques": "*",
-    "@open-dpe-logement/schemas": "*",
-    "mathjs": "^15.2.0",
-    "zod": "^4.6.7"
+    "@open-dpe-logement/schemas": "^1.0.0"
   },
   "devDependencies": {
-    "@types/js-yaml": "^4.0.9",
+    "@open-dpe-logement/ademe-fixtures": "^1.0.0",
+    "@open-dpe-logement/ademe-mapper": "^1.0.0",
+    "@open-dpe-logement/ademe-parser": "^1.0.0",
+    "@open-dpe-logement/ademe-schemas": "^1.0.0",
     "@types/node": "^25.9.3",
-    "js-yaml": "^4.2.0",
     "vitest": "^4.1.6"
   }
 }

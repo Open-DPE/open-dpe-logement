@@ -91,7 +91,11 @@ export const DiagnosticDto = z
 		refroidissement: RefroidissementDto,
 		ventilation: VentilationDto,
 		production: ProductionDto,
-		generateurs: z.array(GenerateurDto).min(1),
+		generateurs: z
+			.array(GenerateurDto)
+			.min(1)
+			.superRefine(checkUniqueReferences)
+			.meta({ description: "Références des générateurs uniques" }),
 	})
 	.superRefine((val, ctx) => {
 		parse(val, ctx);
@@ -114,7 +118,6 @@ export type Diagnostic = Override<
 
 /**
  * @assert date d'établissement supérieure ou égale à la date de visite
- * @assert références des générateurs uniques
  */
 const parse = (val: DiagnosticDto, ctx: z.RefinementCtx): Diagnostic => {
 	if (val.date_etablissement < val.date_visite) {
@@ -124,11 +127,6 @@ const parse = (val: DiagnosticDto, ctx: z.RefinementCtx): Diagnostic => {
 			message: "date d'établissement inférieure à la date de visite",
 		});
 	}
-
-	checkUniqueReferences(val.generateurs, {
-		...ctx,
-		path: ["generateurs"],
-	});
 
 	return {
 		...val,
@@ -169,20 +167,22 @@ const parse = (val: DiagnosticDto, ctx: z.RefinementCtx): Diagnostic => {
 			payload: val,
 			path: ["ventilation"],
 		}),
-		production: parseProduction(val.production, {
-			...ctx,
-			payload: val,
-			path: ["production"],
-		}),
+		production: parseProduction(val.production),
 	};
 };
 
+/**
+ * @throws {ValidationError}
+ */
 export const parseDiagnosticDto = (data: unknown): DiagnosticDto => {
 	const parsed = DiagnosticDto.safeParse(data);
 	if (!parsed.success) throw new ValidationError(parsed.error);
 	return parsed.data;
 };
 
+/**
+ * @throws {ValidationError}
+ */
 export const parseDiagnostic = (data: unknown): Diagnostic => {
 	const parsed = DiagnosticDto.transform(parse).safeParse(data);
 	if (!parsed.success) throw new ValidationError(parsed.error);

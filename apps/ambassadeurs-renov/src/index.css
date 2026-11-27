@@ -117,22 +117,27 @@
 	gap: calc(var(--spacing) * 6);
 }
 
+:root {
+	/* Hauteur de la barre de navigation basse : référence des éléments collants au-dessus */
+	--navbar-height: 4.25rem;
+}
+
+/*
+ * 16 px sur smartphone : lisibilité, et iOS zoome sur un champ de saisie
+ * dont la police est inférieure à 16 px.
+ */
 body {
 	font-family: "Poppins";
-	font-size: 0.9rem;
+	font-size: 1rem;
 	background-color: #f0f8ff;
 }
 
-.content {
-	h2 {
+@media (min-width: 768px) {
+	body {
 		font-size: 0.9rem;
-		font-weight: 500;
-		margin: 1rem 0;
-	}
-	p:not(:last-child) {
-		margin-bottom: 1rem;
 	}
 }
+
 
 details {
 	background-color: #cbd5e1;

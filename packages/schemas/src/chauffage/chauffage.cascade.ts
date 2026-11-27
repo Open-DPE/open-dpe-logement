@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { parseSchema } from "../utils.js";
 import {
 	type Context,
 	checkEntityExists,
@@ -20,11 +21,15 @@ export const CascadeDto = z.object({
 	reference,
 	description,
 	priorite: z.boolean().nullable().meta({ title: "Priorité" }),
-	generateurs: z.array(reference).min(2).meta({
-		title: "Générateurs",
-		description:
-			"Pour les cascades avec priorité et en l'absence d'information, le premier générateur de la liste le plus performant ou à défaut le plus puissant est considéré comme prioritaire",
-	}),
+	generateurs: z
+		.array(reference)
+		.min(2)
+		.superRefine(checkUniqueItems((item: string) => item))
+		.meta({
+			title: "Générateurs",
+			description:
+				"Pour les cascades avec priorité et en l'absence d'information, le premier générateur de la liste le plus performant ou à défaut le plus puissant est considéré comme prioritaire",
+		}),
 });
 
 export type CascadeDto = z.infer<typeof CascadeDto>;
@@ -37,7 +42,6 @@ export type Cascade = Omit<CascadeDto, "generateurs"> & {
  * @assert générateurs référencés avec usage chauffage
  * @assert générateurs référencés compatibles avec une cascade (chaudière à combustion, PAC hybride ou générateur inconnu)
  * @assert générateurs référencés exclusivement individuels ou exclusivement collectifs
- * @assert références des générateurs uniques
  */
 export const parseCascade = (val: CascadeDto, ctx: Context): Cascade => {
 	let success: boolean = true;
@@ -82,11 +86,6 @@ export const parseCascade = (val: CascadeDto, ctx: Context): Cascade => {
 
 	if (!success) return z.NEVER;
 
-	checkUniqueItems(generateurs, (g) => g.reference, {
-		...ctx,
-		path: [...ctx.path, "generateurs"],
-	});
-
 	if (
 		generateurs.some((g) => g.position.generateur_collectif) &&
 		generateurs.some((g) => !g.position.generateur_collectif)
@@ -100,3 +99,10 @@ export const parseCascade = (val: CascadeDto, ctx: Context): Cascade => {
 
 	return { ...val, generateurs };
 };
+
+/**
+ * Valide une cascade de générateurs, sans les règles qui dépendent du reste du diagnostic.
+ * @throws {ValidationError}
+ */
+export const parseCascadeDto = (val: unknown): CascadeDto =>
+	parseSchema(val, CascadeDto);

@@ -1,14 +1,16 @@
-import { ecs } from "@open-dpe-logement/schemas";
 import type { Context, InstallationEcs } from "../context.js";
 import { createReference } from "../utils.js";
 import { mapSysteme } from "./ecs.systeme.js";
 
+import {
+	type InstallationDto,
+	type SolaireThermiqueDto,
+	UsageSolaire,
+} from "@open-dpe-logement/schemas/ecs/installation";
+
 type Input = { value: InstallationEcs; ctx: Context };
 
-export const mapInstallation = ({
-	value,
-	ctx,
-}: Input): ecs.installation.InstallationSchema => ({
+export const mapInstallation = ({ value, ctx }: Input): InstallationDto => ({
 	reference: createReference(
 		"installation",
 		value.index,
@@ -28,7 +30,7 @@ export const mapInstallation = ({
 const mapSolaireThermique = ({
 	value,
 	ctx,
-}: Input): ecs.installation.SolaireThermiqueSchema | null => {
+}: Input): SolaireThermiqueDto | null => {
 	const usage = mapUsageSolaire(value);
 	if (!usage) return null;
 	return {
@@ -38,15 +40,13 @@ const mapSolaireThermique = ({
 	};
 };
 
-const mapUsageSolaire = (
-	value: InstallationEcs,
-): ecs.installation.UsageSolaire | null => {
+const mapUsageSolaire = (value: InstallationEcs): UsageSolaire | null => {
 	switch (value.donnee_entree.enum_type_installation_solaire_id) {
 		case "2":
 		case "3":
-			return ecs.installation.enums.usageSolaire.ecs;
+			return UsageSolaire.ecs;
 		case "4":
-			return ecs.installation.enums.usageSolaire.chauffage_ecs;
+			return UsageSolaire.chauffage_ecs;
 		default:
 			return null;
 	}

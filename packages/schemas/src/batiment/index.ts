@@ -11,6 +11,7 @@ export {
 	TypeBatiment,
 	isMaison,
 	isImmeuble,
+	parseBatimentDto,
 } from "./batiment.js";
 
 export * as appartement from "./batiment.appartement.index.js";

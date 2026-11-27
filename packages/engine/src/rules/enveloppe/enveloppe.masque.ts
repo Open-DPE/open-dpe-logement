@@ -1,48 +1,24 @@
-import * as s from "@open-dpe-logement/schemas";
 import { type Context } from "../../context.js";
 import { defineRule } from "../rule.js";
 
 import { Orientation } from "@open-dpe-logement/schemas/enveloppe/paroi";
+import type { Baie } from "@open-dpe-logement/schemas/enveloppe/baie";
 
 import {
+	type Masque,
 	type MasqueProche,
 	type MasqueLointainHomogene,
 	type MasqueLointainNonHomogene,
 	TypeMasque,
 	SecteurOrientation,
 } from "@open-dpe-logement/schemas/enveloppe/masque";
-import { NonApplicable } from "../../types.js";
 
-export type Scope<T extends s.enveloppe.masque.Masque> = T & {
-	baie: s.enveloppe.baie.Baie;
-};
-
-const masque = defineRule({
-	titre: "Données calculées du masque",
-	evaluate: (
-		{ get }: Context,
-		scope: Scope<s.enveloppe.masque.Masque>,
-	): {
-		fe1: number | NonApplicable;
-		fe2: number | NonApplicable;
-		omb: number | NonApplicable;
-	} => ({
-		fe1: s.enveloppe.masque.isMasqueProche(scope)
-			? get("enveloppe . masque . fe1", scope)
-			: NonApplicable,
-		fe2: s.enveloppe.masque.isMasqueLointainHomogene(scope)
-			? get("enveloppe . masque . fe2", scope)
-			: NonApplicable,
-		omb: s.enveloppe.masque.isMasqueLointainNonHomogene(scope)
-			? get("enveloppe . masque . omb", scope)
-			: NonApplicable,
-	}),
-});
+export type Scope<T extends Masque> = T & { baie: Baie };
 
 const fe1 = defineRule({
 	titre: "Facteur d'ensoleillement du masque proche",
 	source: { texte: "3CL-DPE 2021", sections: ["§6.2.2.1"] },
-	evaluate: (ctx: Context, scope: Scope<MasqueProche>): number => {
+	formule: (ctx: Context, scope: Scope<MasqueProche>): number => {
 		if (scope.baie.position.orientation === Orientation.horizontale) return 1;
 
 		switch (scope.type) {
@@ -84,7 +60,7 @@ const fe1 = defineRule({
 const fe2 = defineRule({
 	titre: "Facteur d'ensoleillement du masque lointain homogène",
 	source: { texte: "3CL-DPE 2021", sections: ["§6.2.2.2.1"] },
-	evaluate: (
+	formule: (
 		ctx: Context,
 		{ baie, hauteur }: Scope<MasqueLointainHomogene>,
 	): number => {
@@ -115,7 +91,7 @@ const omb = defineRule({
 	titre: "Ombrage du masque lointain non homogène",
 	unite: "%",
 	source: { texte: "3CL-DPE 2021", sections: ["§6.2.2.2.2"] },
-	evaluate: (
+	formule: (
 		ctx: Context,
 		{ hauteur, secteur, baie }: Scope<MasqueLointainNonHomogene>,
 	): number => {
@@ -163,7 +139,6 @@ const omb = defineRule({
 });
 
 export default {
-	"enveloppe . masque": masque,
 	"enveloppe . masque . fe1": fe1,
 	"enveloppe . masque . fe2": fe2,
 	"enveloppe . masque . omb": omb,

@@ -7,18 +7,6 @@ import { Inertie as InertieParoi } from "@open-dpe-logement/schemas/enveloppe/pa
 
 export type Scope = Niveau;
 
-const niveau = defineRule({
-	titre: "Données calculées du niveau",
-	evaluate: (
-		{ get }: Context,
-		scope: Scope,
-	): {
-		inertie: Inertie;
-	} => ({
-		inertie: get("enveloppe . niveau . inertie", scope),
-	}),
-});
-
 const inertie = defineRule({
 	titre: "Inertie",
 	sources: [
@@ -28,7 +16,7 @@ const inertie = defineRule({
 			sections: ["XI Zoom sur l'inertie du bâtiment"],
 		},
 	],
-	evaluate: (ctx: Context, scope: Scope): Inertie => {
+	formule: (ctx: Context, scope: Scope): Inertie => {
 		const values = [
 			scope.inertie_paroi_verticale ?? InertieParoi.legere,
 			scope.inertie_plancher_haut ?? InertieParoi.legere,
@@ -45,6 +33,5 @@ const inertie = defineRule({
 });
 
 export default {
-	"enveloppe . niveau": niveau,
 	"enveloppe . niveau . inertie": inertie,
 };

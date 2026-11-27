@@ -633,6 +633,7 @@ MAP["enveloppe:pont-thermique:type"] = {
 		"Plancher intermédiaire / Mur",
 	[models.enveloppe.pontThermique.TypePontThermique.baie_mur]: "Baie / Mur",
 	[models.enveloppe.pontThermique.TypePontThermique.porte_mur]: "Porte / Mur",
+	[models.enveloppe.pontThermique.TypePontThermique.autre]: "Autre",
 };
 
 MAP["enveloppe:baie:type"] = {

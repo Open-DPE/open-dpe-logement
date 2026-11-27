@@ -3,6 +3,7 @@ export {
 	type Chauffage,
   TauxCharge,
 	TypeChauffage,
+	parseChauffageDto,
 } from "./chauffage.js";
 
 export * as cascade from "./chauffage.cascade.index.js";

@@ -1,13 +1,17 @@
-import { enveloppe } from "@open-dpe-logement/schemas";
 import type { Context, Ets, BaieEts } from "../context.js";
 import { createReference } from "../utils.js";
 
+import { type BaieDto } from "@open-dpe-logement/schemas/enveloppe/local-non-chauffe/baie";
+import {
+	MateriauMenuiserie,
+	Mitoyennete,
+	Orientation,
+	TypeVitrage,
+} from "@open-dpe-logement/schemas/enveloppe/paroi";
+
 type Input = { value: BaieEts; ctx: Context & { ets: Ets } };
 
-export const mapBaie = ({
-	value,
-	ctx,
-}: Input): enveloppe.localNonChauffe.baie.BaieSchema => {
+export const mapBaie = ({ value, ctx }: Input): BaieDto => {
 	const base = {
 		reference: createReference(
 			"baie",
@@ -20,8 +24,8 @@ export const mapBaie = ({
 	};
 	const type_vitrage = mapTypeVitrage({ value, ctx });
 	switch (type_vitrage) {
-		case enveloppe.paroi.enums.typeVitrage.brique_verre:
-		case enveloppe.paroi.enums.typeVitrage.polycarbonate:
+		case TypeVitrage.brique_verre:
+		case TypeVitrage.polycarbonate:
 			return { ...base, type_vitrage };
 		default:
 			return {
@@ -32,51 +36,49 @@ export const mapBaie = ({
 	}
 };
 
-const mapPosition = (
-	value: BaieEts,
-): enveloppe.localNonChauffe.baie.PositionSchema => {
+const mapPosition = (value: BaieEts): BaieDto["position"] => {
 	const orientation = mapOrientation(value);
 	const position = {
-		mitoyennete: enveloppe.paroi.enums.mitoyennete.exterieur,
+		mitoyennete: Mitoyennete.exterieur,
 		surface: value.donnee_entree.surface_totale_baie,
 		inclinaison: mapInclinaison(value),
 	};
-	return orientation === enveloppe.paroi.enums.orientation.horizontale
+	return orientation === Orientation.horizontale
 		? { ...position, orientation, inclinaison: 0 }
 		: { ...position, orientation };
 };
 
-const mapTypeVitrage = ({ ctx }: Input): enveloppe.paroi.TypeVitrage | null => {
+const mapTypeVitrage = ({ ctx }: Input): TypeVitrage => {
 	switch (ctx.ets.donnee_entree.tv_coef_transparence_ets_id) {
 		case 1:
-			return enveloppe.paroi.enums.typeVitrage.polycarbonate;
+			return TypeVitrage.polycarbonate;
 		case 2:
 		case 7:
 		case 12:
 		case 17:
-			return enveloppe.paroi.enums.typeVitrage.simple_vitrage;
+			return TypeVitrage.simple_vitrage;
 		case 3:
 		case 8:
 		case 13:
 		case 18:
-			return enveloppe.paroi.enums.typeVitrage.double_vitrage;
+			return TypeVitrage.double_vitrage;
 		case 4:
 		case 9:
 		case 14:
 		case 19:
-			return enveloppe.paroi.enums.typeVitrage.double_vitrage_fe;
+			return TypeVitrage.double_vitrage_fe;
 		case 5:
 		case 10:
 		case 15:
 		case 20:
-			return enveloppe.paroi.enums.typeVitrage.triple_vitrage;
+			return TypeVitrage.triple_vitrage;
 		case 6:
 		case 11:
 		case 16:
 		case 21:
-			return enveloppe.paroi.enums.typeVitrage.triple_vitrage_fe;
+			return TypeVitrage.triple_vitrage_fe;
 		default:
-			return null;
+			return TypeVitrage.simple_vitrage;
 	}
 };
 
@@ -105,22 +107,20 @@ const mapRupteurPontThermique = ({ ctx }: Input): boolean | null => {
 	}
 };
 
-const mapMateriauMenuiserie = ({
-	ctx,
-}: Input): enveloppe.paroi.MateriauMenuiserie | null => {
+const mapMateriauMenuiserie = ({ ctx }: Input): MateriauMenuiserie | null => {
 	switch (ctx.ets.donnee_entree.tv_coef_transparence_ets_id) {
 		case 2:
 		case 3:
 		case 4:
 		case 5:
 		case 6:
-			return enveloppe.paroi.enums.materiauMenuiserie.bois;
+			return MateriauMenuiserie.bois;
 		case 7:
 		case 8:
 		case 9:
 		case 10:
 		case 11:
-			return enveloppe.paroi.enums.materiauMenuiserie.pvc;
+			return MateriauMenuiserie.pvc;
 		case 12:
 		case 13:
 		case 14:
@@ -131,7 +131,7 @@ const mapMateriauMenuiserie = ({
 		case 19:
 		case 20:
 		case 21:
-			return enveloppe.paroi.enums.materiauMenuiserie.metal;
+			return MateriauMenuiserie.metal;
 		default:
 			return null;
 	}
@@ -155,20 +155,19 @@ const mapInclinaison = (value: BaieEts): number => {
 	}
 };
 
-const mapOrientation = (value: BaieEts): enveloppe.paroi.Orientation => {
-	if (isHorizontale(value))
-		return enveloppe.paroi.enums.orientation.horizontale;
+const mapOrientation = (value: BaieEts): Orientation => {
+	if (isHorizontale(value)) return Orientation.horizontale;
 
 	switch (value.donnee_entree.enum_orientation_id) {
 		case "1":
-			return enveloppe.paroi.enums.orientation.sud;
+			return Orientation.sud;
 		case "2":
-			return enveloppe.paroi.enums.orientation.nord;
+			return Orientation.nord;
 		case "3":
-			return enveloppe.paroi.enums.orientation.est;
+			return Orientation.est;
 		case "4":
-			return enveloppe.paroi.enums.orientation.ouest;
+			return Orientation.ouest;
 		case "5":
-			return enveloppe.paroi.enums.orientation.horizontale;
+			return Orientation.horizontale;
 	}
 };

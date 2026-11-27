@@ -13,13 +13,14 @@ import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
-import { importDiagnostic } from "@/handlers/import-diagnostic";
+import { importeDiagnostic } from "@/handlers/importe-diagnostic";
 import { type Adresse } from "@/services/search-adresse";
 import { searchDPE, type DPE } from "@/services/search-dpe";
 import { AdresseAutocomplete } from "./adresse-autocomplete";
 
 interface Props {
-	onSuccess: () => void;
+	/** Appelé avec l'identifiant de la simulation créée (ou existante). */
+	onSuccess: (identifiant: string) => void;
 }
 
 function formatDate(value: string): string {
@@ -84,17 +85,15 @@ export function RechercheDpeForm({ onSuccess }: Props) {
 
 		setPending(true);
 
-		const { success, message } = await importDiagnostic({
-			numero: selectedNumero,
-		});
-
-		if (success) {
-			toast.success(message);
-			onSuccess();
-		} else {
-			toast.error(message);
-		}
+		const result = await importeDiagnostic(selectedNumero);
 		setPending(false);
+
+		if (result.success) {
+			toast.success(result.message);
+			onSuccess(result.identifiant);
+		} else {
+			toast.error(result.message);
+		}
 	}
 
 	return (
@@ -193,6 +192,13 @@ export function RechercheDpeForm({ onSuccess }: Props) {
 					</Button>
 				)}
 			</form>
+
+			{/* Seule la méthode 3CL-DPE 2021 est supportée (DPE v2 et suivants) */}
+			<p className="text-xs text-muted-foreground">
+				Seuls les DPE établis depuis juillet 2021 sont pris en charge. Plusieurs
+				DPE peuvent exister pour une même adresse : vérifiez le type de bâtiment
+				et la date.
+			</p>
 		</div>
 	);
 }

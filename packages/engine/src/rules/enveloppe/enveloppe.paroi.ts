@@ -18,7 +18,7 @@ import { isEspaceTamponSolarise } from "@open-dpe-logement/schemas/enveloppe/loc
 const b = defineRule({
 	titre: "Coefficient de réduction des déperditions thermiques",
 	source: { texte: "3CL-DPE 2021", sections: ["§3.1"] },
-	evaluate: ({ get }: Context, scope: Paroi): number => {
+	formule: ({ evalue }: Context, scope: Paroi): number => {
 		switch (scope.position.mitoyennete) {
 			case Mitoyennete.local_non_residentiel:
 				return 0.2;
@@ -31,10 +31,10 @@ const b = defineRule({
 
 				// Espace tampon solarisé
 				if (isEspaceTamponSolarise(local_non_chauffe)) {
-					const zone_climatique = get("climat . zone climatique");
-					const isolation = get("enveloppe . paroi . isolation", scope);
+					const zone_climatique = evalue("climat . zone climatique");
+					const isolation = evalue("enveloppe . paroi . isolation", scope);
 					return moyenne(
-						...get(
+						...evalue(
 							"enveloppe . local non chauffe . orientations",
 							local_non_chauffe,
 						).map((orientation) =>
@@ -47,7 +47,7 @@ const b = defineRule({
 					);
 				}
 				// Autre local non chauffé
-				return get("enveloppe . local non chauffe . b", local_non_chauffe);
+				return evalue("enveloppe . local non chauffe . b", local_non_chauffe);
 			}
 			default:
 				return 1;
@@ -59,9 +59,9 @@ const aiu = defineRule({
 	titre: "Surface donnant sur un local non chauffé",
 	unite: "m²",
 	source: { texte: "3CL-DPE 2021", sections: ["§3.1"] },
-	evaluate: ({ get }: Context, scope: Paroi): number => {
+	formule: ({ evalue }: Context, scope: Paroi): number => {
 		if (isBaie(scope)) {
-			return get("enveloppe . baie . est double fenetre", scope)
+			return evalue("enveloppe . baie . est double fenetre", scope)
 				? 0
 				: scope.position.local_non_chauffe
 					? scope.position.surface
@@ -78,17 +78,17 @@ const isolation = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/61" },
 	],
-	evaluate: ({ get }: Context, scope: Paroi): boolean => {
+	formule: ({ evalue }: Context, scope: Paroi): boolean => {
 		switch (true) {
 			case isMur(scope):
 				return null !== scope.isolation.etat
 					? scope.isolation.etat
-					: get("enveloppe . mur . annee construction", scope) >= 1975;
+					: evalue("enveloppe . mur . annee construction", scope) >= 1975;
 
 			case isPlancherHaut(scope):
 				return null !== scope.isolation.etat
 					? scope.isolation.etat
-					: get("enveloppe . plancher haut . annee construction", scope) >=
+					: evalue("enveloppe . plancher haut . annee construction", scope) >=
 							1975;
 
 			case isPlancherBas(scope): {
@@ -96,7 +96,7 @@ const isolation = defineRule({
 				switch (scope.position.mitoyennete) {
 					case Mitoyennete.terre_plein:
 						return (
-							get("enveloppe . plancher bas . annee construction", scope) >=
+							evalue("enveloppe . plancher bas . annee construction", scope) >=
 							2001
 						);
 					default:

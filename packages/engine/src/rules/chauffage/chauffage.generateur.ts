@@ -1,147 +1,304 @@
-import * as s from "@open-dpe-logement/schemas";
 import { type Context } from "../../context.js";
 import { defineRule } from "../rule.js";
-import { NonApplicable } from "../../types.js";
+import tables from "../../tables/index.js";
 
-type Scope<
-	T extends s.generateur.GenerateurChauffage = s.generateur.GenerateurChauffage,
-> = T;
+import { ZoneClimatique } from "@open-dpe-logement/schemas/common";
+import { TemperatureDistribution } from "@open-dpe-logement/schemas/chauffage/emetteur";
+import { isSystemeHydraulique } from "@open-dpe-logement/schemas/chauffage/systeme";
+import {
+	type GenerateurChauffage,
+	type GenerateurInconnu,
+	type ChaudiereCombustion,
+	type ChaudiereGaz,
+	type ChaudiereFioul,
+	type ChaudiereCharbon,
+	type ChaudiereBois,
+	type PoeleBouilleur,
+	type GenerateurAirChaudCombustion,
+	type PacHybride,
+	type PacHybrideGaz,
+	type PacHybrideFioul,
+	type PacHybrideBois,
+	type PacGeothermique,
+	type PacAerothermique,
+	isGenerateurInconnu,
+	isChaudiereCombustion,
+	isPacHybride,
+	isChaudiereGaz,
+	isChaudiereFioul,
+	isChaudiereBois,
+	isChaudiereCharbon,
+	isPoeleBouilleur,
+	isGenerateurAirChaudCombustion,
+	isPacGeothermique,
+	isPacAerothermique,
+	isPacHybrideGaz,
+	isPacHybrideFioul,
+	isPacHybrideBois,
+	TypeGenerateur,
+	ModeCombustion,
+} from "@open-dpe-logement/schemas/generateur";
 
-/** Générateurs dont la perte à 30 % de charge est applicable. */
-const isQp30 = (
-	scope: Scope,
-): scope is Scope<
-	| s.generateur.PacHybrideGaz
-	| s.generateur.PacHybrideFioul
-	| s.generateur.ChaudiereGaz
-	| s.generateur.ChaudiereFioul
-	| s.generateur.GenerateurInconnu
-> =>
-	s.generateur.isPacHybrideGaz(scope) ||
-	s.generateur.isPacHybrideFioul(scope) ||
-	s.generateur.isChaudiereGaz(scope) ||
-	s.generateur.isChaudiereFioul(scope) ||
-	s.generateur.isGenerateurInconnu(scope);
-
-/** Générateurs dont la perte à 50 % de charge est applicable. */
-const isQp50 = (
-	scope: Scope,
-): scope is Scope<
-	| s.generateur.PacHybrideBois
-	| s.generateur.ChaudiereBois
-	| s.generateur.ChaudiereCharbon
-	| s.generateur.PoeleBouilleur
-	| s.generateur.GenerateurAirChaudCombustion
-> =>
-	s.generateur.isPacHybrideBois(scope) ||
-	s.generateur.isChaudiereBois(scope) ||
-	s.generateur.isChaudiereCharbon(scope) ||
-	s.generateur.isPoeleBouilleur(scope) ||
-	s.generateur.isGenerateurAirChaudCombustion(scope);
-
-/** Générateurs dont la perte à 100 % de charge est applicable. */
-const isQp100 = (
-	scope: Scope,
-): scope is Scope<
-	| s.generateur.PacHybrideBois
-	| s.generateur.PacHybrideGaz
-	| s.generateur.PacHybrideFioul
-	| s.generateur.ChaudiereGaz
-	| s.generateur.ChaudiereBois
-	| s.generateur.ChaudiereFioul
-	| s.generateur.ChaudiereCharbon
-	| s.generateur.PoeleBouilleur
-	| s.generateur.GenerateurAirChaudCombustion
-	| s.generateur.GenerateurInconnu
-> =>
-	s.generateur.isPacHybride(scope) ||
-	s.generateur.isChaudiereGaz(scope) ||
-	s.generateur.isChaudiereBois(scope) ||
-	s.generateur.isChaudiereFioul(scope) ||
-	s.generateur.isChaudiereCharbon(scope) ||
-	s.generateur.isPoeleBouilleur(scope) ||
-	s.generateur.isGenerateurAirChaudCombustion(scope) ||
-	s.generateur.isGenerateurInconnu(scope);
-
-const generateur = defineRule({
-	titre: "Données calculées du générateur de chauffage",
-	evaluate: (
-		{ get }: Context,
-		scope: Scope,
-	): {
-		pch: number;
-		qp30: number | NonApplicable;
-		qp50: number | NonApplicable;
-		qp100: number | NonApplicable;
-	} => ({
-		pch: get("chauffage . generateur . pch", scope),
-		qp30: isQp30(scope)
-			? get("chauffage . generateur . qp30", scope)
-			: NonApplicable,
-		qp50: isQp50(scope)
-			? get("chauffage . generateur . qp50", scope)
-			: NonApplicable,
-		qp100: isQp100(scope)
-			? get("chauffage . generateur . qp100", scope)
-			: NonApplicable,
-	}),
-});
+type Scope<T extends GenerateurChauffage = GenerateurChauffage> = T;
 
 const pch = defineRule({
 	titre: "Puissance de chauffage",
 	unite: "kW",
 	source: { texte: "3CL-DPE 2021", sections: ["§13.2.2.4"] },
-	evaluate: ({ get, situation }: Context, scope: Scope): number =>
+	formule: ({ evalue, situation }: Context, scope: Scope): number =>
 		situation.chauffage.installations
 			.flatMap((installation) =>
 				installation.systemes.map((systeme) => ({ ...systeme, installation })),
 			)
 			.filter((item) => item.generateur.reference === scope.reference)
-			.reduce((acc, item) => acc + get("chauffage . systeme . pch", item), 0),
+			.reduce(
+				(acc, item) => acc + evalue("chauffage . systeme . pch", item),
+				0,
+			),
+});
+
+const tfonc30 = defineRule({
+	titre: "Température de fonctionnement à 30% de charge",
+	unite: "°C",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1"] },
+
+	condition: (
+		ctx: Context,
+		scope: Scope,
+	): scope is Scope<
+		| ChaudiereGaz
+		| ChaudiereFioul
+		| PacHybrideGaz
+		| PacHybrideFioul
+		| GenerateurInconnu
+	> =>
+		isChaudiereGaz(scope) ||
+		isChaudiereFioul(scope) ||
+		isPacHybrideGaz(scope) ||
+		isPacHybrideFioul(scope) ||
+		isGenerateurInconnu(scope),
+
+	formule: (
+		{ evalue, situation }: Context,
+		scope: Scope<
+			| ChaudiereGaz
+			| ChaudiereFioul
+			| PacHybrideGaz
+			| PacHybrideFioul
+			| GenerateurInconnu
+		>,
+	): number => {
+		if (!isGenerateurInconnu(scope) && scope.signaletique.tfonc30)
+			return scope.signaletique.tfonc30;
+
+		const annee_installation = evalue("generateur . annee installation", scope);
+		return Math.max(
+			...situation.chauffage.installations
+				.flatMap(({ systemes }) => systemes)
+				.filter((item) => item.generateur.reference === scope.reference)
+				.filter((item) => isSystemeHydraulique(item))
+				.flatMap(({ reseau }) =>
+					reseau.emissions.map(({ emetteur }) => {
+						return tables["generateur . tfonc30"].get({
+							mode_combustion: evalue("generateur . mode combustion", scope),
+							annee_installation_generateur: annee_installation,
+							annee_installation_emetteur: evalue(
+								"chauffage . emetteur . annee installation",
+								emetteur,
+							),
+							temperature_distribution: evalue(
+								"chauffage . emetteur . temperature distribution",
+								emetteur,
+							),
+						});
+					}),
+				),
+		);
+	},
+});
+
+const tfonc100 = defineRule({
+	titre: "Température de fonctionnement à 100% de charge",
+	unite: "°C",
+	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1.5"] },
+
+	condition: (
+		ctx: Context,
+		scope: Scope,
+	): scope is Scope<
+		| ChaudiereGaz
+		| ChaudiereFioul
+		| PacHybrideGaz
+		| PacHybrideFioul
+		| GenerateurInconnu
+	> =>
+		isChaudiereGaz(scope) ||
+		isChaudiereFioul(scope) ||
+		isPacHybrideGaz(scope) ||
+		isPacHybrideFioul(scope) ||
+		isGenerateurInconnu(scope),
+
+	formule: (
+		{ evalue, situation }: Context,
+		scope: Scope<
+			| ChaudiereGaz
+			| ChaudiereFioul
+			| PacHybrideGaz
+			| PacHybrideFioul
+			| GenerateurInconnu
+		>,
+	): number => {
+		if (!isGenerateurInconnu(scope) && scope.signaletique.tfonc100)
+			return scope.signaletique.tfonc100;
+
+		return Math.max(
+			...situation.chauffage.installations
+				.flatMap(({ systemes }) => systemes)
+				.filter((item) => item.generateur.reference === scope.reference)
+				.filter((item) => isSystemeHydraulique(item))
+				.flatMap(({ reseau }) =>
+					reseau.emissions.map(({ emetteur }) => {
+						const temperature_distribution = evalue(
+							"chauffage . emetteur . temperature distribution",
+							emetteur,
+						);
+						const annee_installation = evalue(
+							"chauffage . emetteur . annee installation",
+							emetteur,
+						);
+						switch (temperature_distribution) {
+							case TemperatureDistribution.haute:
+								return annee_installation < 1981 ? 80 : 70;
+							case TemperatureDistribution.moyenne: {
+								if (annee_installation < 1981) return 80;
+								else if (annee_installation <= 2000) return 70;
+								else return 60;
+							}
+							case TemperatureDistribution.basse:
+								return annee_installation < 1981 ? 60 : 35;
+						}
+					}),
+				),
+		);
+	},
+});
+
+const scop = defineRule({
+	titre: "Coefficient de performance énergétique saisonnier",
+	source: { texte: "3CL-DPE 2021", sections: ["§12.4.2"] },
+
+	condition: (
+		ctx: Context,
+		scope: Scope,
+	): scope is Scope<PacGeothermique | PacAerothermique> =>
+		isPacGeothermique(scope) || isPacAerothermique(scope),
+
+	formule: (
+		{ evalue, situation }: Context,
+		scope: Scope<PacGeothermique | PacAerothermique>,
+	): number => {
+		if (scope.signaletique.scop) return scope.signaletique.scop;
+		const zone_climatique = evalue("climat . zone climatique");
+		const annee_installation = evalue("generateur . annee installation", scope);
+		switch (scope.type) {
+			case TypeGenerateur.pac_air_air: {
+				switch (zone_climatique) {
+					case ZoneClimatique.H1a:
+					case ZoneClimatique.H1b:
+					case ZoneClimatique.H1c:
+					case ZoneClimatique.H2a:
+					case ZoneClimatique.H2b:
+					case ZoneClimatique.H2c:
+					case ZoneClimatique.H2d:
+						if (annee_installation < 2008) return 2.2;
+						if (annee_installation <= 2014) return 2.3;
+						return 3;
+					case ZoneClimatique.H3:
+						if (annee_installation < 2008) return 2.4;
+						if (annee_installation <= 2014) return 2.6;
+						return 3.3;
+				}
+			}
+			default:
+				return Math.min(
+					...situation.chauffage.installations
+						.flatMap(({ systemes }) => systemes)
+						.filter((item) => item.generateur.reference === scope.reference)
+						.filter((item) => isSystemeHydraulique(item))
+						.flatMap(({ reseau }) =>
+							reseau.emissions.map(({ emetteur }) => {
+								return tables["generateur . scop"].get({
+									type_pac: scope.type,
+									type_emetteur: emetteur.type,
+									zone_climatique,
+									annee_installation,
+								});
+							}),
+						),
+				);
+		}
+	},
 });
 
 const qp30 = defineRule({
 	titre: "Pertes à 30% de la puissance nominale",
 	unite: "kW PCS",
 	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1"] },
-	evaluate: (
-		{ get }: Context,
+
+	condition: (
+		ctx: Context,
+		scope: Scope,
+	): scope is Scope<
+		| PacHybrideGaz
+		| PacHybrideFioul
+		| ChaudiereGaz
+		| ChaudiereFioul
+		| GenerateurInconnu
+	> =>
+		isPacHybrideGaz(scope) ||
+		isPacHybrideFioul(scope) ||
+		isChaudiereGaz(scope) ||
+		isChaudiereFioul(scope) ||
+		isGenerateurInconnu(scope),
+
+	formule: (
+		{ evalue }: Context,
 		scope: Scope<
-			| s.generateur.PacHybrideGaz
-			| s.generateur.PacHybrideFioul
-			| s.generateur.ChaudiereGaz
-			| s.generateur.ChaudiereFioul
-			| s.generateur.GenerateurInconnu
+			| PacHybrideGaz
+			| PacHybrideFioul
+			| ChaudiereGaz
+			| ChaudiereFioul
+			| GenerateurInconnu
 		>,
 	): number => {
-		const energie = s.generateur.isPacHybride(scope)
+		const energie = isPacHybride(scope)
 			? scope.bienergie
-			: get("generateur . energie", scope);
+			: evalue("generateur . energie", scope);
 
-		const kpcs = get("kpcs")[energie];
-		const mode_combustion = get("generateur . mode combustion", scope);
-		const regulation = get("generateur . regulation", scope);
-		const pn = get("generateur . pn", scope);
-		const rpint = (get("generateur . rpint", scope) * 100) / kpcs;
+		const kpcs = evalue("kpcs")[energie];
+		const mode_combustion = evalue("generateur . mode combustion", scope);
+		const regulation = evalue("generateur . regulation", scope);
+		const pn = evalue("generateur . pn", scope);
+		const rpint = (evalue("generateur . rpint", scope) * 100) / kpcs;
 		const tfonc = regulation
-			? get("generateur . tfonc30", scope)
-			: get("generateur . tfonc100", scope);
+			? evalue("chauffage . generateur . tfonc30", scope)
+			: evalue("chauffage . generateur . tfonc100", scope);
 
 		switch (mode_combustion) {
-			case s.generateur.ModeCombustion.standard:
+			case ModeCombustion.standard:
 			case null:
 				return (
 					0.3 *
 					pn *
 					((100 - (rpint + 0.1 * (50 - tfonc))) / (rpint + 0.1 * (50 - tfonc)))
 				);
-			case s.generateur.ModeCombustion.basse_temperature:
+			case ModeCombustion.basse_temperature:
 				return (
 					0.3 *
 					pn *
 					((100 - (rpint + 0.1 * (40 - tfonc))) / (rpint + 0.1 * (40 - tfonc)))
 				);
-			case s.generateur.ModeCombustion.condensation:
+			case ModeCombustion.condensation:
 				return (
 					0.3 *
 					pn *
@@ -155,22 +312,39 @@ const qp50 = defineRule({
 	titre: "Pertes à 50% de la puissance nominale",
 	unite: "kW PCS",
 	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1", "§13.2.2"] },
-	evaluate: (
-		{ get }: Context,
+
+	condition: (
+		ctx: Context,
+		scope: Scope,
+	): scope is Scope<
+		| PacHybrideBois
+		| ChaudiereBois
+		| ChaudiereCharbon
+		| PoeleBouilleur
+		| GenerateurAirChaudCombustion
+	> =>
+		isPacHybrideBois(scope) ||
+		isChaudiereBois(scope) ||
+		isChaudiereCharbon(scope) ||
+		isPoeleBouilleur(scope) ||
+		isGenerateurAirChaudCombustion(scope),
+
+	formule: (
+		{ evalue }: Context,
 		scope: Scope<
-			| s.generateur.PacHybrideBois
-			| s.generateur.ChaudiereBois
-			| s.generateur.ChaudiereCharbon
-			| s.generateur.PoeleBouilleur
-			| s.generateur.GenerateurAirChaudCombustion
+			| PacHybrideBois
+			| ChaudiereBois
+			| ChaudiereCharbon
+			| PoeleBouilleur
+			| GenerateurAirChaudCombustion
 		>,
 	): number => {
-		const energie = s.generateur.isPacHybride(scope)
+		const energie = isPacHybride(scope)
 			? scope.bienergie
-			: get("generateur . energie", scope);
-		const kpcs = get("kpcs")[energie];
-		const pn = get("generateur . pn", scope);
-		const rpint = (get("generateur . rpint", scope) * 100) / kpcs;
+			: evalue("generateur . energie", scope);
+		const kpcs = evalue("kpcs")[energie];
+		const pn = evalue("generateur . pn", scope);
+		const rpint = (evalue("generateur . rpint", scope) * 100) / kpcs;
 		return 0.5 * pn * ((100 - rpint) / rpint);
 	},
 });
@@ -179,38 +353,50 @@ const qp100 = defineRule({
 	titre: "Pertes à 100% de la puissance nominale",
 	unite: "kW PCS",
 	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1", "§13.2.2"] },
-	evaluate: (
-		{ get }: Context,
+
+	condition: (
+		ctx: Context,
+		scope: Scope,
+	): scope is Scope<
+		| PacHybride
+		| ChaudiereCombustion
+		| PoeleBouilleur
+		| GenerateurInconnu
+		| GenerateurAirChaudCombustion
+	> =>
+		isPacHybride(scope) ||
+		isChaudiereCombustion(scope) ||
+		isPoeleBouilleur(scope) ||
+		isGenerateurInconnu(scope) ||
+		isGenerateurAirChaudCombustion(scope),
+
+	formule: (
+		{ evalue }: Context,
 		scope: Scope<
-			| s.generateur.PacHybrideBois
-			| s.generateur.PacHybrideGaz
-			| s.generateur.PacHybrideFioul
-			| s.generateur.ChaudiereGaz
-			| s.generateur.ChaudiereBois
-			| s.generateur.ChaudiereFioul
-			| s.generateur.ChaudiereCharbon
-			| s.generateur.PoeleBouilleur
-			| s.generateur.GenerateurAirChaudCombustion
-			| s.generateur.GenerateurInconnu
+			| PacHybride
+			| ChaudiereCombustion
+			| PoeleBouilleur
+			| GenerateurInconnu
+			| GenerateurAirChaudCombustion
 		>,
 	): number => {
-		const energie = s.generateur.isPacHybride(scope)
+		const energie = isPacHybride(scope)
 			? scope.bienergie
-			: get("generateur . energie", scope);
-		const kpcs = get("kpcs")[energie];
-		const pn = get("generateur . pn", scope);
-		const rpn = (get("generateur . rpn", scope) * 100) / kpcs;
+			: evalue("generateur . energie", scope);
+		const kpcs = evalue("kpcs")[energie];
+		const pn = evalue("generateur . pn", scope);
+		const rpn = (evalue("generateur . rpn", scope) * 100) / kpcs;
 
 		switch (true) {
-			case s.generateur.isChaudiereBois(scope):
-			case s.generateur.isPacHybrideBois(scope):
-			case s.generateur.isPoeleBouilleur(scope):
-			case s.generateur.isChaudiereCharbon(scope):
-			case s.generateur.isGenerateurAirChaudCombustion(scope):
+			case isChaudiereBois(scope):
+			case isPacHybrideBois(scope):
+			case isPoeleBouilleur(scope):
+			case isChaudiereCharbon(scope):
+			case isGenerateurAirChaudCombustion(scope):
 				return pn * ((100 - rpn) / rpn);
 
 			default: {
-				const tfonc100 = get("generateur . tfonc100", scope);
+				const tfonc100 = evalue("chauffage . generateur . tfonc100", scope);
 				return (
 					pn *
 					((100 - (rpn + 0.1 * (70 - tfonc100))) /
@@ -222,7 +408,9 @@ const qp100 = defineRule({
 });
 
 export default {
-	"chauffage . generateur": generateur,
+	"chauffage . generateur . tfonc30": tfonc30,
+	"chauffage . generateur . tfonc100": tfonc100,
+	"chauffage . generateur . scop": scop,
 	"chauffage . generateur . pch": pch,
 	"chauffage . generateur . qp30": qp30,
 	"chauffage . generateur . qp50": qp50,

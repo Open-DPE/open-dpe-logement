@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { type Context, checkAnnee } from "../parser.js";
-import type { EnumValues, Override } from "../utils.js";
+import { type EnumValues, type Override, parseSchema } from "../utils.js";
 import { reference, description, annee } from "../common/common.js";
 import { parsePosition } from "./enveloppe.paroi.js";
 
@@ -88,7 +88,22 @@ export const PorteDto = z
 		menuiserie: MenuiserieDto.meta({ title: "Menuiserie" }),
 		vitrage: VitrageDto.nullable().meta({ title: "Vitrage" }),
 	})
-	.meta({ title: "Porte" });
+	.superRefine((val, ctx) => {
+		if (val.vitrage && val.vitrage.surface > 0.6 * val.position.surface) {
+			ctx.addIssue({
+				code: "too_big",
+				origin: "number",
+				maximum: 0.6 * val.position.surface,
+				path: ["vitrage", "surface"],
+				message: "surface vitrée supérieure à 60 % de la surface de la porte",
+			});
+		}
+	})
+	.meta({
+		title: "Porte",
+		description:
+			"Surface vitrée inférieure ou égale à 60 % de la surface de la porte",
+	});
 
 export type PorteDto = z.infer<typeof PorteDto>;
 export type Porte = Override<PorteDto, { position: Position }> & {
@@ -98,23 +113,12 @@ export type Porte = Override<PorteDto, { position: Position }> & {
 /**
  * @assert année d'installation supérieure ou égale à l'année de construction du bâtiment
  * @assert année d'installation inférieure ou égale à l'année de visite
- * @assert surface vitrée inférieure ou égale à 60 % de la surface de la porte
  */
 export const parsePorte = (val: PorteDto, ctx: Context): Porte => {
 	checkAnnee(val.annee_installation, {
 		...ctx,
 		path: [...ctx.path, "annee_installation"],
 	});
-
-	if (val.vitrage && val.vitrage.surface > 0.6 * val.position.surface) {
-		ctx.addIssue({
-			code: "too_big",
-			origin: "number",
-			maximum: 0.6 * val.position.surface,
-			path: [...ctx.path, "vitrage", "surface"],
-			message: "surface vitrée supérieure à 60 % de la surface de la porte",
-		});
-	}
 
 	return {
 		...val,
@@ -125,3 +129,10 @@ export const parsePorte = (val: PorteDto, ctx: Context): Porte => {
 		}),
 	};
 };
+
+/**
+ * Valide une porte, sans les règles qui dépendent du reste du diagnostic.
+ * @throws {ValidationError}
+ */
+export const parsePorteDto = (val: unknown): PorteDto =>
+	parseSchema(val, PorteDto);

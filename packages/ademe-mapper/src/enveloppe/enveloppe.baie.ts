@@ -1,5 +1,10 @@
-import { enveloppe } from "@open-dpe-logement/schemas";
 import { createReference } from "../utils.js";
+import {
+	mapPositionParoi,
+	mapReferenceParoi,
+	mapTypePoseParoi,
+} from "./enveloppe.paroi.js";
+import { mapMasques } from "./enveloppe.masque.js";
 
 import type {
 	Context,
@@ -7,9 +12,21 @@ import type {
 	BaieVitreeDoubleFenetre,
 } from "../context.js";
 
-import { mapPositionParoi, mapReferenceParoi } from "./enveloppe.paroi.js";
+import {
+	MateriauMenuiserie,
+	Orientation,
+	TypeParoi,
+	TypeVitrage,
+} from "@open-dpe-logement/schemas/enveloppe/paroi";
 
-import { mapMasques } from "./enveloppe.masque.js";
+import {
+	type BaieDto,
+	type FenetreDto,
+	TypeBaie,
+	TypeFermeture,
+	TypeSurvitrage,
+	NatureLameAir,
+} from "@open-dpe-logement/schemas/enveloppe/baie";
 
 type BaieVitreeInput = { value: BaieVitree; ctx: Context };
 
@@ -24,12 +41,9 @@ type Input = {
 	ctx: Context & { baie: BaieVitree };
 };
 
-const kind = "baie";
+const kind = TypeParoi.baie;
 
-export const mapBaies = ({
-	value,
-	ctx,
-}: BaieVitreeInput): enveloppe.baie.BaieSchema[] => {
+export const mapBaies = ({ value, ctx }: BaieVitreeInput): BaieDto[] => {
 	const baie: Input = { key: "baie", value, ctx: { ...ctx, baie: value } };
 	return "baie_vitree_double_fenetre" in value &&
 		value.baie_vitree_double_fenetre
@@ -44,7 +58,7 @@ export const mapBaies = ({
 		: [mapBaie(baie)];
 };
 
-export function mapBaie({ key, value, ctx }: Input): enveloppe.baie.BaieSchema {
+export function mapBaie({ key, value, ctx }: Input): BaieDto {
 	const reference =
 		key === "double-fenetre"
 			? mapReferenceDoubleFenetre(ctx.baie)
@@ -73,32 +87,42 @@ export function mapBaie({ key, value, ctx }: Input): enveloppe.baie.BaieSchema {
 
 	const type = mapType(value);
 	switch (type) {
-		case enveloppe.baie.enums.type.brique_verre_pleine:
-		case enveloppe.baie.enums.type.brique_verre_creuse:
+		case TypeBaie.brique_verre_pleine:
+		case TypeBaie.brique_verre_creuse:
 			return {
 				...base,
 				type,
-				vitrage: { type: enveloppe.paroi.enums.typeVitrage.brique_verre },
+				vitrage: { type: TypeVitrage.brique_verre },
 			};
-		case enveloppe.baie.enums.type.polycarbonate:
+		case TypeBaie.polycarbonate:
 			return {
 				...base,
 				type,
-				vitrage: { type: enveloppe.paroi.enums.typeVitrage.polycarbonate },
+				vitrage: { type: TypeVitrage.polycarbonate },
 			};
-		case enveloppe.baie.enums.type.fenetre_battante:
-		case enveloppe.baie.enums.type.fenetre_coulissante:
-		case enveloppe.baie.enums.type.porte_fenetre_coulissante:
-		case enveloppe.baie.enums.type.porte_fenetre_battante:
+		case TypeBaie.fenetre_battante:
+		case TypeBaie.fenetre_coulissante:
+		case TypeBaie.porte_fenetre_coulissante:
+		case TypeBaie.porte_fenetre_battante:
 			return {
 				...base,
 				type,
 				menuiserie: {
 					materiau: mapMateriau(value),
-					largeur_dormant: mapLargeurDormant(value),
+					largeur_dormant:
+						"largeur_dormant" in value.donnee_entree &&
+						value.donnee_entree.largeur_dormant
+							? value.donnee_entree.largeur_dormant
+							: null,
+					joint:
+						"presence_joint" in value.donnee_entree
+							? (value.donnee_entree.presence_joint ?? null)
+							: null,
+					retour_isolation:
+						"presence_retour_isolation" in value.donnee_entree
+							? (value.donnee_entree.presence_retour_isolation ?? null)
+							: null,
 					soubassement: mapSoubassement(value),
-					joint: mapJoint(value),
-					retour_isolation: mapRetourIsolation(value),
 					rupteur_pont_thermique: mapRupteurPontThermique(value),
 				},
 				vitrage: mapVitrage(value),
@@ -106,23 +130,23 @@ export function mapBaie({ key, value, ctx }: Input): enveloppe.baie.BaieSchema {
 	}
 }
 
-const mapType = (value: Input["value"]): enveloppe.baie.TypeBaie => {
+const mapType = (value: Input["value"]): TypeBaie => {
 	switch (value.donnee_entree.enum_type_baie_id) {
 		case "1":
-			return enveloppe.baie.enums.type.brique_verre_pleine;
+			return TypeBaie.brique_verre_pleine;
 		case "2":
-			return enveloppe.baie.enums.type.brique_verre_creuse;
+			return TypeBaie.brique_verre_creuse;
 		case "3":
-			return enveloppe.baie.enums.type.polycarbonate;
+			return TypeBaie.polycarbonate;
 		case "4":
-			return enveloppe.baie.enums.type.fenetre_battante;
+			return TypeBaie.fenetre_battante;
 		case "5":
-			return enveloppe.baie.enums.type.fenetre_coulissante;
+			return TypeBaie.fenetre_coulissante;
 		case "6":
-			return enveloppe.baie.enums.type.porte_fenetre_coulissante;
+			return TypeBaie.porte_fenetre_coulissante;
 		case "7":
 		case "8":
-			return enveloppe.baie.enums.type.porte_fenetre_battante;
+			return TypeBaie.porte_fenetre_battante;
 	}
 };
 
@@ -139,47 +163,39 @@ const mapProtectionSolaire = (ctx: Input["ctx"]): boolean => {
 	);
 };
 
-const mapTypeFermeture = (baie: BaieVitree): enveloppe.baie.TypeFermeture => {
+const mapTypeFermeture = (baie: BaieVitree): TypeFermeture => {
 	switch (baie.donnee_entree.enum_type_fermeture_id) {
 		case "1":
-			return enveloppe.baie.enums.typeFermeture.sans_fermeture;
+			return TypeFermeture.sans_fermeture;
 		case "2":
-			return enveloppe.baie.enums.typeFermeture.volet_battant_avec_ajours_fixes;
+			return TypeFermeture.volet_battant_avec_ajours_fixes;
 		case "3":
-			return enveloppe.baie.enums.typeFermeture.fermeture_sans_ajours;
+			return TypeFermeture.fermeture_sans_ajours;
 		case "4":
-			return enveloppe.baie.enums.typeFermeture
-				.volets_roulants_pvc_bois_epaisseur_lte_12mm;
+			return TypeFermeture.volets_roulants_pvc_bois_epaisseur_lte_12mm;
 		case "5":
-			return enveloppe.baie.enums.typeFermeture
-				.volet_battant_pvc_bois_epaisseur_lte_22mm;
+			return TypeFermeture.volet_battant_pvc_bois_epaisseur_lte_22mm;
 		case "6":
-			return enveloppe.baie.enums.typeFermeture
-				.volets_roulants_pvc_bois_epaisseur_gt_12mm;
+			return TypeFermeture.volets_roulants_pvc_bois_epaisseur_gt_12mm;
 		case "7":
-			return enveloppe.baie.enums.typeFermeture
-				.volet_battant_pvc_bois_epaisseur_gt_22mm;
+			return TypeFermeture.volet_battant_pvc_bois_epaisseur_gt_22mm;
 		case "8":
-			return enveloppe.baie.enums.typeFermeture.fermeture_isolee_sans_ajours;
+			return TypeFermeture.fermeture_isolee_sans_ajours;
 	}
 };
 
-const mapPosition = ({
-	key,
-	value,
-	ctx,
-}: Input): enveloppe.baie.PositionSchema => {
+const mapPosition = ({ key, value, ctx }: Input): BaieDto["position"] => {
 	const orientation = mapOrientation({ value, ctx });
 	const position = {
 		...mapPositionParoi({ kind, value: ctx.baie, ctx }),
 		surface: ctx.baie.donnee_entree.surface_totale_baie,
 		inclinaison: mapInclinaison({ value, ctx }),
 		reference_baie: mapReferenceBaie({ key, value, ctx }),
-		type_pose: mapTypePose(value),
+		type_pose: mapTypePoseParoi(value),
 		orientation,
 		masques: mapMasques({ value: ctx.baie, ctx }),
 	};
-	return orientation === enveloppe.paroi.enums.orientation.horizontale
+	return orientation === Orientation.horizontale
 		? { ...position, orientation, inclinaison: 0 }
 		: { ...position, orientation };
 };
@@ -199,19 +215,6 @@ const mapReferenceBaie = ({ key, value, ctx }: Input): string | null => {
 		return mapReferenceDoubleFenetre(ctx.baie);
 
 	return null;
-};
-
-const mapTypePose = (value: Input["value"]): enveloppe.paroi.TypePose => {
-	switch (value.donnee_entree.enum_type_pose_id) {
-		case "1":
-			return enveloppe.paroi.enums.typePose.nu_exterieur;
-		case "2":
-			return enveloppe.paroi.enums.typePose.nu_interieur;
-		case "3":
-			return enveloppe.paroi.enums.typePose.tunnel;
-		default:
-			return enveloppe.paroi.enums.typePose.nu_interieur;
-	}
 };
 
 /**
@@ -238,51 +241,39 @@ const mapInclinaison = ({ value, ctx }: Omit<Input, "key">): number => {
 	}
 };
 
-const mapOrientation = ({
-	value,
-	ctx,
-}: Omit<Input, "key">): enveloppe.paroi.Orientation => {
-	if (isHorizontale({ value, ctx }))
-		return enveloppe.paroi.enums.orientation.horizontale;
+const mapOrientation = ({ value, ctx }: Omit<Input, "key">): Orientation => {
+	if (isHorizontale({ value, ctx })) return Orientation.horizontale;
 
 	switch (ctx.baie.donnee_entree.enum_orientation_id) {
 		case "1":
-			return enveloppe.paroi.enums.orientation.sud;
+			return Orientation.sud;
 		case "2":
-			return enveloppe.paroi.enums.orientation.nord;
+			return Orientation.nord;
 		case "3":
-			return enveloppe.paroi.enums.orientation.est;
+			return Orientation.est;
 		case "4":
-			return enveloppe.paroi.enums.orientation.ouest;
+			return Orientation.ouest;
 		case "5":
-			return enveloppe.paroi.enums.orientation.horizontale;
+			return Orientation.horizontale;
 	}
 };
 
-const mapMateriau = (
-	value: Input["value"],
-): enveloppe.paroi.MateriauMenuiserie | null => {
+const mapMateriau = (value: Input["value"]): MateriauMenuiserie | null => {
 	switch (value.donnee_entree.enum_type_materiaux_menuiserie_id) {
 		case "1":
 		case "2":
 			return null;
 		case "3":
-			return enveloppe.paroi.enums.materiauMenuiserie.bois;
+			return MateriauMenuiserie.bois;
 		case "4":
-			return enveloppe.paroi.enums.materiauMenuiserie.bois_metal;
+			return MateriauMenuiserie.bois_metal;
 		case "5":
-			return enveloppe.paroi.enums.materiauMenuiserie.pvc;
+			return MateriauMenuiserie.pvc;
 		case "6":
 		case "7":
-			return enveloppe.paroi.enums.materiauMenuiserie.metal;
+			return MateriauMenuiserie.metal;
 	}
 };
-
-const mapLargeurDormant = (value: Input["value"]): number | null =>
-	"largeur_dormant" in value.donnee_entree &&
-	value.donnee_entree.largeur_dormant
-		? value.donnee_entree.largeur_dormant * 10
-		: null;
 
 const mapSoubassement = (value: Input["value"]): boolean => {
 	switch (value.donnee_entree.enum_type_baie_id) {
@@ -292,16 +283,6 @@ const mapSoubassement = (value: Input["value"]): boolean => {
 			return false;
 	}
 };
-
-const mapJoint = (value: Input["value"]): boolean | null =>
-	"presence_joint" in value.donnee_entree
-		? (value.donnee_entree.presence_joint ?? null)
-		: null;
-
-const mapRetourIsolation = (value: Input["value"]): boolean | null =>
-	"presence_retour_isolation" in value.donnee_entree
-		? (value.donnee_entree.presence_retour_isolation ?? null)
-		: null;
 
 const mapRupteurPontThermique = (value: Input["value"]): boolean | null => {
 	switch (value.donnee_entree.enum_type_materiaux_menuiserie_id) {
@@ -318,50 +299,45 @@ const mapRupteurPontThermique = (value: Input["value"]): boolean | null => {
  * Vitrage d'une fenêtre ou porte-fenêtre (brique de verre et polycarbonate
  * exclus : types de baie à part entière).
  */
-const mapVitrage = (
-	value: Input["value"],
-):
-	enveloppe.baie.VitrageSimpleSchema | enveloppe.baie.VitrageComplexeSchema => {
+const mapVitrage = (value: Input["value"]): FenetreDto["vitrage"] => {
 	const nature_lame = mapNatureLameVitrage(value);
 	const epaisseur_lame = mapEpaisseurLameVitrage(value);
 	switch (value.donnee_entree.enum_type_vitrage_id) {
 		case "2":
 			return value.donnee_entree.vitrage_vir
 				? {
-						type: enveloppe.paroi.enums.typeVitrage.double_vitrage_fe,
+						type: TypeVitrage.double_vitrage_fe,
 						nature_lame,
 						epaisseur_lame,
 					}
 				: {
-						type: enveloppe.paroi.enums.typeVitrage.double_vitrage,
+						type: TypeVitrage.double_vitrage,
 						nature_lame,
 						epaisseur_lame,
 					};
 		case "3":
 			return value.donnee_entree.vitrage_vir
 				? {
-						type: enveloppe.paroi.enums.typeVitrage.triple_vitrage_fe,
+						type: TypeVitrage.triple_vitrage_fe,
 						nature_lame,
 						epaisseur_lame,
 					}
 				: {
-						type: enveloppe.paroi.enums.typeVitrage.triple_vitrage,
+						type: TypeVitrage.triple_vitrage,
 						nature_lame,
 						epaisseur_lame,
 					};
 		default:
-			return { type: enveloppe.paroi.enums.typeVitrage.simple_vitrage };
+			return { type: TypeVitrage.simple_vitrage };
 	}
 };
 
-const mapNatureLameVitrage = (
-	value: Input["value"],
-): enveloppe.baie.NatureLameAir | null => {
+const mapNatureLameVitrage = (value: Input["value"]): NatureLameAir | null => {
 	switch (value.donnee_entree.enum_type_gaz_lame_id) {
 		case "1":
-			return enveloppe.baie.enums.natureLameAir.air;
+			return NatureLameAir.air;
 		case "2":
-			return enveloppe.baie.enums.natureLameAir.argon;
+			return NatureLameAir.argon;
 		default:
 			return null;
 	}
@@ -377,33 +353,16 @@ const mapEpaisseurLameVitrage = (value: Input["value"]): number | null => {
 	}
 };
 
-const mapSurvitrage = (
-	value: Input["value"],
-): enveloppe.baie.SurvitrageSchema | null =>
-	hasSurvitrage(value)
-		? {
-				type: mapTypeSurvitrage(value),
-				epaisseur_lame: mapEpaisseurSurvitrage(value),
-			}
-		: null;
-
-const hasSurvitrage = (value: Input["value"]): boolean => {
+const mapSurvitrage = (value: Input["value"]): BaieDto["survitrage"] => {
 	switch (value.donnee_entree.enum_type_vitrage_id) {
 		case "4":
-			return true;
+			return {
+				type: value.donnee_entree.vitrage_vir
+					? TypeSurvitrage.survitrage_fe
+					: TypeSurvitrage.survitrage_simple,
+				epaisseur_lame: value.donnee_entree.epaisseur_lame || null,
+			};
 		default:
-			return false;
+			return null;
 	}
 };
-
-const mapTypeSurvitrage = (
-	value: Input["value"],
-): enveloppe.baie.TypeSurvitrage | null =>
-	hasSurvitrage(value)
-		? value.donnee_entree.vitrage_vir
-			? enveloppe.baie.enums.typeSurvitrage.survitrage_fe
-			: enveloppe.baie.enums.typeSurvitrage.survitrage_simple
-		: null;
-
-const mapEpaisseurSurvitrage = (value: Input["value"]): number | null =>
-	hasSurvitrage(value) ? value.donnee_entree.epaisseur_lame || null : null;

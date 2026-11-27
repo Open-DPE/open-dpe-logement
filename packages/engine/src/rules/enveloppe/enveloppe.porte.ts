@@ -8,36 +8,24 @@ import {
 
 export type Scope = Porte;
 
-const porte = defineRule({
-	titre: "Données calculées de la porte",
-	evaluate: (
-		{ get }: Context,
-		scope: Scope,
-	): {
-		dp: number;
-		u: number;
-		b: number;
-		aiu: number;
-		isolation: boolean;
-	} => ({
-		dp: get("enveloppe . porte . dp", scope),
-		u: get("enveloppe . porte . u", scope),
-		b: get("enveloppe . paroi . b", scope),
-		aiu: get("enveloppe . paroi . aiu", scope),
-		isolation: get("enveloppe . paroi . isolation", scope),
-	}),
-});
-
 const dp = defineRule({
 	titre: "Déperditions thermiques de la porte",
 	unite: "W/K",
 	source: { texte: "3CL-DPE 2021", sections: ["§3"] },
-	evaluate: ({ get }: Context, scope: Scope): number => {
-		const u = get("enveloppe . porte . u", scope);
+	formule: ({ evalue }: Context, scope: Scope): number => {
+		const u = evalue("enveloppe . porte . u", scope);
 		const sdep = scope.position.surface;
-		const b = get("enveloppe . paroi . b", scope);
-		return sdep * b * u;
+		const b = evalue("enveloppe . paroi . b", scope);
+		return Math.max(0, sdep * b * u);
 	},
+});
+
+const sdep = defineRule({
+	titre: "Surface déperditive",
+	unite: "m²",
+	source: { texte: "3CL-DPE 2021", sections: ["§3"] },
+	formule: ({ evalue }: Context, scope: Scope): number =>
+		evalue("enveloppe . porte . dp", scope) > 0 ? scope.position.surface : 0,
 });
 
 const u = defineRule({
@@ -47,7 +35,7 @@ const u = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/55" },
 	],
-	evaluate: (ctx: Context, scope: Scope): number => {
+	formule: (ctx: Context, scope: Scope): number => {
 		if (scope.u) return scope.u;
 		if (scope.position.sas) return 1.5;
 		if (scope.isolation && !scope.vitrage) return 1.5;
@@ -83,7 +71,7 @@ const u = defineRule({
 });
 
 export default {
-	"enveloppe . porte": porte,
 	"enveloppe . porte . dp": dp,
+	"enveloppe . porte . sdep": sdep,
 	"enveloppe . porte . u": u,
 };

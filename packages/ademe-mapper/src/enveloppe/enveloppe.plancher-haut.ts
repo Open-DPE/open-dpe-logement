@@ -1,25 +1,29 @@
-import { enveloppe } from "@open-dpe-logement/schemas";
 import type { Context, PlancherHaut } from "../context.js";
 import {
 	mapPositionParoi,
+	mapInertieParoi,
 	mapIsolationParoi,
 	mapReferenceParoi,
 } from "./enveloppe.paroi.js";
 
-type Input = { value: PlancherHaut; ctx: Context };
-const kind = "plancher-haut";
+import { TypeParoi } from "@open-dpe-logement/schemas/enveloppe/paroi";
+import {
+	type PlancherHautDto,
+	Configuration,
+	TypePlancherHaut,
+} from "@open-dpe-logement/schemas/enveloppe/plancher-haut";
 
-export const mapPlancherHaut = ({
-	value,
-	ctx,
-}: Input): enveloppe.plancherHaut.PlancherHautSchema => ({
+type Input = { value: PlancherHaut; ctx: Context };
+const kind = TypeParoi.plancher_haut;
+
+export const mapPlancherHaut = ({ value, ctx }: Input): PlancherHautDto => ({
 	reference: mapReferenceParoi({ value, ctx, kind }),
 	description: value.donnee_entree.description ?? "Non renseigné",
 	configuration: mapConfiguration(value),
 	type: mapType(value),
 	u: value.donnee_entree.uph_saisi || null,
 	u0: value.donnee_entree.uph0_saisi || null,
-	inertie: inertie({ value, ctx }),
+	inertie: mapInertieParoi(value),
 	annee_construction: null,
 	annee_renovation: null,
 	position: {
@@ -29,17 +33,16 @@ export const mapPlancherHaut = ({
 	isolation: mapIsolationParoi({ value, ctx, kind }),
 });
 
-const mapConfiguration = (
-	value: PlancherHaut,
-): enveloppe.plancherHaut.Configuration => {
+/**
+ * - Rampants : combles aménagés et chaume ; par défaut sans local adjacent
+ * - Terrasse : dalle béton, plafond lourd et bac acier sans local adjacent
+ * - Plancher : local adjacent (combles perdus, autre local...)
+ */
+const mapConfiguration = (value: PlancherHaut): Configuration => {
 	switch (value.donnee_entree.enum_type_plancher_haut_id) {
-		case "8":
-		case "11":
-		case "16":
-			return enveloppe.plancherHaut.enums.configuration.terrasse;
 		case "12":
 		case "13":
-			return enveloppe.plancherHaut.enums.configuration.rampants;
+			return Configuration.rampants;
 	}
 	switch (value.donnee_entree.enum_type_adjacence_id) {
 		case "1":
@@ -47,61 +50,57 @@ const mapConfiguration = (
 		case "3":
 		case "5":
 		case "6":
-			return enveloppe.plancherHaut.enums.configuration.rampants;
+			return isTerrasse(value)
+				? Configuration.terrasse
+				: Configuration.rampants;
 		default:
-			return enveloppe.plancherHaut.enums.configuration.plancher;
+			return Configuration.plancher;
 	}
 };
 
-const mapType = (
-	value: PlancherHaut,
-): enveloppe.plancherHaut.TypePlancherHaut | null => {
+const isTerrasse = (value: PlancherHaut): boolean => {
+	switch (value.donnee_entree.enum_type_plancher_haut_id) {
+		case "8":
+		case "11":
+		case "16":
+			return true;
+		default:
+			return false;
+	}
+};
+
+const mapType = (value: PlancherHaut): TypePlancherHaut | null => {
 	switch (value.donnee_entree.enum_type_plancher_haut_id) {
 		case "1":
 		case "15":
 			return null;
 		case "2":
-			return enveloppe.plancherHaut.enums.type.plafond_avec_ou_sans_remplissage;
+			return TypePlancherHaut.plafond_avec_ou_sans_remplissage;
 		case "3":
-			return enveloppe.plancherHaut.enums.type
-				.plafond_entre_solives_metalliques;
+			return TypePlancherHaut.plafond_entre_solives_metalliques;
 		case "4":
-			return enveloppe.plancherHaut.enums.type.plafond_entre_solives_bois;
+			return TypePlancherHaut.plafond_entre_solives_bois;
 		case "5":
-			return enveloppe.plancherHaut.enums.type
-				.plafond_bois_sur_solives_metalliques;
+			return TypePlancherHaut.plafond_bois_sur_solives_metalliques;
 		case "6":
-			return enveloppe.plancherHaut.enums.type
-				.plafond_bois_sous_solives_metalliques;
+			return TypePlancherHaut.plafond_bois_sous_solives_metalliques;
 		case "7":
-			return enveloppe.plancherHaut.enums.type.bardeaux_et_remplissage;
+			return TypePlancherHaut.bardeaux_et_remplissage;
 		case "8":
-			return enveloppe.plancherHaut.enums.type.dalle_beton;
+			return TypePlancherHaut.dalle_beton;
 		case "9":
-			return enveloppe.plancherHaut.enums.type.plafond_bois_sur_solives_bois;
+			return TypePlancherHaut.plafond_bois_sur_solives_bois;
 		case "10":
-			return enveloppe.plancherHaut.enums.type.plafond_bois_sous_solives_bois;
+			return TypePlancherHaut.plafond_bois_sous_solives_bois;
 		case "11":
-			return enveloppe.plancherHaut.enums.type.plafond_lourd;
+			return TypePlancherHaut.plafond_lourd;
 		case "12":
-			return enveloppe.plancherHaut.enums.type.combles_amenages_sous_rampant;
+			return TypePlancherHaut.combles_amenages_sous_rampant;
 		case "13":
-			return enveloppe.plancherHaut.enums.type.toiture_chaume;
+			return TypePlancherHaut.toiture_chaume;
 		case "14":
-			return enveloppe.plancherHaut.enums.type.plafond_patre;
+			return TypePlancherHaut.plafond_patre;
 		case "16":
-			return enveloppe.plancherHaut.enums.type.bac_acier;
+			return TypePlancherHaut.bac_acier;
 	}
-};
-
-const inertie = ({ value }: Input): enveloppe.paroi.Inertie | null => {
-	if ("paroi_lourde" in value.donnee_entree) {
-		switch (value.donnee_entree.paroi_lourde) {
-			case true:
-				return enveloppe.paroi.enums.inertie.lourde;
-			case false:
-				return enveloppe.paroi.enums.inertie.legere;
-		}
-	}
-	return null;
 };

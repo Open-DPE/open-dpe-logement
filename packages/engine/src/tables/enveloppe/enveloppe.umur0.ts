@@ -28,6 +28,8 @@ type Query = {
 		enveloppe.mur.Materiau,
 		| typeof enveloppe.mur.Materiau.cloison_platre
 		| typeof enveloppe.mur.Materiau.autres
+		| typeof enveloppe.mur.Materiau.pan_bois_avec_remplissage
+		| typeof enveloppe.mur.Materiau.ossature_bois_avec_remplissage_tout_venant
 	>;
 	annee_construction: number;
 };
@@ -45,8 +47,6 @@ const read = (q: Query): Grille | number => {
 			];
 		case enveloppe.mur.Materiau.pise_ou_beton_terre:
 			return TABLE["Murs en pisé ou béton de terre stabilisé"];
-		case enveloppe.mur.Materiau.pan_bois_avec_remplissage:
-			return TABLE["Murs en pans de bois avec remplissage tout venant"];
 		case enveloppe.mur.Materiau.pan_bois_sans_remplissage:
 			return TABLE["Murs en pans de bois sans remplissage tout venant"];
 		case enveloppe.mur.Materiau.bois_rondin:
@@ -84,8 +84,6 @@ const read = (q: Query): Grille | number => {
 					"Murs en ossature bois avec isolant en remplissage 2001-2005"
 				];
 			return TABLE["Murs en ossature bois avec isolant en remplissage ≥ 2006"];
-		case enveloppe.mur.Materiau.ossature_bois_avec_remplissage_tout_venant:
-			return TABLE["Murs en ossature bois avec remplissage tout venant"];
 		case enveloppe.mur.Materiau.ossature_bois_sans_remplissage:
 			return TABLE["Murs en ossature bois sans remplissage"];
 	}
@@ -119,7 +117,7 @@ const TABLE = {
 			{ epaisseur: 80, borne: "≥", umur0: 1.5 },
 		],
 	"Murs en pierre de taille et moellons avec remplissage tout venant": [
-		{ epaisseur: 50, umur0: 1.9 },
+		{ epaisseur: 50, borne: "≤", umur0: 1.9 },
 		{ epaisseur: 55, umur0: 1.75 },
 		{ epaisseur: 60, umur0: 1.6 },
 		{ epaisseur: 65, umur0: 1.5 },
@@ -138,7 +136,6 @@ const TABLE = {
 		{ epaisseur: 75, umur0: 1.15 },
 		{ epaisseur: 80, borne: "≥", umur0: 1.1 },
 	],
-	"Murs en pans de bois avec remplissage tout venant": 1.7,
 	"Murs en pans de bois sans remplissage tout venant": [
 		{ epaisseur: 8, borne: "≤", umur0: 3 },
 		{ epaisseur: 10, umur0: 2.7 },
@@ -222,11 +219,11 @@ const TABLE = {
 		{ epaisseur: 40, borne: "≥", umur0: 1.8 },
 	],
 	"Brique terre cuite alvéolaire": [
-		{ epaisseur: 30, umur0: 0.47 },
-		{ epaisseur: 37.5, umur0: 0.4 },
+		{ epaisseur: 30, borne: "≤", umur0: 0.47 },
+		{ epaisseur: 37.5, borne: "≥", umur0: 0.4 },
 	],
 	"Mur en béton cellulaire < 2013": [
-		{ epaisseur: 15, umur0: 0.9 },
+		{ epaisseur: 15, borne: "≤", umur0: 0.9 },
 		{ epaisseur: 17.5, umur0: 0.79 },
 		{ epaisseur: 20, umur0: 0.7 },
 		{ epaisseur: 22.5, umur0: 0.63 },
@@ -235,10 +232,10 @@ const TABLE = {
 		{ epaisseur: 30, umur0: 0.49 },
 		{ epaisseur: 32.5, umur0: 0.45 },
 		{ epaisseur: 35, umur0: 0.42 },
-		{ epaisseur: 37.5, umur0: 0.4 },
+		{ epaisseur: 37.5, borne: "≥", umur0: 0.4 },
 	],
 	"Mur en béton cellulaire >= 2013": [
-		{ epaisseur: 15, umur0: 0.69 },
+		{ epaisseur: 15, borne: "≤", umur0: 0.69 },
 		{ epaisseur: 17.5, umur0: 0.6 },
 		{ epaisseur: 20, umur0: 0.53 },
 		{ epaisseur: 22.5, umur0: 0.48 },
@@ -247,7 +244,7 @@ const TABLE = {
 		{ epaisseur: 30, umur0: 0.36 },
 		{ epaisseur: 32.5, umur0: 0.3 },
 		{ epaisseur: 35, umur0: 0.28 },
-		{ epaisseur: 37.5, umur0: 0.22 },
+		{ epaisseur: 37.5, borne: "≥", umur0: 0.22 },
 	],
 	"Murs sandwich béton/isolant/béton (sans isolation rapportée)": [
 		{ epaisseur: 15, borne: "≤", umur0: 0.9 },
@@ -255,7 +252,7 @@ const TABLE = {
 		{ epaisseur: 25, borne: "≥", umur0: 0.45 },
 	],
 	"Murs en ossature bois avec isolant en remplissage ≥ 2006": [
-		{ epaisseur: 10, umur0: 0.45 },
+		{ epaisseur: 10, borne: "≤", umur0: 0.45 },
 		{ epaisseur: 15, umur0: 0.35 },
 		{ epaisseur: 20, umur0: 0.26 },
 		{ epaisseur: 25, umur0: 0.21 },
@@ -265,7 +262,7 @@ const TABLE = {
 		{ epaisseur: 45, borne: "≥", umur0: 0.11 },
 	],
 	"Murs en ossature bois avec isolant en remplissage 2001-2005": [
-		{ epaisseur: 10, umur0: 0.52 },
+		{ epaisseur: 10, borne: "≤", umur0: 0.52 },
 		{ epaisseur: 15, umur0: 0.41 },
 		{ epaisseur: 20, umur0: 0.3 },
 		{ epaisseur: 25, umur0: 0.24 },
@@ -275,7 +272,7 @@ const TABLE = {
 		{ epaisseur: 45, borne: "≥", umur0: 0.13 },
 	],
 	"Murs en ossature bois avec isolant en remplissage <2001": [
-		{ epaisseur: 10, umur0: 0.65 },
+		{ epaisseur: 10, borne: "≤", umur0: 0.65 },
 		{ epaisseur: 15, umur0: 0.45 },
 		{ epaisseur: 20, umur0: 0.34 },
 		{ epaisseur: 25, umur0: 0.28 },
@@ -284,7 +281,6 @@ const TABLE = {
 		{ epaisseur: 40, umur0: 0.18 },
 		{ epaisseur: 45, borne: "≥", umur0: 0.16 },
 	],
-	"Murs en ossature bois avec remplissage tout venant": 1.7,
 	"Murs en ossature bois sans remplissage": [
 		{ epaisseur: 8, borne: "≤", umur0: 3 },
 		{ epaisseur: 10, umur0: 2.7 },

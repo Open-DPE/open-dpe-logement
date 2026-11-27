@@ -1,29 +1,29 @@
 import * as z from "zod";
-import { type Context, checkUniqueReferences } from "../parser.js";
+import { parseSchema } from "../utils.js";
+import { checkUniqueReferences } from "../parser.js";
 import { PanneauPhotovoltaiqueDto } from "./production.panneau-photovoltaique.js";
 
 export const ProductionDto = z
 	.object({
 		panneaux_photovoltaiques: z
 			.array(PanneauPhotovoltaiqueDto)
-			.meta({ title: "Panneaux photovoltaïques" }),
+			.superRefine(checkUniqueReferences)
+			.meta({
+				title: "Panneaux photovoltaïques",
+				description: "Références des panneaux photovoltaïques uniques",
+			}),
 	})
 	.meta({ title: "Production" });
 
 export type ProductionDto = z.infer<typeof ProductionDto>;
 export type Production = ProductionDto;
 
-/**
- * @assert références des panneaux photovoltaïques uniques
- */
-export const parseProduction = (
-	val: ProductionDto,
-	ctx: Context,
-): Production => {
-	checkUniqueReferences(val.panneaux_photovoltaiques, {
-		...ctx,
-		path: [...ctx.path, "panneaux_photovoltaiques"],
-	});
+// Aucune règle ne dépend du reste du diagnostic.
+export const parseProduction = (val: ProductionDto): Production => val;
 
-	return val;
-};
+/**
+ * Valide la production d'énergie.
+ * @throws {ValidationError}
+ */
+export const parseProductionDto = (val: unknown): ProductionDto =>
+	parseSchema(val, ProductionDto);

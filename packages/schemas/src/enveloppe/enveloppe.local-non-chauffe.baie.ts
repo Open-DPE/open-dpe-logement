@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { parseSchema } from "../utils.js";
 import { reference, description, inclinaison } from "../common/common.js";
 
 import {
@@ -49,17 +50,21 @@ const BaieBaseDto = z.object({
 });
 
 const BriqueVerreDto = BaieBaseDto.omit({ materiau_menuiserie: true }).extend({
-	type_vitrage: BaieBaseDto.shape.type_vitrage.extract([TypeVitrage.brique_verre]),
+	type_vitrage: BaieBaseDto.shape.type_vitrage.extract([
+		TypeVitrage.brique_verre,
+	]),
 });
 
 export type BriqueVerreDto = z.infer<typeof BriqueVerreDto>;
 export type BriqueVerre = BriqueVerreDto;
 
-const PolycarbonateDto = BaieBaseDto.omit({ materiau_menuiserie: true }).extend({
-	type_vitrage: BaieBaseDto.shape.type_vitrage.extract([
-		TypeVitrage.polycarbonate,
-	]),
-});
+const PolycarbonateDto = BaieBaseDto.omit({ materiau_menuiserie: true }).extend(
+	{
+		type_vitrage: BaieBaseDto.shape.type_vitrage.extract([
+			TypeVitrage.polycarbonate,
+		]),
+	},
+);
 
 export type PolycarbonateDto = z.infer<typeof PolycarbonateDto>;
 export type Polycarbonate = PolycarbonateDto;
@@ -111,3 +116,10 @@ export function isAutreBaie(
 ): value is AutreBaie | AutreBaieDto {
 	return !isBriqueVerre(value) && !isPolycarbonate(value);
 }
+
+/**
+ * Valide une baie d'un local non chauffé.
+ * @throws {ValidationError}
+ */
+export const parseBaieDto = (val: unknown): BaieDto =>
+	parseSchema(val, BaieDto);

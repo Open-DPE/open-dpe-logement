@@ -1,4 +1,3 @@
-import { enveloppe } from "@open-dpe-logement/schemas";
 import { createReference } from "../utils.js";
 import type {
 	Context,
@@ -6,12 +5,20 @@ import type {
 	MasqueLointainNonHomogene,
 } from "../context.js";
 
+import {
+	type MasqueDto,
+	type MasqueProcheParoiLateraleDto,
+	type MasqueProcheFondBalconOuLoggiasDto,
+	type MasqueProcheBalconOuAuventDto,
+	type MasqueLointainHomogeneDto,
+	type MasqueLointainNonHomogeneDto,
+	SecteurOrientation,
+	TypeMasque,
+} from "@open-dpe-logement/schemas/enveloppe/masque";
+
 type MapperInput = { value: BaieVitree; ctx: Context };
 
-export const mapMasques = ({
-	value,
-	ctx,
-}: MapperInput): enveloppe.masque.MasqueSchema[] =>
+export const mapMasques = ({ value, ctx }: MapperInput): MasqueDto[] =>
 	[
 		mapMasqueProcheParoiLaterale(value),
 		mapMasqueProcheFondBalconOuLoggias(value),
@@ -22,7 +29,7 @@ export const mapMasques = ({
 
 const mapMasqueProcheParoiLaterale = (
 	value: BaieVitree,
-): enveloppe.masque.MasqueProcheParoiLateraleSchema | null => {
+): MasqueProcheParoiLateraleDto | null => {
 	const reference = createReference("masque-proche", value.index);
 	const description = "Paroi latérale";
 	switch (value.donnee_entree.tv_coef_masque_proche_id) {
@@ -30,13 +37,13 @@ const mapMasqueProcheParoiLaterale = (
 			return {
 				reference,
 				description,
-				type: enveloppe.masque.enums.type.paroi_laterale_sans_obstacle_au_sud,
+				type: TypeMasque.paroi_laterale_sans_obstacle_au_sud,
 			};
 		case 18:
 			return {
 				reference,
 				description,
-				type: enveloppe.masque.enums.type.paroi_laterale_avec_obstacle_au_sud,
+				type: TypeMasque.paroi_laterale_avec_obstacle_au_sud,
 			};
 		default:
 			return null;
@@ -45,11 +52,11 @@ const mapMasqueProcheParoiLaterale = (
 
 const mapMasqueProcheFondBalconOuLoggias = (
 	value: BaieVitree,
-): enveloppe.masque.MasqueProcheFondBalconOuLoggiasSchema | null => {
+): MasqueProcheFondBalconOuLoggiasDto | null => {
 	const base = {
 		reference: createReference("masque-proche", value.index),
 		description: "Masque proche en fond de balcon ou de loggias",
-		type: enveloppe.masque.enums.type.fond_balcon,
+		type: TypeMasque.fond_balcon,
 		profondeur: null,
 	};
 	switch (value.donnee_entree.tv_coef_masque_proche_id) {
@@ -76,11 +83,11 @@ const mapMasqueProcheFondBalconOuLoggias = (
 
 const mapMasqueProcheBalconOuAuvent = (
 	value: BaieVitree,
-): enveloppe.masque.MasqueProcheBalconOuAuventSchema | null => {
+): MasqueProcheBalconOuAuventDto | null => {
 	const base = {
 		reference: createReference("masque-proche", value.index),
 		description: "Balcon ou auvent",
-		type: enveloppe.masque.enums.type.balcon_ou_auvent,
+		type: TypeMasque.balcon_ou_auvent,
 		profondeur: null,
 	};
 	switch (value.donnee_entree.tv_coef_masque_proche_id) {
@@ -99,11 +106,11 @@ const mapMasqueProcheBalconOuAuvent = (
 
 const mapMasqueLointainHomogene = (
 	value: BaieVitree,
-): enveloppe.masque.MasqueLointainHomogeneSchema | null => {
+): MasqueLointainHomogeneDto | null => {
 	const base = {
 		reference: createReference("masque-lointain-homogene", value.index),
 		description: "Masque lointain homogène",
-		type: enveloppe.masque.enums.type.homogene,
+		type: TypeMasque.homogene,
 		hauteur: null,
 	};
 
@@ -132,7 +139,7 @@ const mapMasqueLointainHomogene = (
 const mapMasquesLointainsNonHomogenes = ({
 	value,
 	ctx,
-}: MapperInput): enveloppe.masque.MasqueLointainNonHomogeneSchema[] =>
+}: MapperInput): MasqueLointainNonHomogeneDto[] =>
 	ctx.masque_lointain_non_homogene_collection(value).map((masque) => ({
 		reference: createReference(
 			"masque-lointain-non-homogene",
@@ -140,7 +147,7 @@ const mapMasquesLointainsNonHomogenes = ({
 			masque.index,
 		),
 		description: "Masque lointain non homogène",
-		type: enveloppe.masque.enums.type.non_homogene,
+		type: TypeMasque.non_homogene,
 		hauteur: mapHauteur(masque),
 		secteur: mapSecteur(masque),
 	}));
@@ -176,36 +183,34 @@ const mapHauteur = (value: MasqueLointainNonHomogene): number => {
 	}
 };
 
-const mapSecteur = (
-	value: MasqueLointainNonHomogene,
-): enveloppe.masque.SecteurOrientation => {
+const mapSecteur = (value: MasqueLointainNonHomogene): SecteurOrientation => {
 	switch (value.tv_coef_masque_lointain_non_homogene_id) {
 		case 1:
 		case 2:
 		case 3:
 		case 4:
-			return enveloppe.masque.enums.secteur.lateral;
+			return SecteurOrientation.lateral;
 		case 5:
 		case 6:
 		case 7:
 		case 8:
-			return enveloppe.masque.enums.secteur.central;
+			return SecteurOrientation.central;
 		case 9:
 		case 10:
 		case 11:
 		case 12:
-			return enveloppe.masque.enums.secteur.lateral_sud;
+			return SecteurOrientation.lateral_sud;
 		case 13:
 		case 14:
 		case 15:
 		case 16:
-			return enveloppe.masque.enums.secteur.central_sud;
+			return SecteurOrientation.central_sud;
 		case 17:
 		case 18:
 		case 19:
 		case 20:
-			return enveloppe.masque.enums.secteur.lateral;
+			return SecteurOrientation.lateral;
 		default:
-			return enveloppe.masque.enums.secteur.lateral;
+			return SecteurOrientation.lateral;
 	}
 };

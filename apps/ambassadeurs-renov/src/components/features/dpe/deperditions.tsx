@@ -1,50 +1,36 @@
 import { useState } from "react";
-import * as models from "@open-dpe-logement/models";
-import { Content } from "@/components/content";
+import { type Context } from "@open-dpe-logement/client";
 import { RepartitionDeperditions } from "@/components/web-components";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Switch } from "@/components/ui/switch"
-import { Label } from "@/components/ui/label"
+import { Card, CardContent } from "@/components/ui/card"
+import { DpeCardHeader } from "./dpe-card-header"
+import { UniteSwitch } from "./unite-switch";
 import { objectToHundred } from "./utils";
 
-interface Props {
-  data: models.diagnostic.DiagnosticWithData;
-}
+interface Props { engine: Context; }
 
-export function Deperditions({ data }: Props) {
-  const [showPercent, setShowPercent] = useState(false);
+export function Deperditions({ engine }: Props) {
+  const [showPercent, setShowPercent] = useState(true);
 
+  const dp = engine.evalue("enveloppe . dp")
+  const pt = engine.evalue("enveloppe . pt")
+  const dr = engine.evalue("ventilation . dr")
   const values = {
-    dp_murs: data.enveloppe.data.dp_murs,
-    dp_planchers_hauts: data.enveloppe.data.dp_planchers_hauts,
-    dp_planchers_bas: data.enveloppe.data.dp_planchers_bas,
-    dp_baies: data.enveloppe.data.dp_baies,
-    dp_portes: data.enveloppe.data.dp_portes,
-    dr: data.enveloppe.data.dr,
-    pt: data.enveloppe.data.pt,
+    dp_murs: dp.mur,
+    dp_planchers_hauts: dp.plancher_haut,
+    dp_planchers_bas: dp.plancher_bas,
+    dp_baies: dp.baie,
+    dp_portes: dp.porte,
+    dr,
+    pt,
   };
 
   const percentValues = objectToHundred(values);
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="text-md text-center relative">
-          Répartition des déperditions
-          <div className="absolute -top-2 right-0">
-            <Content slug="repartition-deperditions" />
-          </div>
-        </CardTitle>
-      </CardHeader>
+      <DpeCardHeader title="Répartition des déperditions" slug="repartition-deperditions" engine={engine} />
 
       <CardContent>
-        <div className="flex items-center justify-end gap-2 my-4">
-          <Switch
-            id="toggle-unit"
-            checked={showPercent}
-            onCheckedChange={setShowPercent}
-          />
-          <Label htmlFor="toggle-unit">Pourcentage</Label>
-        </div>
+        <UniteSwitch unite="W/K" checked={showPercent} onCheckedChange={setShowPercent} />
 
         <div className="max-w-[360px] m-auto">
           <RepartitionDeperditions

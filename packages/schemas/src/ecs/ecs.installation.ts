@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { type Context, checkAnnee, checkUniqueReferences } from "../parser.js";
-import type { EnumValues, Override } from "../utils.js";
+import { type EnumValues, type Override, parseSchema } from "../utils.js";
 import { reference, description, annee } from "../common/common.js";
 import { type Systeme, SystemeDto, parseSysteme } from "./ecs.systeme.js";
 
@@ -33,7 +33,15 @@ export const InstallationDto = z
 		solaire_thermique: SolaireThermiqueDto.nullable().meta({
 			title: "Solaire thermique",
 		}),
-		systemes: z.array(SystemeDto).min(1).max(2).meta({ title: "Systèmes" }),
+		systemes: z
+			.array(SystemeDto)
+			.min(1)
+			.max(2)
+			.superRefine(checkUniqueReferences)
+			.meta({
+				title: "Systèmes",
+				description: "Références des systèmes uniques",
+			}),
 	})
 	.meta({ title: "Installation" });
 
@@ -44,7 +52,6 @@ export type Installation = Override<InstallationDto, { systemes: Systeme[] }>;
 /**
  * @assert année d'installation du solaire thermique supérieure ou égale à l'année de construction du bâtiment
  * @assert année d'installation du solaire thermique inférieure ou égale à l'année de visite
- * @assert références des systèmes uniques
  */
 export const parseInstallation = (
 	val: InstallationDto,
@@ -54,10 +61,6 @@ export const parseInstallation = (
 		...ctx,
 		path: [...ctx.path, "solaire_thermique", "annee_installation"],
 	});
-	checkUniqueReferences(val.systemes, {
-		...ctx,
-		path: [...ctx.path, "systemes"],
-	});
 
 	return {
 		...val,
@@ -66,3 +69,10 @@ export const parseInstallation = (
 		),
 	};
 };
+
+/**
+ * Valide une installation d'eau chaude sanitaire, sans les règles qui dépendent du reste du diagnostic.
+ * @throws {ValidationError}
+ */
+export const parseInstallationDto = (val: unknown): InstallationDto =>
+	parseSchema(val, InstallationDto);

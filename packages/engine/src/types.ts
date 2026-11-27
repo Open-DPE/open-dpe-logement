@@ -12,13 +12,6 @@ export type NonNullableAll<T extends Record<string, any>> = {
 	[k in keyof T]: NonNullable<T[k]>;
 };
 
-export const NonApplicable = "non-applicable";
-export type NonApplicable = typeof NonApplicable;
-export type Value<T> = T | NonApplicable;
-
-export const isApplicable = <T>(value: T | NonApplicable): value is T =>
-	value !== NonApplicable;
-
 export type Totalise<T> = T & { total: number };
 export type ParMois<T> = { [K in Mois]: T };
 export type ParEnergie<T> = { [K in Energie]: T };
@@ -29,16 +22,6 @@ export type ParTauxCharge<T> = { [K in TauxCharge]: T };
 export type Performance = Totalise<{
 	[K in Usage]: Totalise<ParEnergie<number>>;
 }>;
-
-/**
- * @deprecated Use Totalise instead.
- */
-export type Total<T> = T & { total: number };
-
-/**
- * @deprecated Use Performance instead.
- */
-export type ParUsageEtEnergie<T> = { [K in Usage]: ParEnergie<T> };
 
 export type Consommation = {
 	usage: Usage;

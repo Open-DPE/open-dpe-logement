@@ -1,4 +1,4 @@
-import { generateur } from "@open-dpe-logement/schemas";
+import { Label } from "@open-dpe-logement/schemas/generateur";
 import { defineTable } from "../table.js";
 
 const cr = defineTable({
@@ -15,7 +15,7 @@ const cr = defineTable({
 
 type Query = {
 	ballon_vertical: boolean;
-	label: generateur.LabelEcs | false;
+	label: Label | false;
 	volume: number;
 };
 
@@ -28,9 +28,9 @@ const readVolume = (q: Query) => {
 
 const readLabel = (q: Query) => {
 	switch (q.label) {
-		case generateur.Label.ne_performance_b:
+		case Label.ne_performance_b:
 			return "Catégorie B ou 2 étoiles";
-		case generateur.Label.ne_performance_c:
+		case Label.ne_performance_c:
 			return "Catégorie C ou 3 étoiles";
 		default:
 			return "Autres ou inconnue";

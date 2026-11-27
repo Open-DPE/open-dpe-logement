@@ -1,6 +1,5 @@
 import { type Context } from "../../context.js";
 import { defineRule } from "../rule.js";
-import { NonApplicable, isApplicable } from "../../types.js";
 import { interpolation } from "../../mecanisms/index.js";
 import tables from "../../tables/index.js";
 import { Mitoyennete } from "@open-dpe-logement/schemas/enveloppe/paroi";
@@ -11,49 +10,36 @@ import {
 
 export type Scope = PlancherBas;
 
-const plancher_bas = defineRule({
-	titre: "Données calculées du plancher bas",
-	evaluate: (
-		{ get }: Context,
-		scope: Scope,
-	): {
-		dp: number;
-		u: number;
-		u0: number;
-		b: number;
-		aiu: number;
-		isolation: boolean;
-	} => ({
-		dp: get("enveloppe . plancher bas . dp", scope),
-		u: get("enveloppe . plancher bas . u", scope),
-		u0: get("enveloppe . plancher bas . u0", scope),
-		b: get("enveloppe . paroi . b", scope),
-		aiu: get("enveloppe . paroi . aiu", scope),
-		isolation: get("enveloppe . paroi . isolation", scope),
-	}),
-});
-
 const dp = defineRule({
 	titre: "Déperditions thermiques du plancher bas",
 	unite: "W/K",
 	source: { texte: "3CL-DPE 2021", sections: ["§3"] },
-	evaluate: ({ get }: Context, scope: Scope): number => {
-		const u = get("enveloppe . plancher bas . u", scope);
-		const b = get("enveloppe . paroi . b", scope);
+	formule: ({ evalue }: Context, scope: Scope): number => {
+		const u = evalue("enveloppe . plancher bas . u", scope);
+		const b = evalue("enveloppe . paroi . b", scope);
 		const sdep = scope.position.surface;
-		return sdep * b * u;
+		return Math.max(0, sdep * b * u);
 	},
+});
+
+const sdep = defineRule({
+	titre: "Surface déperditive",
+	unite: "m²",
+	source: { texte: "3CL-DPE 2021", sections: ["§3"] },
+	formule: ({ evalue }: Context, scope: Scope): number =>
+		evalue("enveloppe . plancher bas . dp", scope) > 0
+			? scope.position.surface
+			: 0,
 });
 
 const u = defineRule({
 	titre: "Coefficient de transmission thermique du plancher bas",
 	unite: "W/(m²·K)",
 	source: { texte: "3CL-DPE 2021", sections: ["§3.2.2"] },
-	evaluate: ({ get }: Context, scope: Scope): number => {
-		const ue = get("enveloppe . plancher bas . ue", scope);
-		const upb = get("enveloppe . plancher bas . upb", scope);
-		return isApplicable(ue) ? ue : upb;
-	},
+	formule: ({ evalue }: Context, scope: Scope): number =>
+		isMitoyenneteUe(scope)
+			? evalue("enveloppe . plancher bas . ue", scope)
+			: evalue("enveloppe . plancher bas . upb", scope),
 });
 
 const utab = defineRule({
@@ -61,8 +47,8 @@ const utab = defineRule({
 	unite: "W/(m²·K)",
 	export: false,
 	source: { texte: "3CL-DPE 2021", sections: ["§3.2.2"] },
-	evaluate: ({ get }: Context, scope: Scope): number => {
-		let annee_construction_isolation = get(
+	formule: ({ evalue }: Context, scope: Scope): number => {
+		let annee_construction_isolation = evalue(
 			"enveloppe . plancher bas . annee construction",
 			scope,
 		);
@@ -75,8 +61,8 @@ const utab = defineRule({
 		}
 
 		return tables["enveloppe . upb"].get({
-			zone_climatique: get("climat . zone climatique"),
-			effet_joule: get("chauffage . effet joule"),
+			zone_climatique: evalue("climat . zone climatique"),
+			effet_joule: evalue("chauffage . effet joule"),
 			annee_construction_isolation,
 		});
 	},
@@ -87,10 +73,10 @@ const upb = defineRule({
 	unite: "W/(m²·K)",
 	export: false,
 	source: { texte: "3CL-DPE 2021", sections: ["§3.2.2"] },
-	evaluate: ({ get }: Context, scope: Scope): number => {
+	formule: ({ evalue }: Context, scope: Scope): number => {
 		if (scope.u) return scope.u;
 
-		const u0 = get("enveloppe . plancher bas . u0", scope);
+		const u0 = evalue("enveloppe . plancher bas . u0", scope);
 		const { isolation } = scope;
 		if (false === isolation.etat) return u0;
 		if (isolation.etat && isolation.resistance_thermique)
@@ -98,39 +84,50 @@ const upb = defineRule({
 		if (isolation.etat && isolation.epaisseur)
 			return 1 / (1 / u0 + isolation.epaisseur / 1000 / 0.042);
 
-		return Math.min(u0, get("enveloppe . plancher bas . utab", scope));
+		return Math.min(u0, evalue("enveloppe . plancher bas . utab", scope));
 	},
 });
+
+/** Plancher bas sur terre-plein, vide sanitaire ou sous-sol non chauffé : U = Ue (§3.2.2). */
+const isMitoyenneteUe = ({ position }: Scope): boolean =>
+	position.mitoyennete === Mitoyennete.terre_plein ||
+	position.mitoyennete === Mitoyennete.vide_sanitaire ||
+	position.mitoyennete === Mitoyennete.sous_sol_non_chauffe;
 
 const ue = defineRule({
 	titre: "Coefficient de transmission thermique du plancher sur terre plein",
 	unite: "W/(m²·K)",
 	prive: true,
 	source: { texte: "3CL-DPE 2021", sections: ["§3.2.2"] },
-	evaluate: ({ get }: Context, scope: Scope): number | NonApplicable => {
+	formule: ({ evalue }: Context, scope: Scope): number => {
 		switch (scope.position.mitoyennete) {
 			case Mitoyennete.terre_plein:
 			case Mitoyennete.vide_sanitaire:
 			case Mitoyennete.sous_sol_non_chauffe: {
 				const surface_ue = scope.position.surface_ue;
 				const perimetre_ue = scope.position.perimetre_ue;
-				return interpolation({
-					x: Math.round((2 * surface_ue) / perimetre_ue),
-					y: get("enveloppe . plancher bas . upb", scope),
-					points: tables["enveloppe . ue"]
-						.get({
-							mitoyennete: scope.position.mitoyennete,
-							annee_construction: get(
-								"enveloppe . plancher bas . annee construction",
-								scope,
-							),
-						})
-						.map((item) => ({ x: item["2sp"], y: item.upb, q: item.ue })),
-				});
+				return Math.max(
+					0,
+					interpolation({
+						x: Math.max(1, Math.round((2 * surface_ue) / perimetre_ue)),
+						y: evalue("enveloppe . plancher bas . upb", scope),
+						points: tables["enveloppe . ue"]
+							.get({
+								mitoyennete: scope.position.mitoyennete,
+								annee_construction: evalue(
+									"enveloppe . plancher bas . annee construction",
+									scope,
+								),
+							})
+							.map((item) => ({ x: item["2sp"], y: item.upb, q: item.ue })),
+					}),
+				);
 			}
 
 			default:
-				return NonApplicable;
+				throw new Error(
+					`[Règle] Ue non défini pour un plancher ${scope.position.mitoyennete}`,
+				);
 		}
 	},
 });
@@ -139,7 +136,7 @@ const u0 = defineRule({
 	titre: "Coefficient de transmission thermique du plancher bas non isolé",
 	unite: "W/(m²·K)",
 	source: { texte: "3CL-DPE 2021", sections: ["§3.2.2"] },
-	evaluate: (ctx: Context, { u0, type }: Scope): number => {
+	formule: (ctx: Context, { u0, type }: Scope): number => {
 		if (u0) return u0;
 		switch (type) {
 			case TypePlancherBas.plancher_avec_ou_sans_remplissage:
@@ -170,13 +167,13 @@ const annee_construction = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/57" },
 	],
-	evaluate: ({ situation }: Context, { annee_construction }: Scope): number =>
+	formule: ({ situation }: Context, { annee_construction }: Scope): number =>
 		annee_construction ?? situation.batiment.annee_construction,
 });
 
 export default {
-	"enveloppe . plancher bas": plancher_bas,
 	"enveloppe . plancher bas . dp": dp,
+	"enveloppe . plancher bas . sdep": sdep,
 	"enveloppe . plancher bas . u": u,
 	"enveloppe . plancher bas . utab": utab,
 	"enveloppe . plancher bas . u0": u0,

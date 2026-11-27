@@ -9,4 +9,5 @@ export {
 	type Vitrage,
 	MateriauMenuiserie,
 	TypeVitrage,
+	parsePorteDto,
 } from "./enveloppe.porte.js";

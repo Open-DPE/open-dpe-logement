@@ -5,4 +5,5 @@ export {
 	TypeRegulation,
 	TypeProgrammation,
 	UsageSolaire,
+	parseInstallationDto,
 } from "./chauffage.installation.js";

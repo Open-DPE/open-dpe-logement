@@ -6,25 +6,10 @@ import tables from "../../tables/index.js";
 import { CodeDepartement } from "@open-dpe-logement/schemas/batiment";
 import { ZoneClimatique } from "@open-dpe-logement/schemas/common";
 
-const climat = defineRule({
-	titre: "Données climatiques calculées",
-	evaluate: ({
-		get,
-	}: Context): {
-		zone_climatique: ZoneClimatique;
-		tbase: number;
-		sollicitations: ParMois<Sollicitations>;
-	} => ({
-		zone_climatique: get("climat . zone climatique"),
-		tbase: get("climat . tbase"),
-		sollicitations: get("climat . sollicitations"),
-	}),
-});
-
 const zone_climatique = defineRule({
 	titre: "Zone climatique",
 	source: { texte: "3CL-DPE 2021", sections: ["§18.1"] },
-	evaluate: ({ situation }: Context): ZoneClimatique => {
+	formule: ({ situation }: Context): ZoneClimatique => {
 		switch (situation.batiment.adresse.code_departement) {
 			case CodeDepartement["02"]:
 			case CodeDepartement["14"]:
@@ -138,9 +123,9 @@ const tbase = defineRule({
 	titre: "Température extérieure de base",
 	unite: "°C",
 	source: { texte: "3CL-DPE 2021", sections: ["§18.1"] },
-	evaluate: (ctx: Context): number => {
+	formule: (ctx: Context): number => {
 		const { altitude } = ctx.situation.batiment;
-		switch (ctx.get("climat . zone climatique")) {
+		switch (ctx.evalue("climat . zone climatique")) {
 			case ZoneClimatique.H1a:
 			case ZoneClimatique.H1b:
 			case ZoneClimatique.H1c: {
@@ -169,17 +154,19 @@ const sollicitations = defineRule({
 	titre: "Sollicitations climatiques",
 	note: "La présence majoritaire de matériaux anciens est saisie pour prendre en compte les murs non déperditifs",
 	source: { texte: "3CL-DPE 2021", sections: ["§18.2"] },
-	evaluate: ({ get, situation }: Context): ParMois<Sollicitations> =>
+	references: [
+		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/68" },
+	],
+	formule: ({ evalue, situation }: Context): ParMois<Sollicitations> =>
 		tables["climat . sollicitations"].get({
-			zone_climatique: get("climat . zone climatique"),
+			zone_climatique: evalue("climat . zone climatique"),
 			materiaux_anciens: situation.batiment.materiaux_anciens,
 			altitude: situation.batiment.altitude,
-			inertie: get("enveloppe . inertie"),
+			inertie: evalue("enveloppe . inertie"),
 		}),
 });
 
 export default {
-	climat,
 	"climat . zone climatique": zone_climatique,
 	"climat . tbase": tbase,
 	"climat . sollicitations": sollicitations,

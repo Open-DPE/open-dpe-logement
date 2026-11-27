@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { type Context, checkUniqueReferences } from "../parser.js";
-import { type Override } from "../utils.js";
+import { type Override, parseSchema } from "../utils.js";
 
 import {
 	type Installation,
@@ -10,7 +10,13 @@ import {
 
 export const RefroidissementDto = z
 	.object({
-		installations: z.array(InstallationDto).meta({ title: "Installations" }),
+		installations: z
+			.array(InstallationDto)
+			.superRefine(checkUniqueReferences)
+			.meta({
+				title: "Installations",
+				description: "Références des installations uniques",
+			}),
 	})
 	.meta({ title: "Refroidissement" });
 
@@ -21,17 +27,10 @@ export type Refroidissement = Override<
 	{ installations: Installation[] }
 >;
 
-/**
- * @assert références des installations uniques
- */
 export const parseRefroidissement = (
 	val: RefroidissementDto,
 	ctx: Context,
 ): Refroidissement => {
-	checkUniqueReferences(val.installations, {
-		path: [...ctx.path, "installations"],
-		addIssue: ctx.addIssue,
-	});
 	return {
 		installations: val.installations.map((installation, index) =>
 			parseInstallation(installation, {
@@ -41,3 +40,10 @@ export const parseRefroidissement = (
 		),
 	};
 };
+
+/**
+ * Valide le refroidissement, sans les règles qui dépendent du reste du diagnostic.
+ * @throws {ValidationError}
+ */
+export const parseRefroidissementDto = (val: unknown): RefroidissementDto =>
+	parseSchema(val, RefroidissementDto);

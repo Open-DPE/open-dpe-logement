@@ -13,28 +13,6 @@ import {
 
 export type Scope<T extends Baie = Baie> = T;
 
-const baie = defineRule({
-	titre: "Données calculées de la baie du local non chauffé",
-	evaluate: (
-		{ get }: Context,
-		scope: Scope,
-	): {
-		aue: number;
-		aiu: number;
-		isolation: boolean;
-		sst: Totalise<ParMois<number>>;
-		c1: ParMois<number>;
-		t: number;
-	} => ({
-		aue: get("enveloppe . local non chauffe . baie . aue", scope),
-		aiu: get("enveloppe . local non chauffe . baie . aiu", scope),
-		isolation: get("enveloppe . local non chauffe . baie . isolation", scope),
-		sst: get("enveloppe . local non chauffe . baie . sst", scope),
-		c1: get("enveloppe . local non chauffe . baie . c1", scope),
-		t: get("enveloppe . local non chauffe . baie . t", scope),
-	}),
-});
-
 const aue = defineRule({
 	titre: "Surface donnant sur l'extérieur ou en contact avec le sol",
 	unite: "m²",
@@ -42,7 +20,7 @@ const aue = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/40" },
 	],
-	evaluate: (ctx: Context, { position }: Scope): number => {
+	formule: (ctx: Context, { position }: Scope): number => {
 		switch (position.mitoyennete) {
 			case Mitoyennete.exterieur:
 			case Mitoyennete.enterre:
@@ -62,7 +40,7 @@ const aiu = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/40" },
 	],
-	evaluate: (ctx: Context, { position }: Scope): number => {
+	formule: (ctx: Context, { position }: Scope): number => {
 		switch (position.mitoyennete) {
 			case Mitoyennete.local_residentiel:
 			case Mitoyennete.local_non_residentiel:
@@ -79,7 +57,7 @@ const isolation = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/39" },
 	],
-	evaluate: (ctx: Context, { type_vitrage }: Scope): boolean => {
+	formule: (ctx: Context, { type_vitrage }: Scope): boolean => {
 		switch (type_vitrage) {
 			case TypeVitrage.triple_vitrage:
 			case TypeVitrage.triple_vitrage_fe:
@@ -94,10 +72,10 @@ const sst = defineRule({
 	titre: "Surface sud équivalente",
 	unite: "m²",
 	source: { texte: "3CL-DPE 2021", sections: ["§6.3"] },
-	evaluate: ({ get }: Context, scope: Scope): Totalise<ParMois<number>> => {
+	formule: ({ evalue }: Context, scope: Scope): Totalise<ParMois<number>> => {
 		const { surface, mitoyennete } = scope.position;
-		const t = get("enveloppe . local non chauffe . baie . t", scope);
-		const c1 = get("enveloppe . local non chauffe . baie . c1", scope);
+		const t = evalue("enveloppe . local non chauffe . baie . t", scope);
+		const c1 = evalue("enveloppe . local non chauffe . baie . c1", scope);
 		return totalise(
 			createParMois((m) =>
 				mitoyennete === Mitoyennete.exterieur
@@ -111,9 +89,9 @@ const sst = defineRule({
 const c1 = defineRule({
 	titre: "Coefficient d'orientation et d'inclinaison",
 	source: { texte: "3CL-DPE 2021", sections: ["§18.5"] },
-	evaluate: ({ get }: Context, { position }: Scope): ParMois<number> =>
+	formule: ({ evalue }: Context, { position }: Scope): ParMois<number> =>
 		tables["climat . c1"].get({
-			zone_climatique: get("climat . zone climatique"),
+			zone_climatique: evalue("climat . zone climatique"),
 			orientation: position.orientation,
 			inclinaison: position.inclinaison,
 		}),
@@ -126,7 +104,7 @@ const t = defineRule({
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/44" },
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/55" },
 	],
-	evaluate: ({ get }: Context, scope: Scope): number => {
+	formule: ({ evalue }: Context, scope: Scope): number => {
 		switch (scope.type_vitrage) {
 			case TypeVitrage.polycarbonate:
 			case TypeVitrage.brique_verre:
@@ -142,7 +120,6 @@ const t = defineRule({
 });
 
 export default {
-	"enveloppe . local non chauffe . baie": baie,
 	"enveloppe . local non chauffe . baie . aue": aue,
 	"enveloppe . local non chauffe . baie . aiu": aiu,
 	"enveloppe . local non chauffe . baie . isolation": isolation,

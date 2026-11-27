@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { type Context, checkAnnee, checkEntityExists } from "../parser.js";
+import { type Context, checkAnnee, findEntity } from "../parser.js";
 import type { Baie } from "./enveloppe.baie.js";
 import type { Mur, MurDto } from "./enveloppe.mur.js";
 import type { PlancherBas, PlancherBasDto } from "./enveloppe.plancher-bas.js";
@@ -32,9 +32,7 @@ export const isPlancherBas = (value: Paroi): value is PlancherBas =>
 export const isPlancherHaut = (value: Paroi): value is PlancherHaut =>
 	value._kind === TypeParoi.plancher_haut;
 
-/**
- * @assert référence du local non chauffé pointe vers un local non chauffé existant
- */
+// L'existence du local non chauffé est contrôlée par le schéma de l'enveloppe.
 export const parsePosition = <P extends PositionDto>(
 	val: P,
 	ctx: Context,
@@ -45,13 +43,9 @@ export const parsePosition = <P extends PositionDto>(
 	if (reference_local_non_chauffe === null)
 		return { ...val, local_non_chauffe: null } as PositionLiee<P>;
 
-	const local_non_chauffe = checkEntityExists(
+	const local_non_chauffe = findEntity(
 		reference_local_non_chauffe,
 		ctx.payload.enveloppe.locaux_non_chauffes,
-		{
-			...ctx,
-			path: [...ctx.path, "reference_local_non_chauffe"],
-		},
 	);
 
 	if (!local_non_chauffe) return z.NEVER;
@@ -59,14 +53,58 @@ export const parsePosition = <P extends PositionDto>(
 	return { ...val, local_non_chauffe } as PositionLiee<P>;
 };
 
+/** Années d'une paroi opaque. */
+type AnneesParoi = {
+	annee_construction: number | null;
+	annee_renovation: number | null;
+	isolation: { etat: boolean | null; annee_installation?: number | null };
+};
+
+/**
+ * Règle de schéma (`superRefine`) d'une paroi opaque : cohérence de ses années.
+ */
+export const checkParoiOpaque = (
+	val: AnneesParoi,
+	ctx: z.RefinementCtx,
+): void => {
+	if (
+		val.annee_construction &&
+		val.annee_renovation &&
+		val.annee_renovation < val.annee_construction
+	) {
+		ctx.addIssue({
+			code: "too_small",
+			origin: "number",
+			minimum: val.annee_construction,
+			path: ["annee_renovation"],
+			message:
+				"année de rénovation inférieure à l'année de construction de la paroi",
+		});
+	}
+
+	const compare = val.annee_renovation ?? val.annee_construction;
+	if (
+		val.isolation.etat &&
+		val.isolation.annee_installation &&
+		compare &&
+		val.isolation.annee_installation < compare
+	) {
+		ctx.addIssue({
+			code: "too_small",
+			origin: "number",
+			minimum: compare,
+			path: ["isolation", "annee_installation"],
+			message:
+				"année d'isolation inférieure à l'année de construction ou de rénovation de la paroi",
+		});
+	}
+};
+
 /**
  * @assert année de construction supérieure ou égale à l'année de construction du bâtiment
  * @assert année de construction inférieure ou égale à l'année de visite
- * @assert année de rénovation supérieure ou égale à l'année de construction de la paroi
  * @assert année de rénovation inférieure ou égale à l'année de visite
  * @assert année d'isolation supérieure ou égale à l'année de construction du bâtiment
- * @assert année d'isolation supérieure ou égale à l'année de construction de la paroi
- * @assert année d'isolation supérieure ou égale à l'année de rénovation de la paroi
  * @assert année d'isolation inférieure ou égale à l'année de visite
  */
 export const parseParoiOpaque = (
@@ -82,37 +120,10 @@ export const parseParoiOpaque = (
 		path: [...ctx.path, "annee_renovation"],
 	});
 
-	if (
-		val.annee_construction &&
-		val.annee_renovation &&
-		val.annee_renovation < val.annee_construction
-	) {
-		ctx.addIssue({
-			code: "too_small",
-			origin: "number",
-			minimum: val.annee_construction,
-			path: [...ctx.path, "annee_renovation"],
-			message:
-				"année de rénovation inférieure à l'année de construction de la paroi",
-		});
-	}
-
 	if (val.isolation.etat && val.isolation.annee_installation) {
 		checkAnnee(val.isolation.annee_installation, {
 			...ctx,
 			path: [...ctx.path, "isolation", "annee_installation"],
 		});
-
-		const compare = val.annee_renovation ?? val.annee_construction;
-		if (compare && val.isolation.annee_installation < compare) {
-			ctx.addIssue({
-				code: "too_small",
-				origin: "number",
-				minimum: compare,
-				path: [...ctx.path, "isolation", "annee_installation"],
-				message:
-					"année d'isolation inférieure à l'année de construction ou de rénovation de la paroi",
-			});
-		}
 	}
 };

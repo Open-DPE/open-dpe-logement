@@ -19,4 +19,11 @@ describe("registry", () => {
 		);
 		expect(Object.keys(registry).sort()).toEqual([...new Set(expected)].sort());
 	});
+
+	it("chaque règle porte un titre", () => {
+		const anonymes = Object.entries(registry)
+			.filter(([, rule]) => !rule.titre)
+			.map(([key]) => key);
+		expect(anonymes).toEqual([]);
+	});
 });

@@ -25,4 +25,5 @@ export {
 	TypeVentilation,
 	isVentilationNaturelle,
 	isVentilationMecanique,
+	parseInstallationDto,
 } from "./ventilation.installation.js";

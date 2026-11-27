@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { parseSchema } from "../utils.js";
 import { reference, description } from "../common/common.js";
 import { Mitoyennete } from "./enveloppe.paroi.common.js";
 
@@ -21,3 +22,10 @@ export const ParoiDto = z
 
 export type ParoiDto = z.infer<typeof ParoiDto>;
 export type Paroi = ParoiDto;
+
+/**
+ * Valide une paroi d'un local non chauffé.
+ * @throws {ValidationError}
+ */
+export const parseParoiDto = (val: unknown): ParoiDto =>
+	parseSchema(val, ParoiDto);

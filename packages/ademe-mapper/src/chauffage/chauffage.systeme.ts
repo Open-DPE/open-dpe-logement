@@ -1,5 +1,3 @@
-import { chauffage } from "@open-dpe-logement/schemas";
-
 import type {
 	Context,
 	GenerateurChauffage,
@@ -10,14 +8,28 @@ import type {
 import { createReference } from "../utils.js";
 
 import {
-	supportsEmetteur,
+	isEmetteurNonRepertorie,
+	mapTypeDistributionEmetteur,
+} from "./chauffage.distribution.js";
+
+import {
+	isEmetteurReseau,
 	mapReferenceEmetteur,
 } from "./chauffage.emetteur.js";
 
 import {
+	isGenerateurHydraulique,
 	supportsGenerateur,
 	mapReferenceGenerateur,
 } from "../generateur/generateur.chauffage.js";
+
+import {
+	type SystemeDto,
+	type EmissionDto,
+	TypeDistribution,
+} from "@open-dpe-logement/schemas/chauffage/systeme";
+
+import { TemperatureDistribution } from "@open-dpe-logement/schemas/chauffage/emetteur";
 
 type Input = {
 	value: GenerateurChauffage;
@@ -33,10 +45,7 @@ type Input = {
 /**
  * @see {supportsGenerateur}
  */
-export const mapSysteme = ({
-	value,
-	ctx,
-}: Input): chauffage.systeme.SystemeSchema | null => {
+export const mapSysteme = ({ value, ctx }: Input): SystemeDto | null => {
 	if (!supportsGenerateur(value.donnee_entree.enum_type_generateur_ch_id))
 		return null;
 
@@ -53,8 +62,8 @@ export const mapSysteme = ({
 
 	const type_distribution = mapTypeDistribution({ value, ctx });
 	switch (type_distribution) {
-		case chauffage.systeme.enums.typeDistribution.hydraulique:
-		case chauffage.systeme.enums.typeDistribution.aeraulique:
+		case TypeDistribution.hydraulique:
+		case TypeDistribution.aeraulique:
 			return { ...base, reseau: mapReseau(type_distribution, { value, ctx }) };
 		case null:
 			return { ...base, reseau: null };
@@ -62,90 +71,50 @@ export const mapSysteme = ({
 };
 
 const mapReseau = (
-	type_distribution: chauffage.systeme.TypeDistribution,
+	type_distribution: TypeDistribution,
 	{ value, ctx }: Input,
-): chauffage.systeme.ReseauSchema => {
+): SystemeDto["reseau"] => {
 	const base = {
 		fluide_frigorigene: mapFluideFrigorigene({ value, ctx }),
 		niveaux_desservis: mapNiveauxDesservis(ctx.installation),
 		isolation: mapIsolation({ value, ctx }),
 	};
 	switch (type_distribution) {
-		case chauffage.systeme.enums.typeDistribution.hydraulique:
+		case TypeDistribution.hydraulique:
 			return {
 				...base,
 				type_distribution,
-				circulateur_externe: mapCirculateurExterne(ctx.installation),
+				circulateur_externe: mapCirculateurExterne({ value, ctx }),
 				temperature_distribution: mapTemperatureDistribution({ value, ctx }),
 				emissions: mapEmissions({ value, ctx }),
 			};
-		case chauffage.systeme.enums.typeDistribution.aeraulique:
+		case TypeDistribution.aeraulique:
 			return { ...base, type_distribution };
 	}
 };
 
 /**
- * Type de distribution déduit des émetteurs liés au générateur (`enum_type_emission_distribution_id`).
+ * Type de distribution déduit des émetteurs liés au générateur (`enum_type_emission_distribution_id`),
+ * à défaut du générateur pour un émetteur non répertorié.
  * `null` en l'absence de réseau (émission directe).
  */
 const mapTypeDistribution = ({
 	value,
 	ctx,
-}: Input): chauffage.systeme.TypeDistribution | null => {
-	for (const emetteur of fetchEmetteurs({ value, ctx })) {
+}: Input): TypeDistribution | null => {
+	const emetteurs = fetchEmetteurs({ value, ctx });
+
+	for (const emetteur of emetteurs) {
 		const type = mapTypeDistributionEmetteur(emetteur);
 		if (type) return type;
 	}
-	return null;
-};
+	if (
+		emetteurs.some(isEmetteurNonRepertorie) &&
+		isGenerateurHydraulique({ value, ctx })
+	)
+		return TypeDistribution.hydraulique;
 
-/**
- * Type de distribution d'un émetteur ADEME. `null` pour une émission directe
- * (générateur et émetteur confondus : système divisé).
- */
-export const mapTypeDistributionEmetteur = (
-	value: EmetteurChauffage,
-): chauffage.systeme.TypeDistribution | null => {
-	switch (value.donnee_entree.enum_type_emission_distribution_id) {
-		case "11":
-		case "12":
-		case "13":
-		case "14":
-		case "15":
-		case "16":
-		case "17":
-		case "18":
-		case "24":
-		case "25":
-		case "26":
-		case "27":
-		case "28":
-		case "29":
-		case "30":
-		case "31":
-		case "32":
-		case "33":
-		case "34":
-		case "35":
-		case "36":
-		case "37":
-		case "38":
-		case "39":
-		case "43":
-		case "44":
-		case "45":
-		case "46":
-		case "47":
-		case "48":
-		case "49":
-			return chauffage.systeme.enums.typeDistribution.hydraulique;
-		// Soufflage d'air chaud
-		case "5":
-		case "42":
-			return chauffage.systeme.enums.typeDistribution.aeraulique;
-		default:
-			return null;
-	}
+	return null;
 };
 
 const mapFluideFrigorigene = ({ value, ctx }: Input): boolean =>
@@ -155,13 +124,15 @@ const mapFluideFrigorigene = ({ value, ctx }: Input): boolean =>
 		),
 	);
 
-const mapCirculateurExterne = (val: InstallationChauffage): boolean =>
-	["2", "3", "4"].includes(val.donnee_entree.enum_type_installation_id);
+const mapCirculateurExterne = ({ ctx }: Input): boolean | null =>
+	ctx.data.logement.sortie.ef_conso.conso_auxiliaire_distribution_ch === 0
+		? false
+		: null;
 
 const mapTemperatureDistribution = ({
 	value,
 	ctx,
-}: Input): chauffage.emetteur.TemperatureDistribution | null => {
+}: Input): TemperatureDistribution | null => {
 	let values = fetchEmetteurs({ value, ctx })
 		.map(({ donnee_entree }) => donnee_entree.enum_temp_distribution_ch_id)
 		.filter((value) => value != null);
@@ -170,11 +141,11 @@ const mapTemperatureDistribution = ({
 
 	switch (true) {
 		case values.includes("4"):
-			return chauffage.emetteur.enums.temperatureDistribution.haute;
+			return TemperatureDistribution.haute;
 		case values.includes("3"):
-			return chauffage.emetteur.enums.temperatureDistribution.moyenne;
+			return TemperatureDistribution.moyenne;
 		case values.includes("2"):
-			return chauffage.emetteur.enums.temperatureDistribution.basse;
+			return TemperatureDistribution.basse;
 		default:
 			return null;
 	}
@@ -193,14 +164,9 @@ const mapIsolation = ({ value, ctx }: Input): boolean | null => {
 	return null;
 };
 
-const mapEmissions = ({
-	value,
-	ctx,
-}: Input): chauffage.systeme.EmissionSchema[] =>
+const mapEmissions = ({ value, ctx }: Input): EmissionDto[] =>
 	fetchEmetteurs({ value, ctx })
-		.filter((item) =>
-			supportsEmetteur(item.donnee_entree.enum_type_emission_distribution_id),
-		)
+		.filter((item) => isEmetteurReseau({ value: item, ctx }))
 		.map((item) => ({
 			reference_emetteur: mapReferenceEmetteur({ value: item, ctx }),
 		}));

@@ -1,17 +1,10 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "noEmit": true,
     "allowJs": true,
+    "types": ["node"],
     "rootDir": ".",
-    "types": [
-      "node"
-    ]
+    "noEmit": true
   },
-  "exclude": [],
-  "include": [
-    "src/**/*",
-    "scripts/**/*",
-    "tests/**/*"
-  ]
+  "include": ["src", "scripts", "tests"]
 }

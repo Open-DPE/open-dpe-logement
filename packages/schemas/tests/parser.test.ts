@@ -67,6 +67,7 @@ describe("checkEntityExists", () => {
 });
 
 describe("Unicité", () => {
+	// Règle de schéma : chemins relatifs à la collection.
 	it("checkUniqueReferences ajoute une issue par doublon", () => {
 		const { ctx, issues } = collect();
 		checkUniqueReferences(
@@ -75,7 +76,7 @@ describe("Unicité", () => {
 		);
 		expect(issues).toEqual(
 			[2, 3].map((index) => ({
-				path: ["racine", index, "reference"],
+				path: [index, "reference"],
 				message: MESSAGES.reference_dupliquee,
 			})),
 		);
@@ -83,9 +84,7 @@ describe("Unicité", () => {
 
 	it("checkUniqueItems ajoute une issue par doublon", () => {
 		const { ctx, issues } = collect();
-		checkUniqueItems(["a", "b", "a"], (item) => item, ctx);
-		expect(issues).toEqual([
-			{ path: ["racine", 2], message: MESSAGES.element_duplique },
-		]);
+		checkUniqueItems((item: string) => item)(["a", "b", "a"], ctx);
+		expect(issues).toEqual([{ path: [2], message: MESSAGES.element_duplique }]);
 	});
 });

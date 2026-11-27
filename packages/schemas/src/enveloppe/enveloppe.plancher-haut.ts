@@ -1,8 +1,12 @@
 import * as z from "zod";
 import type { Context } from "../parser.js";
-import type { EnumValues, Override } from "../utils.js";
+import { type EnumValues, type Override, parseSchema } from "../utils.js";
 import { reference, description, annee } from "../common/common.js";
-import { parseParoiOpaque, parsePosition } from "./enveloppe.paroi.js";
+import {
+	checkParoiOpaque,
+	parseParoiOpaque,
+	parsePosition,
+} from "./enveloppe.paroi.js";
 
 import {
 	Inertie,
@@ -84,6 +88,7 @@ export const PlancherHautDto = z
 		position: PositionDto.meta({ title: "Position" }),
 		isolation: IsolationDto.meta({ title: "Isolation" }),
 	})
+	.superRefine(checkParoiOpaque)
 	.meta({ title: "Plancher haut" });
 
 export type PlancherHautDto = z.infer<typeof PlancherHautDto>;
@@ -109,3 +114,10 @@ export const parsePlancherHaut = (
 		}),
 	};
 };
+
+/**
+ * Valide un plancher haut, sans les règles qui dépendent du reste du diagnostic.
+ * @throws {ValidationError}
+ */
+export const parsePlancherHautDto = (val: unknown): PlancherHautDto =>
+	parseSchema(val, PlancherHautDto);

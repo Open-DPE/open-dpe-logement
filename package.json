@@ -5,7 +5,10 @@
     "build": "turbo run build",
     "dev": "turbo run dev",
     "lint": "turbo run lint",
-    "format": "prettier --write \"**/*.{ts,tsx,md}\"",
+    "format": "turbo run format format:root",
+    "format:check": "turbo run format:check format:root:check",
+    "format:root": "prettier --write \"*.{json,md}\" \".github/**/*.{md,yml,yaml}\"",
+    "format:root:check": "prettier --check \"*.{json,md}\" \".github/**/*.{md,yml,yaml}\"",
     "check-types": "turbo run check-types"
   },
   "devDependencies": {

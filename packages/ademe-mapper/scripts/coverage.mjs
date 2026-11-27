@@ -3,9 +3,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadFixtures } from "@open-dpe-logement/ademe-fixtures";
 import { parseXML } from "@open-dpe-logement/ademe-parser";
-import { parse } from "@open-dpe-logement/ademe-models";
-import { map } from "../dist/index.js";
-import { PackageError } from "../dist/errors.js";
+import * as ademe from "@open-dpe-logement/ademe-schemas";
+import { ValidationError, parseDiagnostic } from "@open-dpe-logement/schemas";
+import { createContext, mapDiagnostic } from "../dist/index.js";
 
 /**
  * Rapport de couverture du mapper sur le corpus réel, regroupé par type de
@@ -29,7 +29,7 @@ const TOP_ERRORS = 10;
  * @typedef {{ status: "success" | "invalid" | "unexpected", errors: Array<{ key: string, message: string, context?: unknown }> }} Outcome
  * @typedef {{ status: string, key: string, message: string, count: number, traces: Trace[] }} ReportEntry
  * @typedef {{ total: number, success: number, invalid: number, unexpected: number, rate: number, errors: Map<string, ReportEntry> }} VersionReport
- * @typedef {{ type: Type, numero: string, version: string, scenario?: string, etape?: string, command: Parameters<typeof map>[0] }} Evaluation
+ * @typedef {{ type: Type, numero: string, version: string, scenario?: string, etape?: string, input: Parameters<typeof createContext>[0] }} Evaluation
  */
 
 /**
@@ -72,26 +72,21 @@ function normalizePath(path) {
 }
 
 /**
- * @param {Evaluation["command"]} command
+ * @param {Evaluation["input"]} input
  * @returns {Outcome}
  */
-function evaluate(command) {
-	let result;
+function evaluate(input) {
+	let data;
 	try {
-		result = map(command);
+		data = mapDiagnostic(createContext(input));
+		parseDiagnostic(data);
+		return { status: "success", errors: [] };
 	} catch (error) {
-		return unexpected(error);
+		// Diagnostic invalide : donnée source incompatible ou bug du mapper.
+		return error instanceof ValidationError
+			? invalid(error, data)
+			: unexpected(error);
 	}
-
-	if (result.success) return { status: "success", errors: [] };
-	const { error } = result;
-
-	// Diagnostic invalide (donnée source incompatible ou bug du mapper) :
-	// erreur de validation en cause, diagnostic mappé en `data`.
-	if (error instanceof PackageError && error.code === "UNPROCESSABLE")
-		return invalid(error);
-
-	return unexpected(error);
 }
 
 /**
@@ -108,22 +103,19 @@ function unexpected(error) {
 
 /**
  * Diagnostic invalide : regroupe les issues de validation et y joint leur
- * contexte, lu sur le diagnostic mappé porté par l'erreur (`data`).
+ * contexte, lu sur le diagnostic mappé.
  *
- * @param {PackageError} error
+ * @param {ValidationError} error
+ * @param {unknown} output
  * @returns {Outcome}
  */
-function invalid(error) {
-	const output = error.data;
-	/** @type {import("@open-dpe-logement/schemas").PackageError} */
-	const cause = /** @type {any} */ (error.cause);
-
+function invalid(error, output) {
 	return {
 		status: "invalid",
 		// Une erreur par couple (chemin, message) distinct dans le diagnostic.
 		errors: [
 			...new Map(
-				cause.issues.map((issue) => {
+				error.issues.map((issue) => {
 					const key = `${normalizePath(issue.path)} : ${issue.message}`;
 					// Contexte = l'objet portant l'erreur : l'élément lui-même si le
 					// chemin se termine par un index (issue posée sur `systemes.0`),
@@ -141,52 +133,37 @@ function invalid(error) {
 }
 
 /**
- * Fixture XML → diagnostic validé par `ademe-models`. Un échec interrompt le
- * script : le corpus est garanti valide par les tests d'`ademe-models`.
+ * Un échec de validation ADEME interrompt le script : le corpus est garanti
+ * valide par les tests d'`ademe-schemas`.
  *
- * @template {Type} T
- * @param {T} type
- * @param {{ id: string, xml: string }} fixture
+ * @returns {Promise<Evaluation[]>}
  */
-function load(type, fixture) {
-	const parsed = parseXML(fixture.xml);
-	if (!parsed.success)
-		throw new Error(`${fixture.id} : ${parsed.error.message}`);
-	const result = parse(type, parsed.data);
-	if (!result.success)
-		throw new Error(`${fixture.id} : ${result.error.message}`);
-	return /** @type {any} */ (result.data);
-}
-
-/** @returns {Promise<Evaluation[]>} */
 async function evaluations() {
 	/** @type {Evaluation[]} */
 	const items = [];
 
 	for (const fixture of await loadFixtures("dpe")) {
-		/** @type {import("@open-dpe-logement/ademe-models").dpe.DPE} */
-		const data = load("dpe", fixture);
+		const data = ademe.dpe.parseDPE(parseXML(fixture.xml));
 		items.push({
 			type: "dpe",
 			numero: data.numero_dpe,
-			version: data.administratif.enum_version_id,
-			command: { type: "dpe", data },
+			version: data.enum_version_id,
+			input: { ...data, type: "dpe" },
 		});
 	}
 
 	for (const fixture of await loadFixtures("audit")) {
-		/** @type {import("@open-dpe-logement/ademe-models").audit.Audit} */
-		const data = load("audit", fixture);
+		const data = ademe.audit.parseAudit(parseXML(fixture.xml));
 		for (const logement of data.logement_collection) {
 			const scenario = logement.caracteristique_generale.enum_scenario_id;
 			const etape = logement.caracteristique_generale.enum_etape_id;
 			items.push({
 				type: "audit",
 				numero: data.numero_audit,
-				version: data.administratif.enum_version_audit_id,
+				version: data.enum_version_audit_id,
 				scenario,
 				etape,
-				command: { type: "audit", data, scenario, etape },
+				input: { ...data, type: "audit", logement },
 			});
 		}
 	}
@@ -200,7 +177,7 @@ async function evaluations() {
 const reports = { dpe: new Map(), audit: new Map() };
 
 for (const item of await evaluations()) {
-	const outcome = evaluate(item.command);
+	const outcome = evaluate(item.input);
 	const versions = reports[item.type];
 
 	const report = versions.get(item.version) ?? {
@@ -272,7 +249,9 @@ for (const [type, versions] of Object.entries(reports)) {
 		continue;
 	}
 
-	console.log("Taux de transformation (succès = diagnostic produit ET valide)\n");
+	console.log(
+		"Taux de transformation (succès = diagnostic produit ET valide)\n",
+	);
 	console.table(
 		Object.fromEntries(
 			sortedVersions(versions).map(([version, report]) => [

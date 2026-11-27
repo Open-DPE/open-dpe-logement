@@ -1,6 +1,6 @@
 import * as z from "zod";
-import { type Context, checkUniqueReferences } from "../parser.js";
-import type { EnumValues } from "../utils.js";
+import { checkUniqueReferences } from "../parser.js";
+import { type EnumValues, parseSchema } from "../utils.js";
 import { reference, description } from "../common/common.js";
 import { Mitoyennete } from "./enveloppe.paroi.common.js";
 import { BaieDto } from "./enveloppe.local-non-chauffe.baie.js";
@@ -35,8 +35,14 @@ const LocalNonChauffeBaseDto = z.object({
 	type: z
 		.enum(TypeLocalNonChauffe)
 		.meta({ title: "Type de local non chauffé" }),
-	parois: z.array(ParoiDto).meta({ title: "Parois" }),
-	baies: z.array(BaieDto).meta({ title: "Baies" }),
+	parois: z
+		.array(ParoiDto)
+		.superRefine(checkUniqueReferences)
+		.meta({ title: "Parois" }),
+	baies: z
+		.array(BaieDto)
+		.superRefine(checkUniqueReferences)
+		.meta({ title: "Baies" }),
 });
 
 const EspaceTamponSolariseDto = LocalNonChauffeBaseDto.extend({
@@ -52,10 +58,45 @@ const AutreLocalNonChauffeDto = LocalNonChauffeBaseDto.extend({
 	]),
 });
 
-export const LocalNonChauffeDto = z.discriminatedUnion("type", [
-	EspaceTamponSolariseDto,
-	AutreLocalNonChauffeDto,
-]);
+export const LocalNonChauffeDto = z
+	.discriminatedUnion("type", [
+		EspaceTamponSolariseDto,
+		AutreLocalNonChauffeDto,
+	])
+	.superRefine((val, ctx) => {
+		if (val.parois.length < 1 && val.baies.length < 1) {
+			ctx.addIssue({
+				code: "too_small",
+				origin: "array",
+				minimum: 1,
+				path: [],
+				message: "local non chauffé sans paroi ni baie",
+			});
+		}
+
+		if (isEspaceTamponSolarise(val)) {
+			const baies = val.baies.filter(
+				({ position }) =>
+					position.mitoyennete === Mitoyennete.exterieur &&
+					position.inclinaison !== 0,
+			);
+			if (baies.length < 1) {
+				ctx.addIssue({
+					code: "too_small",
+					origin: "array",
+					minimum: 1,
+					path: ["baies"],
+					message:
+						"espace tampon solarisé sans baie verticale donnant sur l'extérieur",
+				});
+			}
+		}
+	})
+	.meta({
+		title: "Local non chauffé",
+		description:
+			"Références des parois et des baies uniques. Au moins une paroi ou une baie. Espace tampon solarisé : au moins une baie verticale donnant sur l'extérieur",
+	});
 
 export type LocalNonChauffeDto = z.infer<typeof LocalNonChauffeDto>;
 export type EspaceTamponSolariseDto = z.infer<typeof EspaceTamponSolariseDto>;
@@ -93,51 +134,14 @@ export function isAutreLocalNonChauffe(
 	return value.type !== TypeLocalNonChauffe.espace_tampon_solarise;
 }
 
-/**
- * @assert références des parois uniques
- * @assert références des baies uniques
- * @assert local non chauffé avec au moins une paroi ou une baie
- * @assert espace tampon solarisé avec au moins une baie verticale donnant sur l'extérieur
- */
+// Aucune règle ne dépend du reste du diagnostic.
 export const parseLocalNonChauffe = (
 	val: LocalNonChauffeDto,
-	ctx: Context,
-): LocalNonChauffe => {
-	checkUniqueReferences(val.parois, {
-		...ctx,
-		path: [...ctx.path, "parois"],
-	});
-	checkUniqueReferences(val.baies, {
-		...ctx,
-		path: [...ctx.path, "baies"],
-	});
+): LocalNonChauffe => val;
 
-	if (val.parois.length < 1 && val.baies.length < 1) {
-		ctx.addIssue({
-			code: "too_small",
-			origin: "array",
-			minimum: 1,
-			path: ctx.path,
-			message: "local non chauffé sans paroi ni baie",
-		});
-	}
-
-	if (isEspaceTamponSolarise(val)) {
-		const baies = val.baies.filter(
-			({ position }) =>
-				position.mitoyennete === Mitoyennete.exterieur &&
-				position.inclinaison !== 0,
-		);
-		if (baies.length < 1) {
-			ctx.addIssue({
-				code: "too_small",
-				origin: "array",
-				minimum: 1,
-				path: [...ctx.path, "baies"],
-				message:
-					"espace tampon solarisé sans baie verticale donnant sur l'extérieur",
-			});
-		}
-	}
-	return val;
-};
+/**
+ * Valide un local non chauffé.
+ * @throws {ValidationError}
+ */
+export const parseLocalNonChauffeDto = (val: unknown): LocalNonChauffeDto =>
+	parseSchema(val, LocalNonChauffeDto);

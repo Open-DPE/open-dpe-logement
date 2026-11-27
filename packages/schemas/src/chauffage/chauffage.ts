@@ -1,6 +1,10 @@
 import * as z from "zod";
-import { type Context, checkUniqueReferences } from "../parser.js";
-import type { Override, EnumValues } from "../utils.js";
+import {
+	type Context,
+	checkEntityExists,
+	checkUniqueReferences,
+} from "../parser.js";
+import { type Override, type EnumValues, parseSchema } from "../utils.js";
 import { EmetteurDto, parseEmetteur } from "./chauffage.emetteur.js";
 import { type Cascade, CascadeDto, parseCascade } from "./chauffage.cascade.js";
 import {
@@ -33,14 +37,50 @@ export type TypeChauffage = EnumValues<typeof TypeChauffage>;
 
 export const ChauffageDto = z
 	.object({
-		emetteurs: z.array(EmetteurDto).meta({ title: "Émetteurs" }),
-		cascades: z.array(CascadeDto).meta({ title: "Cascades" }),
+		emetteurs: z.array(EmetteurDto).superRefine(checkUniqueReferences).meta({
+			title: "Émetteurs",
+			description: "Références des émetteurs uniques",
+		}),
+		cascades: z.array(CascadeDto).superRefine(checkUniqueReferences).meta({
+			title: "Cascades",
+			description: "Références des cascades uniques",
+		}),
 		installations: z
 			.array(InstallationDto)
 			.min(1)
-			.meta({ title: "Installations" }),
+			.superRefine(checkUniqueReferences)
+			.meta({
+				title: "Installations",
+				description: "Références des installations uniques",
+			}),
 	})
-	.meta({ title: "Chauffage" });
+	.superRefine((val, ctx) =>
+		val.installations.forEach((installation, i) =>
+			installation.systemes.forEach((systeme, j) => {
+				if (!systeme.reseau || !("emissions" in systeme.reseau)) return;
+				systeme.reseau.emissions.forEach((emission, k) =>
+					checkEntityExists(emission.reference_emetteur, val.emetteurs, {
+						path: [
+							"installations",
+							i,
+							"systemes",
+							j,
+							"reseau",
+							"emissions",
+							k,
+							"reference_emetteur",
+						],
+						addIssue: ctx.addIssue,
+					}),
+				);
+			}),
+		),
+	)
+	.meta({
+		title: "Chauffage",
+		description:
+			"Références des émetteurs des systèmes pointant vers des émetteurs existants",
+	});
 
 export type ChauffageDto = z.infer<typeof ChauffageDto>;
 
@@ -52,25 +92,7 @@ export type Chauffage = Override<
 	}
 >;
 
-/**
- * @assert références des cascades uniques
- * @assert références des émetteurs uniques
- * @assert références des installations uniques
- */
 export const parseChauffage = (val: ChauffageDto, ctx: Context): Chauffage => {
-	checkUniqueReferences(val.cascades, {
-		path: [...ctx.path, "cascades"],
-		addIssue: ctx.addIssue,
-	});
-	checkUniqueReferences(val.emetteurs, {
-		path: [...ctx.path, "emetteurs"],
-		addIssue: ctx.addIssue,
-	});
-	checkUniqueReferences(val.installations, {
-		path: [...ctx.path, "installations"],
-		addIssue: ctx.addIssue,
-	});
-
 	return {
 		cascades: val.cascades.map((cascade, index) =>
 			parseCascade(cascade, {
@@ -92,3 +114,10 @@ export const parseChauffage = (val: ChauffageDto, ctx: Context): Chauffage => {
 		),
 	};
 };
+
+/**
+ * Valide le chauffage, sans les règles qui dépendent du reste du diagnostic.
+ * @throws {ValidationError}
+ */
+export const parseChauffageDto = (val: unknown): ChauffageDto =>
+	parseSchema(val, ChauffageDto);

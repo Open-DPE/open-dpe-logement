@@ -1,18 +1,29 @@
-import { enveloppe } from "@open-dpe-logement/schemas";
-import { createReference, findReference } from "../utils.js";
+import {
+	createReference,
+	createReferenceIntrouvable,
+	findReference,
+} from "../utils.js";
 import type {
 	Context,
 	Mur,
 	PlancherBas,
 	PlancherHaut,
 	BaieVitree,
+	BaieVitreeDoubleFenetre,
 	Porte,
 } from "../context.js";
 
 import { mapReferenceEts } from "./enveloppe.espace-tampon-solarise.js";
 
-export type TypeParoi =
-	"mur" | "plancher-bas" | "plancher-haut" | "baie" | "porte";
+import {
+	type PositionDto,
+	type IsolationDto,
+	Inertie,
+	Mitoyennete,
+	TypeIsolation,
+	TypeParoi,
+	TypePose,
+} from "@open-dpe-logement/schemas/enveloppe/paroi";
 
 type ParoiOpaqueValue = Mur | PlancherBas | PlancherHaut;
 
@@ -27,49 +38,50 @@ export type ParoiInput = {
 	ctx: Context;
 };
 
-export type ParoiOpaqueInput = {
-	kind: Extract<TypeParoi, "mur" | "plancher-bas" | "plancher-haut">;
+type ParoiOpaqueInput = {
+	kind: Extract<
+		TypeParoi,
+		| typeof TypeParoi.mur
+		| typeof TypeParoi.plancher_bas
+		| typeof TypeParoi.plancher_haut
+	>;
 	value: ParoiOpaqueValue;
 	ctx: Context;
 };
 
 export type Paroi = Omit<ParoiInput, "ctx">;
 
-export type ParoiOpaque = Omit<ParoiOpaqueInput, "ctx">;
-
 /**
  * Les cas explicites (local non accessible, adjacences hors local non chauffé)
  * priment sur `reference_lnc` : certains XML renseignent une référence de
  * local pour une paroi donnant sur un local non accessible.
  */
-export const mapMitoyennete = ({
-	value,
-}: ParoiInput): enveloppe.paroi.Mitoyennete => {
+export const mapMitoyennete = ({ value }: ParoiInput): Mitoyennete => {
 	switch (value.donnee_entree.enum_cfg_isolation_lnc_id) {
 		case "1":
-			return enveloppe.paroi.enums.mitoyennete.local_non_accessible;
+			return Mitoyennete.local_non_accessible;
 	}
 	switch (value.donnee_entree.enum_type_adjacence_id) {
 		case "1":
-			return enveloppe.paroi.enums.mitoyennete.exterieur;
+			return Mitoyennete.exterieur;
 		case "2":
-			return enveloppe.paroi.enums.mitoyennete.enterre;
+			return Mitoyennete.enterre;
 		case "3":
-			return enveloppe.paroi.enums.mitoyennete.vide_sanitaire;
+			return Mitoyennete.vide_sanitaire;
 		case "4":
-			return enveloppe.paroi.enums.mitoyennete.local_non_residentiel;
+			return Mitoyennete.local_non_residentiel;
 		case "5":
-			return enveloppe.paroi.enums.mitoyennete.terre_plein;
+			return Mitoyennete.terre_plein;
 		case "6":
-			return enveloppe.paroi.enums.mitoyennete.sous_sol_non_chauffe;
+			return Mitoyennete.sous_sol_non_chauffe;
 		case "7":
-			return enveloppe.paroi.enums.mitoyennete.local_non_accessible;
+			return Mitoyennete.local_non_accessible;
 		case "20":
-			return enveloppe.paroi.enums.mitoyennete.local_non_residentiel;
+			return Mitoyennete.local_non_residentiel;
 		case "22":
-			return enveloppe.paroi.enums.mitoyennete.local_residentiel;
+			return Mitoyennete.local_residentiel;
 		default:
-			return enveloppe.paroi.enums.mitoyennete.local_non_chauffe;
+			return Mitoyennete.local_non_chauffe;
 	}
 };
 
@@ -77,10 +89,10 @@ export const mapPositionParoi = ({
 	value,
 	ctx,
 	kind,
-}: ParoiInput): enveloppe.paroi.PositionSchema => {
+}: ParoiInput): PositionDto => {
 	const mitoyennete = mapMitoyennete({ value, ctx, kind });
 	switch (mitoyennete) {
-		case enveloppe.paroi.enums.mitoyennete.local_non_chauffe:
+		case Mitoyennete.local_non_chauffe:
 			return {
 				mitoyennete,
 				reference_local_non_chauffe: mapReferenceLocalNonChauffe({
@@ -121,7 +133,7 @@ const mapReferenceLocalNonChauffe = ({
 		}
 		// Espace tampon solarisé non identifiable (référence absente ou
 		// inconnue, plusieurs ETS) : donnée source incompatible.
-		return reference_lnc ?? "reference-invalide";
+		return createReferenceIntrouvable(reference_lnc);
 	}
 	// Autres locaux non chauffés -> reconstitution par paroi
 	return mapReferenceParoi({ kind, value, ctx });
@@ -131,14 +143,12 @@ export const mapIsolationParoi = ({
 	value,
 	ctx,
 	kind,
-}: ParoiOpaqueInput): enveloppe.paroi.IsolationSchema => {
+}: ParoiOpaqueInput): IsolationDto => {
 	switch (mapEtatIsolation(value)) {
 		case false:
 			return { etat: false };
 		case null:
 			return { etat: null };
-		// Type inconnu (`enum_type_isolation_id` = 9) : `type` à `null`,
-		// caractéristiques de l'isolant conservées.
 		case true:
 			return {
 				etat: true,
@@ -153,6 +163,30 @@ export const mapIsolationParoi = ({
 					kind,
 				}),
 			};
+	}
+};
+
+export const mapInertieParoi = (value: ParoiOpaqueValue): Inertie | null => {
+	if (
+		!("paroi_lourde" in value.donnee_entree) ||
+		null == value.donnee_entree.paroi_lourde
+	)
+		return null;
+
+	return value.donnee_entree.paroi_lourde ? Inertie.lourde : Inertie.legere;
+};
+
+/** Pose au nu intérieur à défaut d'information. */
+export const mapTypePoseParoi = (
+	value: BaieVitree | BaieVitreeDoubleFenetre | Porte,
+): TypePose => {
+	switch (value.donnee_entree.enum_type_pose_id) {
+		case "1":
+			return TypePose.nu_exterieur;
+		case "3":
+			return TypePose.tunnel;
+		default:
+			return TypePose.nu_interieur;
 	}
 };
 
@@ -173,26 +207,24 @@ const mapEtatIsolation = (value: ParoiOpaqueValue): boolean | null => {
 	}
 };
 
-const mapTypeIsolation = (
-	value: ParoiOpaqueValue,
-): enveloppe.paroi.TypeIsolation | null => {
+const mapTypeIsolation = (value: ParoiOpaqueValue): TypeIsolation | null => {
 	switch (value.donnee_entree.enum_type_isolation_id) {
 		case "1":
 		case "2":
 		case "9":
 			return null;
 		case "3":
-			return enveloppe.paroi.enums.typeIsolation.iti;
+			return TypeIsolation.iti;
 		case "4":
-			return enveloppe.paroi.enums.typeIsolation.ite;
+			return TypeIsolation.ite;
 		case "5":
-			return enveloppe.paroi.enums.typeIsolation.itr;
+			return TypeIsolation.itr;
 		case "6":
-			return enveloppe.paroi.enums.typeIsolation.iti_ite;
+			return TypeIsolation.iti_ite;
 		case "7":
-			return enveloppe.paroi.enums.typeIsolation.itr_iti;
+			return TypeIsolation.itr_iti;
 		case "8":
-			return enveloppe.paroi.enums.typeIsolation.itr_ite;
+			return TypeIsolation.itr_ite;
 	}
 };
 

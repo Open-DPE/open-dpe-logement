@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { type EnumValues } from "../utils.js";
+import { type EnumValues, parseSchema } from "../utils.js";
 import { reference, description, inclinaison } from "../common/common.js";
 
 export const Orientation = {
@@ -38,8 +38,14 @@ export const PanneauPhotovoltaiqueDto = z
 	})
 	.meta({ title: "Panneau Photovoltaique" });
 
-export type PanneauPhotovoltaiqueDto = z.infer<
-	typeof PanneauPhotovoltaiqueDto
->;
+export type PanneauPhotovoltaiqueDto = z.infer<typeof PanneauPhotovoltaiqueDto>;
 
 export type PanneauPhotovoltaique = PanneauPhotovoltaiqueDto;
+
+/**
+ * Valide un panneau photovoltaïque.
+ * @throws {ValidationError}
+ */
+export const parsePanneauPhotovoltaiqueDto = (
+	val: unknown,
+): PanneauPhotovoltaiqueDto => parseSchema(val, PanneauPhotovoltaiqueDto);

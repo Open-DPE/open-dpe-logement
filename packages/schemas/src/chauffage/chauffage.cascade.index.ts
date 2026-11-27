@@ -1,1 +1,5 @@
-export type { CascadeDto, Cascade } from "./chauffage.cascade.js";
+export {
+	type CascadeDto,
+	type Cascade,
+	parseCascadeDto,
+} from "./chauffage.cascade.js";

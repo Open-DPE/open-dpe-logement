@@ -5,4 +5,5 @@ export {
 	type Position,
 	type PlancherHautDto,
 	type PlancherHaut,
+	parsePlancherHautDto,
 } from "./enveloppe.plancher-haut.js";

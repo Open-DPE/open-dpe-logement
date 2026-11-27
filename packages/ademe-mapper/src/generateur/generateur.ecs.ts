@@ -1,6 +1,24 @@
-import { generateur } from "@open-dpe-logement/schemas";
 import type { Context, GenerateurEcs, InstallationEcs } from "../context.js";
-import { createReference } from "../utils.js";
+import { createReference, invalide } from "../utils.js";
+
+import {
+	type GenerateurEcsDto,
+	type ChauffeEauThermodynamiqueDto,
+	type ChauffeEauElectriqueDto,
+	type ChauffeEauGazDto,
+	type ChaudiereCombustionDto,
+	type ChaudiereElectriqueDto,
+	type PoeleBouilleurDto,
+	type PacClassiqueDto,
+	type PacHybrideDto,
+	type ReseauUrbainDto,
+	type GenerateurInconnuDto,
+	BienergieGenerateur,
+	EnergieGenerateur,
+	Label,
+	ModeCombustion,
+	TypeGenerateurEcs,
+} from "@open-dpe-logement/schemas/generateur";
 
 type Input = {
 	value: GenerateurEcs;
@@ -28,10 +46,7 @@ export const mapReferenceGenerateur = ({ value, ctx }: Input): string =>
  * - `82 - autre système thermodynamique électrique` -> Générateur invalide
  * - `83 - autre système thermodynamique gaz` -> Générateur invalide
  */
-export const mapGenerateurEcs = ({
-	value,
-	ctx,
-}: Input): generateur.GenerateurSchema => {
+export const mapGenerateurEcs = ({ value, ctx }: Input): GenerateurEcsDto => {
 	const energie = mapEnergie(value);
 	switch (value.donnee_entree.enum_type_generateur_ecs_id) {
 		case "1":
@@ -39,32 +54,29 @@ export const mapGenerateurEcs = ({
 		case "3":
 			return mapChauffeEauThermodynamique(
 				{ value, ctx },
-				generateur.enums.type.cet_air_ambiant,
+				TypeGenerateurEcs.cet_air_ambiant,
 			);
 		case "4":
 		case "5":
 		case "6":
 			return mapChauffeEauThermodynamique(
 				{ value, ctx },
-				generateur.enums.type.cet_air_exterieur,
+				TypeGenerateurEcs.cet_air_exterieur,
 			);
 		case "7":
 		case "8":
 		case "9":
 			return mapChauffeEauThermodynamique(
 				{ value, ctx },
-				generateur.enums.type.cet_air_extrait,
+				TypeGenerateurEcs.cet_air_extrait,
 			);
 		case "10":
 		case "11":
 		case "12":
-			return mapPacClassique({ value, ctx }, generateur.enums.type.pac_air_eau);
+			return mapPacClassique({ value, ctx }, TypeGenerateurEcs.pac_air_eau);
 		case "13":
 		case "14":
-			return mapPoeleBouilleur(
-				{ value, ctx },
-				generateur.enums.energie.bois_buche,
-			);
+			return mapPoeleBouilleur({ value, ctx }, EnergieGenerateur.bois_buche);
 		case "15":
 		case "16":
 		case "17":
@@ -73,9 +85,9 @@ export const mapGenerateurEcs = ({
 		case "20":
 		case "21":
 		case "74":
-			return mapChaudiereBois(
+			return mapChaudiereCombustion(
 				{ value, ctx },
-				generateur.enums.energie.bois_buche,
+				EnergieGenerateur.bois_buche,
 			);
 		case "22":
 		case "23":
@@ -84,9 +96,9 @@ export const mapGenerateurEcs = ({
 		case "26":
 		case "27":
 		case "28":
-			return mapChaudiereBois(
+			return mapChaudiereCombustion(
 				{ value, ctx },
-				generateur.enums.energie.bois_plaquette,
+				EnergieGenerateur.bois_plaquette,
 			);
 		case "29":
 		case "30":
@@ -94,9 +106,9 @@ export const mapGenerateurEcs = ({
 		case "32":
 		case "33":
 		case "34":
-			return mapChaudiereBois(
+			return mapChaudiereCombustion(
 				{ value, ctx },
-				generateur.enums.energie.bois_granule,
+				EnergieGenerateur.bois_granule,
 			);
 		case "35":
 		case "36":
@@ -110,7 +122,7 @@ export const mapGenerateurEcs = ({
 		case "44":
 		case "75":
 		case "79":
-			return mapChaudiereFioul({ value, ctx });
+			return mapChaudiereCombustion({ value, ctx }, EnergieGenerateur.fioul);
 		case "45":
 		case "46":
 		case "47":
@@ -126,9 +138,9 @@ export const mapGenerateurEcs = ({
 		case "57":
 		case "76":
 		case "78":
-			return mapChaudiereGaz(
+			return mapChaudiereCombustion(
 				{ value, ctx },
-				generateur.enums.energie.gaz_naturel,
+				EnergieGenerateur.gaz_naturel,
 			);
 		case "58":
 		case "59":
@@ -140,10 +152,7 @@ export const mapGenerateurEcs = ({
 		case "65":
 		case "66":
 		case "67":
-			return mapChauffeEauGaz(
-				{ value, ctx },
-				generateur.enums.energie.gaz_naturel,
-			);
+			return mapChauffeEauGaz({ value, ctx }, EnergieGenerateur.gaz_naturel);
 		case "68":
 		case "69":
 		case "70":
@@ -155,10 +164,9 @@ export const mapGenerateurEcs = ({
 		case "119":
 			return mapReseauUrbain({ value, ctx });
 		case "77":
-			return mapPacClassique({ value, ctx }, generateur.enums.type.pac_air_eau);
-
+			return mapPacClassique({ value, ctx }, TypeGenerateurEcs.pac_air_eau);
 		case "84":
-			return mapGenerateurCollectifInconnu({ value, ctx });
+			return mapGenerateurInconnu({ value, ctx });
 		case "81":
 		case "85":
 		case "86":
@@ -168,7 +176,7 @@ export const mapGenerateurEcs = ({
 		case "90":
 		case "91":
 		case "134":
-			return mapChaudiereCharbon({ value, ctx });
+			return mapChaudiereCombustion({ value, ctx }, EnergieGenerateur.charbon);
 		case "92":
 		case "93":
 		case "94":
@@ -182,7 +190,7 @@ export const mapGenerateurEcs = ({
 		case "102":
 		case "103":
 		case "104":
-			return mapChaudiereGaz({ value, ctx }, generateur.enums.energie.gpl);
+			return mapChaudiereCombustion({ value, ctx }, EnergieGenerateur.gpl);
 		case "105":
 		case "106":
 		case "107":
@@ -193,88 +201,83 @@ export const mapGenerateurEcs = ({
 		case "112":
 		case "113":
 		case "114":
-			return mapChauffeEauGaz({ value, ctx }, generateur.enums.energie.gpl);
+			return mapChauffeEauGaz({ value, ctx }, EnergieGenerateur.gpl);
 		case "115":
 		case "116":
-			return mapPoeleBouilleur(
-				{ value, ctx },
-				generateur.enums.energie.bois_granule,
-			);
+			return mapPoeleBouilleur({ value, ctx }, EnergieGenerateur.bois_granule);
 		case "118":
 			return mapChaudiereElectrique({ value, ctx });
 		case "120":
 		case "121":
-			return mapPacHybrideGaz(
+			return mapPacHybride(
 				{ value, ctx },
-				generateur.enums.type.pac_air_eau,
-				generateur.enums.bienergie.gaz_naturel,
+				TypeGenerateurEcs.pac_air_eau,
+				BienergieGenerateur.gaz_naturel,
 			);
 		case "122":
 		case "123":
-			return mapPacHybrideFioul(
+			return mapPacHybride(
 				{ value, ctx },
-				generateur.enums.type.pac_air_eau,
+				TypeGenerateurEcs.pac_air_eau,
+				BienergieGenerateur.fioul,
 			);
 		case "124":
 		case "125":
-			return mapPacHybrideBois(
+			return mapPacHybride(
 				{ value, ctx },
-				generateur.enums.type.pac_air_eau,
-				generateur.enums.bienergie.bois_granule,
+				TypeGenerateurEcs.pac_air_eau,
+				BienergieGenerateur.bois_granule,
 			);
 		case "126":
 		case "127":
 		case "128":
-			return mapPacHybrideBois(
+			return mapPacHybride(
 				{ value, ctx },
-				generateur.enums.type.pac_air_eau,
-				generateur.enums.bienergie.bois_buche,
+				TypeGenerateurEcs.pac_air_eau,
+				BienergieGenerateur.bois_buche,
 			);
 		case "129":
 		case "130":
 		case "131":
-			return mapPacHybrideBois(
+			return mapPacHybride(
 				{ value, ctx },
-				generateur.enums.type.pac_air_eau,
-				generateur.enums.bienergie.bois_plaquette,
+				TypeGenerateurEcs.pac_air_eau,
+				BienergieGenerateur.bois_plaquette,
 			);
 		case "132":
 		case "133":
-			return mapPacHybrideGaz(
+			return mapPacHybride(
 				{ value, ctx },
-				generateur.enums.type.pac_air_eau,
-				generateur.enums.bienergie.gpl,
+				TypeGenerateurEcs.pac_air_eau,
+				BienergieGenerateur.gpl,
 			);
 
 		case "80": {
 			switch (energie) {
-				case generateur.enums.energie.bois_buche:
-				case generateur.enums.energie.bois_granule:
-				case generateur.enums.energie.bois_plaquette:
-					return mapChaudiereBois({ value, ctx }, energie);
+				case EnergieGenerateur.bois_buche:
+				case EnergieGenerateur.bois_granule:
+				case EnergieGenerateur.bois_plaquette:
+					return mapChaudiereCombustion({ value, ctx }, energie);
 				default:
-					return mapChaudiereCharbon({ value, ctx });
+					return mapChaudiereCombustion(
+						{ value, ctx },
+						EnergieGenerateur.charbon,
+					);
 			}
 		}
 		case "82":
 		case "83":
-			return {
-				...mapGenerateurBase({ value, ctx }),
-				type: "hors_methode" as generateur.TypeGenerateur,
-			} as generateur.GenerateurSchema;
+			return mapPacClassique({ value, ctx }, invalide());
 	}
 };
 
-const mapGenerateurBase = ({
-	value,
-	ctx,
-}: Input): Omit<
-	generateur.GenerateurSchema,
-	"type" | "energie" | "bienergie" | "position" | "signaletique"
-> => ({
+const mapGenerateurBase = ({ value, ctx }: Input) => ({
 	reference: mapReferenceGenerateur({ value, ctx }),
 	description: value.donnee_entree.description ?? "Non renseigné",
 	annee_installation: mapAnneeInstallation({ value, ctx }),
+	position: mapPosition({ value, ctx }),
+	stockage: mapStockage(value),
+	signaletique: mapSignaletique(value),
 });
 
 const mapPosition = ({ value, ctx }: Input) => ({
@@ -282,6 +285,29 @@ const mapPosition = ({ value, ctx }: Input) => ({
 	generateur_multi_batiment: mapGenerateurMultiBatiment(value),
 	position_volume_chauffe: value.donnee_entree.position_volume_chauffe ?? false,
 });
+
+const mapStockage = (val: GenerateurEcs) => {
+	const volume = val.donnee_entree.volume_stockage ?? 0;
+	if (!volume) return null;
+	switch (val.donnee_entree.enum_type_stockage_ecs_id) {
+		case "2":
+			return {
+				volume,
+				position_volume_chauffe:
+					val.donnee_entree.position_volume_chauffe_stockage ||
+					val.donnee_entree.position_volume_chauffe ||
+					false,
+			};
+		case "3":
+			return {
+				volume,
+				position_volume_chauffe:
+					val.donnee_entree.position_volume_chauffe || false,
+			};
+		default:
+			return null;
+	}
+};
 
 const mapSignaletique = (value: GenerateurEcs) => ({
 	seer: null,
@@ -294,8 +320,6 @@ const mapSignaletique = (value: GenerateurEcs) => ({
 		null != value.donnee_intermediaire.pn &&
 		value.donnee_intermediaire.pn < 18000,
 	pn: mapPn(value),
-	volume_stockage: mapVolumeStockage(value),
-	ballon_vertical: mapBallonVertical(value),
 	label: mapLabel(value),
 	mode_combustion: mapModeCombustion(value),
 	ventouse: mapVentouse(value),
@@ -305,228 +329,59 @@ const mapSignaletique = (value: GenerateurEcs) => ({
 	cop: mapCop(value),
 });
 
-const mapChaudiereGaz = (
+const mapChaudiereCombustion = (
 	{ value, ctx }: Input,
-	energie: generateur.ChaudiereGazSchema["energie"],
-): generateur.ChaudiereGazSchema => {
-	const {
-		pn,
-		chaudiere_murale,
-		mode_combustion,
-		ventouse,
-		regulation,
-		rpn,
-		rpint,
-		qp0,
-		pveilleuse,
-		tfonc30,
-		tfonc100,
-	} = mapSignaletique(value);
-
+	energie: ChaudiereCombustionDto["energie"],
+): ChaudiereCombustionDto => {
 	return {
 		...mapGenerateurBase({ value, ctx }),
-		type: generateur.enums.type.chaudiere,
+		type: TypeGenerateurEcs.chaudiere,
 		energie,
-		position: mapPosition({ value, ctx }),
-		signaletique: {
-			pn,
-			chaudiere_murale,
-			mode_combustion,
-			ventouse,
-			regulation,
-			rpn,
-			rpint,
-			qp0,
-			pveilleuse,
-			tfonc30,
-			tfonc100,
-		},
-	};
-};
-
-const mapChaudiereFioul = ({
-	value,
-	ctx,
-}: Input): generateur.ChaudiereFioulSchema => {
-	const {
-		pn,
-		chaudiere_murale,
-		mode_combustion,
-		ventouse,
-		regulation,
-		rpn,
-		rpint,
-		qp0,
-		pveilleuse,
-		tfonc30,
-		tfonc100,
-	} = mapSignaletique(value);
-
-	return {
-		...mapGenerateurBase({ value, ctx }),
-		type: generateur.enums.type.chaudiere,
-		energie: generateur.enums.energie.fioul,
-		position: mapPosition({ value, ctx }),
-		signaletique: {
-			pn,
-			chaudiere_murale,
-			mode_combustion,
-			ventouse,
-			regulation,
-			rpn,
-			rpint,
-			qp0,
-			pveilleuse,
-			tfonc30,
-			tfonc100,
-		},
-	};
-};
-
-const mapChaudiereBois = (
-	{ value, ctx }: Input,
-	energie: generateur.ChaudiereBoisSchema["energie"],
-): generateur.ChaudiereBoisSchema => {
-	const {
-		pn,
-		mode_combustion,
-		ventouse,
-		regulation,
-		rpn,
-		rpint,
-		qp0,
-		pveilleuse,
-	} = mapSignaletique(value);
-
-	return {
-		...mapGenerateurBase({ value, ctx }),
-		type: generateur.enums.type.chaudiere,
-		energie,
-		position: mapPosition({ value, ctx }),
-		signaletique: {
-			pn,
-			mode_combustion,
-			ventouse,
-			regulation,
-			rpn,
-			rpint,
-			qp0,
-			pveilleuse,
-		},
-	};
-};
-
-const mapChaudiereCharbon = ({
-	value,
-	ctx,
-}: Input): generateur.ChaudiereCharbonSchema => {
-	const {
-		pn,
-		mode_combustion,
-		ventouse,
-		regulation,
-		rpn,
-		rpint,
-		qp0,
-		pveilleuse,
-	} = mapSignaletique(value);
-
-	return {
-		...mapGenerateurBase({ value, ctx }),
-		type: generateur.enums.type.chaudiere,
-		energie: generateur.enums.energie.charbon,
-		position: mapPosition({ value, ctx }),
-		signaletique: {
-			pn,
-			mode_combustion,
-			ventouse,
-			regulation,
-			rpn,
-			rpint,
-			qp0,
-			pveilleuse,
-		},
 	};
 };
 
 const mapChaudiereElectrique = ({
 	value,
 	ctx,
-}: Input): generateur.ChaudiereElectriqueSchema => {
-	const { pn } = mapSignaletique(value);
-	return {
-		...mapGenerateurBase({ value, ctx }),
-		type: generateur.enums.type.chaudiere,
-		energie: generateur.enums.energie.electricite,
-		position: mapPosition({ value, ctx }),
-		signaletique: {
-			pn,
-		},
-	};
-};
+}: Input): ChaudiereElectriqueDto => ({
+	...mapGenerateurBase({ value, ctx }),
+	type: TypeGenerateurEcs.chaudiere,
+	energie: EnergieGenerateur.electricite,
+});
 
 const mapPoeleBouilleur = (
 	{ value, ctx }: Input,
-	energie: generateur.PoeleBouilleurSchema["energie"],
-): generateur.PoeleBouilleurSchema => {
-	const { position_volume_chauffe } = mapPosition({ value, ctx });
-	const { pn, mode_combustion, rpn, rpint, qp0, pveilleuse, ventouse } =
-		mapSignaletique(value);
-	return {
-		...mapGenerateurBase({ value, ctx }),
-		type: generateur.enums.type.poele_bouilleur,
-		energie,
-		position: {
-			generateur_collectif: false,
-			generateur_multi_batiment: false,
-			position_volume_chauffe,
-		},
-		signaletique: {
-			pn,
-			mode_combustion,
-			rpn,
-			rpint,
-			qp0,
-			pveilleuse,
-			ventouse,
-		},
-	};
-};
+	energie: PoeleBouilleurDto["energie"],
+): PoeleBouilleurDto => ({
+	...mapGenerateurBase({ value, ctx }),
+	type: TypeGenerateurEcs.poele_bouilleur,
+	energie,
+	position: {
+		...mapPosition({ value, ctx }),
+		generateur_collectif: false,
+		generateur_multi_batiment: false,
+	},
+});
 
 const mapChauffeEauGaz = (
 	{ value, ctx }: Input,
-	energie: generateur.ChauffeEauGazSchema["energie"],
-): generateur.ChauffeEauGazSchema => {
-	const { position_volume_chauffe } = mapPosition({ value, ctx });
-	const {
-		pn,
-		volume_stockage,
-		mode_combustion,
-		ventouse,
-		rpn,
-		qp0,
-		pveilleuse,
-	} = mapSignaletique(value);
-
+	energie: ChauffeEauGazDto["energie"],
+): ChauffeEauGazDto => {
+	const signaletique = mapSignaletique(value);
 	return {
 		...mapGenerateurBase({ value, ctx }),
-		type: generateur.enums.type.chauffe_eau,
+		type: TypeGenerateurEcs.chauffe_eau,
 		energie,
 		position: {
+			...mapPosition({ value, ctx }),
 			generateur_collectif: false,
 			generateur_multi_batiment: false,
-			position_volume_chauffe,
 		},
 		signaletique: {
-			pn,
-			volume_stockage,
-			ventouse,
-			rpn,
-			qp0,
-			pveilleuse,
+			...signaletique,
 			mode_combustion:
-				mode_combustion !== generateur.enums.modeCombustion.basse_temperature
-					? mode_combustion
+				signaletique.mode_combustion !== ModeCombustion.basse_temperature
+					? signaletique.mode_combustion
 					: null,
 		},
 	};
@@ -535,205 +390,65 @@ const mapChauffeEauGaz = (
 const mapChauffeEauElectrique = ({
 	value,
 	ctx,
-}: Input): generateur.ChauffeEauElectriqueSchema => {
-	const { position_volume_chauffe } = mapPosition({ value, ctx });
-	const { pn, volume_stockage, label, ballon_vertical } =
-		mapSignaletique(value);
-
+}: Input): ChauffeEauElectriqueDto => {
+	const base = mapGenerateurBase({ value, ctx });
 	return {
-		...mapGenerateurBase({ value, ctx }),
-		type: generateur.enums.type.chauffe_eau,
-		energie: generateur.enums.energie.electricite,
+		...base,
+		type: TypeGenerateurEcs.chauffe_eau,
+		energie: EnergieGenerateur.electricite,
 		position: {
+			...base.position,
 			generateur_collectif: false,
 			generateur_multi_batiment: false,
-			position_volume_chauffe,
 		},
-		signaletique: {
-			pn,
-			volume_stockage,
-			label,
-			ballon_vertical,
-		},
+		stockage: base.stockage
+			? {
+					...base.stockage,
+					ballon_vertical: mapBallonVertical(value),
+				}
+			: null,
 	};
 };
 
 const mapChauffeEauThermodynamique = (
 	{ value, ctx }: Input,
-	type: generateur.ChauffeEauThermodynamiqueSchema["type"],
-): generateur.ChauffeEauThermodynamiqueSchema => {
-	const { position_volume_chauffe } = mapPosition({ value, ctx });
-	const { pn, volume_stockage, cop } = mapSignaletique(value);
-	return {
-		...mapGenerateurBase({ value, ctx }),
-		type,
-		energie: generateur.enums.energie.electricite,
-		position: {
-			generateur_collectif: false,
-			generateur_multi_batiment: false,
-			position_volume_chauffe,
-		},
-		signaletique: { pn, volume_stockage, cop },
-	};
-};
+	type: ChauffeEauThermodynamiqueDto["type"],
+): ChauffeEauThermodynamiqueDto => ({
+	...mapGenerateurBase({ value, ctx }),
+	type,
+	energie: EnergieGenerateur.electricite,
+	position: {
+		...mapPosition({ value, ctx }),
+		generateur_collectif: false,
+		generateur_multi_batiment: false,
+	},
+});
 
 const mapPacClassique = (
 	{ value, ctx }: Input,
-	type: generateur.PacClassiqueSchema["type"],
-): generateur.PacClassiqueSchema => {
-	const { pn, scop, cop, seer } = mapSignaletique(value);
-	return {
-		...mapGenerateurBase({ value, ctx }),
-		type,
-		energie: generateur.enums.energie.electricite,
-		bienergie: null,
-		position: mapPosition({ value, ctx }),
-		signaletique: {
-			pn,
-			scop,
-			cop,
-			seer,
-		},
-	};
-};
-
-const mapPacHybrideGaz = (
-	{ value, ctx }: Input,
-	type: generateur.PacHybrideGazSchema["type"],
-	bienergie: generateur.PacHybrideGazSchema["bienergie"],
-): generateur.PacHybrideGazSchema => {
-	const {
-		pn,
-		mode_combustion,
-		ventouse,
-		regulation,
-		rpn,
-		rpint,
-		qp0,
-		pveilleuse,
-		tfonc30,
-		tfonc100,
-		cop,
-		scop,
-		seer,
-	} = mapSignaletique(value);
-
-	return {
-		...mapGenerateurBase({ value, ctx }),
-		type,
-		energie: generateur.enums.energie.electricite,
-		bienergie,
-		position: mapPosition({ value, ctx }),
-		signaletique: {
-			pn,
-			mode_combustion,
-			ventouse,
-			regulation,
-			rpn,
-			rpint,
-			qp0,
-			pveilleuse,
-			tfonc30,
-			tfonc100,
-			cop,
-			scop,
-			seer,
-		},
-	};
-};
-
-const mapPacHybrideFioul = (
-	{ value, ctx }: Input,
-	type: generateur.PacHybrideFioulSchema["type"],
-): generateur.PacHybrideFioulSchema => {
-	const {
-		pn,
-		mode_combustion,
-		ventouse,
-		regulation,
-		rpn,
-		rpint,
-		qp0,
-		pveilleuse,
-		tfonc30,
-		tfonc100,
-		cop,
-		scop,
-		seer,
-	} = mapSignaletique(value);
-
-	return {
-		...mapGenerateurBase({ value, ctx }),
-		type,
-		energie: generateur.enums.energie.electricite,
-		bienergie: generateur.enums.energie.fioul,
-		position: mapPosition({ value, ctx }),
-		signaletique: {
-			pn,
-			mode_combustion,
-			ventouse,
-			regulation,
-			rpn,
-			rpint,
-			qp0,
-			pveilleuse,
-			tfonc30,
-			tfonc100,
-			cop,
-			scop,
-			seer,
-		},
-	};
-};
-
-const mapPacHybrideBois = (
-	{ value, ctx }: Input,
-	type: generateur.PacHybrideBoisSchema["type"],
-	bienergie: generateur.PacHybrideBoisSchema["bienergie"],
-): generateur.PacHybrideBoisSchema => {
-	const {
-		pn,
-		mode_combustion,
-		ventouse,
-		regulation,
-		rpn,
-		rpint,
-		qp0,
-		pveilleuse,
-		cop,
-		scop,
-		seer,
-	} = mapSignaletique(value);
-
-	return {
-		...mapGenerateurBase({ value, ctx }),
-		type,
-		energie: generateur.enums.energie.electricite,
-		bienergie,
-		position: mapPosition({ value, ctx }),
-		signaletique: {
-			pn,
-			mode_combustion,
-			ventouse,
-			regulation,
-			rpn,
-			rpint,
-			qp0,
-			pveilleuse,
-			cop,
-			scop,
-			seer,
-		},
-	};
-};
-
-const mapReseauUrbain = ({
-	value,
-	ctx,
-}: Input): generateur.ReseauUrbainSchema => ({
+	type: PacClassiqueDto["type"],
+): PacClassiqueDto => ({
 	...mapGenerateurBase({ value, ctx }),
-	type: generateur.enums.type.reseau_urbain,
-	energie: generateur.enums.energie.reseau_urbain,
+	type,
+	energie: EnergieGenerateur.electricite,
+	bienergie: null,
+});
+
+const mapPacHybride = (
+	{ value, ctx }: Input,
+	type: PacHybrideDto["type"],
+	bienergie: PacHybrideDto["bienergie"],
+): PacHybrideDto => ({
+	...mapGenerateurBase({ value, ctx }),
+	type,
+	energie: EnergieGenerateur.electricite,
+	bienergie,
+});
+
+const mapReseauUrbain = ({ value, ctx }: Input): ReseauUrbainDto => ({
+	...mapGenerateurBase({ value, ctx }),
+	type: TypeGenerateurEcs.reseau_urbain,
+	energie: EnergieGenerateur.reseau_urbain,
 	position: {
 		generateur_collectif: true,
 		generateur_multi_batiment: true,
@@ -742,10 +457,7 @@ const mapReseauUrbain = ({
 	},
 });
 
-const mapGenerateurCollectifInconnu = ({
-	value,
-	ctx,
-}: Input): generateur.GenerateurCollectifInconnuSchema => ({
+const mapGenerateurInconnu = ({ value, ctx }: Input): GenerateurInconnuDto => ({
 	...mapGenerateurBase({ value, ctx }),
 	type: null,
 	energie: null,
@@ -756,62 +468,52 @@ const mapGenerateurCollectifInconnu = ({
 	},
 });
 
-const mapEnergie = (value: GenerateurEcs): generateur.EnergieGenerateur => {
+const mapEnergie = (value: GenerateurEcs): EnergieGenerateur => {
 	switch (value.donnee_entree.enum_type_energie_id) {
 		case "1":
 		case "12":
-			return generateur.enums.energie.electricite;
+			return EnergieGenerateur.electricite;
 		case "2":
-			return generateur.enums.energie.gaz_naturel;
+			return EnergieGenerateur.gaz_naturel;
 		case "3":
-			return generateur.enums.energie.fioul;
+			return EnergieGenerateur.fioul;
 		case "4":
-			return generateur.enums.energie.bois_buche;
+			return EnergieGenerateur.bois_buche;
 		case "5":
-			return generateur.enums.energie.bois_granule;
+			return EnergieGenerateur.bois_granule;
 		case "6":
 		case "7":
-			return generateur.enums.energie.bois_plaquette;
+			return EnergieGenerateur.bois_plaquette;
 		case "8":
 		case "15":
-			return generateur.enums.energie.reseau_urbain;
+			return EnergieGenerateur.reseau_urbain;
 		case "9":
 		case "10":
 		case "13":
-			return generateur.enums.energie.gpl;
+			return EnergieGenerateur.gpl;
 		case "11":
 		case "14":
-			return generateur.enums.energie.charbon;
+			return EnergieGenerateur.charbon;
 	}
 };
 
+/**
+ * Les énumérations `enum_type_generateur_ecs_id` correspondant à une période
+ * d'installation "Avant xxx" sont ignorées.
+ */
 const mapAnneeInstallation = ({ value, ctx }: Input): number | null => {
 	const { annee_construction } = ctx;
-
 	switch (value.donnee_entree.enum_type_generateur_ecs_id) {
-		case "35":
-			return Math.max(annee_construction, 1969);
 		case "36":
 			return Math.max(annee_construction, 1975);
-		case "15":
-		case "22":
-		case "29":
-		case "85":
-			return Math.max(annee_construction, 1977);
-		case "63":
-		case "110":
-			return Math.max(annee_construction, 1979);
 		case "37":
-		case "45":
-		case "92":
+			return Math.max(annee_construction, 1980);
 		case "46":
 		case "54":
 		case "93":
 		case "101":
-			return Math.max(annee_construction, 1980);
-		case "58":
+			return Math.max(annee_construction, 1985);
 		case "64":
-		case "105":
 		case "111":
 			return Math.max(annee_construction, 1989);
 		case "38":
@@ -836,29 +538,32 @@ const mapAnneeInstallation = ({ value, ctx }: Input): number | null => {
 		case "108":
 		case "112":
 			return Math.max(annee_construction, 2000);
+		case "60":
+		case "62":
+		case "107":
+		case "109":
+			return Math.max(annee_construction, 2001);
 		case "17":
 		case "24":
 		case "31":
 		case "87":
 			return Math.max(annee_construction, 2003);
-		case "1":
-		case "4":
-		case "7":
-		case "10":
-			return Math.max(annee_construction, 2009);
-		case "13":
-		case "115":
-			return Math.max(annee_construction, 2011);
+		case "14":
 		case "18":
 		case "25":
 		case "32":
 		case "88":
+		case "116":
 			return Math.max(annee_construction, 2012);
 		case "2":
 		case "5":
 		case "8":
 		case "11":
 			return Math.max(annee_construction, 2014);
+		case "3":
+		case "6":
+		case "9":
+		case "12":
 		case "39":
 		case "41":
 		case "43":
@@ -870,16 +575,46 @@ const mapAnneeInstallation = ({ value, ctx }: Input): number | null => {
 		case "99":
 		case "103":
 		case "113":
+		case "120":
+		case "122":
+		case "132":
 			return Math.max(annee_construction, 2015);
+		case "40":
+		case "42":
+		case "44":
+		case "50":
+		case "53":
+		case "57":
+		case "67":
+		case "97":
+		case "100":
+		case "104":
+		case "114":
+		case "121":
+		case "123":
+		case "133":
+			return Math.max(annee_construction, 2016);
 		case "19":
 		case "26":
 		case "89":
+		case "126":
+		case "129":
 			return Math.max(annee_construction, 2017);
 		case "20":
 		case "27":
 		case "33":
 		case "90":
+		case "124":
+		case "127":
+		case "130":
 			return Math.max(annee_construction, 2019);
+		case "21":
+		case "28":
+		case "34":
+		case "91":
+		case "128":
+		case "131":
+			return Math.max(annee_construction, 2020);
 		default:
 			return null;
 	}
@@ -923,16 +658,6 @@ const mapPn = (value: GenerateurEcs): number | null => {
 	}
 };
 
-const mapVolumeStockage = (value: GenerateurEcs): number => {
-	switch (value.donnee_entree.enum_type_stockage_ecs_id) {
-		case "1":
-		case "2":
-			return 0;
-		default:
-			return value.donnee_entree.volume_stockage ?? 0;
-	}
-};
-
 const mapBallonVertical = (value: GenerateurEcs): boolean => {
 	switch (value.donnee_entree.enum_type_generateur_ecs_id) {
 		case "68":
@@ -947,20 +672,23 @@ const mapBallonVertical = (value: GenerateurEcs): boolean => {
 	}
 };
 
-const mapLabel = (value: GenerateurEcs): generateur.LabelEcs | null => {
+const mapLabel = (
+	value: GenerateurEcs,
+): Extract<
+	Label,
+	typeof Label.ne_performance_b | typeof Label.ne_performance_c
+> | null => {
 	switch (value.donnee_entree.enum_type_generateur_ecs_id) {
 		case "70":
-			return generateur.enums.label.ne_performance_b;
+			return Label.ne_performance_b;
 		case "71":
-			return generateur.enums.label.ne_performance_c;
+			return Label.ne_performance_c;
 		default:
 			return null;
 	}
 };
 
-const mapModeCombustion = (
-	value: GenerateurEcs,
-): generateur.ModeCombustion | null => {
+const mapModeCombustion = (value: GenerateurEcs): ModeCombustion | null => {
 	switch (value.donnee_entree.enum_type_generateur_ecs_id) {
 		case "15":
 		case "16":
@@ -1033,7 +761,7 @@ const mapModeCombustion = (
 		case "129":
 		case "130":
 		case "131":
-			return generateur.enums.modeCombustion.standard;
+			return ModeCombustion.standard;
 		case "41":
 		case "42":
 		case "51":
@@ -1042,7 +770,7 @@ const mapModeCombustion = (
 		case "98":
 		case "99":
 		case "100":
-			return generateur.enums.modeCombustion.basse_temperature;
+			return ModeCombustion.basse_temperature;
 		case "43":
 		case "44":
 		case "54":
@@ -1063,7 +791,7 @@ const mapModeCombustion = (
 		case "123":
 		case "132":
 		case "133":
-			return generateur.enums.modeCombustion.condensation;
+			return ModeCombustion.condensation;
 		default:
 			return null;
 	}

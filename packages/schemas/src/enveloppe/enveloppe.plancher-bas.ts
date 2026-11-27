@@ -1,8 +1,12 @@
 import * as z from "zod";
 import type { Context } from "../parser.js";
-import type { EnumValues, Override } from "../utils.js";
+import { type EnumValues, type Override, parseSchema } from "../utils.js";
 import { reference, description, annee } from "../common/common.js";
-import { parseParoiOpaque, parsePosition } from "./enveloppe.paroi.js";
+import {
+	checkParoiOpaque,
+	parseParoiOpaque,
+	parsePosition,
+} from "./enveloppe.paroi.js";
 
 import {
 	Mitoyennete,
@@ -97,6 +101,7 @@ export const PlancherBasDto = z
 		position: PositionDto.meta({ title: "Position" }),
 		isolation: IsolationDto.meta({ title: "Isolation" }),
 	})
+	.superRefine(checkParoiOpaque)
 	.meta({ title: "Plancher bas" });
 
 export type PlancherBasDto = z.infer<typeof PlancherBasDto>;
@@ -120,3 +125,10 @@ export const parsePlancherBas = (
 		}),
 	};
 };
+
+/**
+ * Valide un plancher bas, sans les règles qui dépendent du reste du diagnostic.
+ * @throws {ValidationError}
+ */
+export const parsePlancherBasDto = (val: unknown): PlancherBasDto =>
+	parseSchema(val, PlancherBasDto);

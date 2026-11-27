@@ -1,12 +1,7 @@
 import { type Context } from "../../context.js";
 import { defineRule } from "../rule.js";
 import { mergePerformances } from "../../mecanisms/index.js";
-
-import {
-	type Consommation,
-	type Performance,
-	NonApplicable,
-} from "../../types.js";
+import type { Consommation, Performance } from "../../types.js";
 
 import {
 	Energie,
@@ -25,52 +20,14 @@ import {
 
 export type Scope<T extends Installation = Installation> = T;
 
-const installation = defineRule({
-	titre: "Données calculées de l'installation de ventilation",
-	evaluate: (
-		{ get }: Context,
-		scope: Scope,
-	): {
-		cef: Performance;
-		cep: Performance;
-		eges: Performance;
-		caux: number;
-		rdim: number;
-		smea_conv: number;
-		qvarep_conv: number;
-		qvasouf_conv: number;
-		rut: number | NonApplicable;
-		pvent: number | NonApplicable;
-		pvent_moy: number | NonApplicable;
-	} => ({
-		cef: get("ventilation . installation . cef", scope),
-		cep: get("ventilation . installation . cep", scope),
-		eges: get("ventilation . installation . eges", scope),
-		caux: get("ventilation . installation . caux", scope),
-		rdim: get("ventilation . installation . rdim", scope),
-		smea_conv: get("ventilation . installation . smea conv", scope),
-		qvarep_conv: get("ventilation . installation . qvarep conv", scope),
-		qvasouf_conv: get("ventilation . installation . qvasouf conv", scope),
-		rut: isVentilationMecanique(scope)
-			? get("ventilation . installation . rut", scope)
-			: NonApplicable,
-		pvent: isVentilationMecanique(scope)
-			? get("ventilation . installation . pvent", scope)
-			: NonApplicable,
-		pvent_moy: isVentilationMecanique(scope)
-			? get("ventilation . installation . pvent moy", scope)
-			: NonApplicable,
-	}),
-});
-
 const cef = defineRule({
 	titre: "Consommations d'énergie finale",
 	unite: "kWh/an",
 	source: { texte: "Arrêté du 31 mars 2021", sections: ["Article 4"] },
-	evaluate: ({ get }: Context, scope: Scope): Performance =>
+	formule: ({ evalue }: Context, scope: Scope): Performance =>
 		mergePerformances(
-			...get("ventilation . installation . consommations", scope).map((c) =>
-				get("cef", c),
+			...evalue("ventilation . installation . consommations", scope).map((c) =>
+				evalue("cef", c),
 			),
 		),
 });
@@ -79,10 +36,10 @@ const cep = defineRule({
 	titre: "Consommations d'énergie primaire",
 	unite: "kWh/an",
 	source: { texte: "Arrêté du 31 mars 2021", sections: ["Article 4"] },
-	evaluate: ({ get }: Context, scope: Scope): Performance =>
+	formule: ({ evalue }: Context, scope: Scope): Performance =>
 		mergePerformances(
-			...get("ventilation . installation . consommations", scope).map((c) =>
-				get("cep", c),
+			...evalue("ventilation . installation . consommations", scope).map((c) =>
+				evalue("cep", c),
 			),
 		),
 });
@@ -91,10 +48,10 @@ const eges = defineRule({
 	titre: "Émissions de gaz à effet de serre",
 	unite: "kgCO2e/an",
 	source: { texte: "Arrêté du 31 mars 2021", sections: ["Article 4"] },
-	evaluate: ({ get }: Context, scope: Scope): Performance =>
+	formule: ({ evalue }: Context, scope: Scope): Performance =>
 		mergePerformances(
-			...get("ventilation . installation . consommations", scope).map((c) =>
-				get("eges", c),
+			...evalue("ventilation . installation . consommations", scope).map((c) =>
+				evalue("eges", c),
 			),
 		),
 });
@@ -102,12 +59,12 @@ const eges = defineRule({
 const consommations = defineRule({
 	titre: "Liste des consommations",
 	export: false,
-	evaluate: ({ get }: Context, scope: Scope): Consommation[] => [
+	formule: ({ evalue }: Context, scope: Scope): Consommation[] => [
 		{
 			usage: Usage.auxiliaires,
 			usage_enr: UsageElectricite.auxiliaires_ventilation,
 			energie: Energie.electricite,
-			cef: get("ventilation . installation . caux", scope),
+			cef: evalue("ventilation . installation . caux", scope),
 		},
 	],
 });
@@ -116,9 +73,9 @@ const caux = defineRule({
 	titre: "Consommation de l'auxiliaire de ventilation",
 	unite: "kWh/an",
 	source: { texte: "3CL-DPE 2021", sections: ["§5"] },
-	evaluate: ({ get }: Context, scope: Scope): number => {
+	formule: ({ evalue }: Context, scope: Scope): number => {
 		if (!isVentilationMecanique(scope)) return 0;
-		const pvent_moy = get("ventilation . installation . pvent moy", scope);
+		const pvent_moy = evalue("ventilation . installation . pvent moy", scope);
 		return 8760 * (pvent_moy / 1000);
 	},
 });
@@ -130,20 +87,23 @@ const pvent_moy = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/53" },
 	],
-	evaluate: ({ get }: Context, scope: Scope<InstallationMecanique>): number => {
+	formule: (
+		{ evalue }: Context,
+		scope: Scope<InstallationMecanique>,
+	): number => {
 		const { type, installation_collective } = scope;
 		if (installation_collective) {
-			const rdim = get("ventilation . installation . rdim", scope);
-			const sh = get("diagnostic . sh");
-			const rut = get("ventilation . installation . rut", scope);
-			const pvent = get("ventilation . installation . pvent", scope);
-			const qvarep_conv = get(
+			const rdim = evalue("ventilation . installation . rdim", scope);
+			const sh = evalue("diagnostic . sh");
+			const rut = evalue("ventilation . installation . rut", scope);
+			const pvent = evalue("ventilation . installation . pvent", scope);
+			const qvarep_conv = evalue(
 				"ventilation . installation . qvarep conv",
 				scope,
 			);
 			return pvent * qvarep_conv * (sh * rdim) * rut;
 		}
-		const annee_installation = get(
+		const annee_installation = evalue(
 			"ventilation . installation . annee installation",
 			scope,
 		);
@@ -163,7 +123,7 @@ const pvent_moy = defineRule({
 				return annee_installation <= 2012 ? 80 : 35;
 			case TypeVentilation.ventilation_hybride:
 			case TypeVentilation.ventilation_hybride_entrees_air_hygroreglables: {
-				const rut = get("ventilation . installation . rut", scope);
+				const rut = evalue("ventilation . installation . rut", scope);
 				return 65 * rut;
 			}
 			case TypeVentilation.ventilation_mecanique_conduit:
@@ -179,8 +139,11 @@ const pvent = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/53" },
 	],
-	evaluate: ({ get }: Context, scope: Scope<InstallationMecanique>): number => {
-		const annee_installation = get(
+	formule: (
+		{ evalue }: Context,
+		scope: Scope<InstallationMecanique>,
+	): number => {
+		const annee_installation = evalue(
 			"ventilation . installation . annee installation",
 			scope,
 		);
@@ -210,7 +173,7 @@ const pvent = defineRule({
 const rut = defineRule({
 	titre: "Ratio du temps d'utilisation du mode mécanique",
 	source: { texte: "3CL-DPE 2021", sections: ["§5"] },
-	evaluate: (ctx: Context, scope: Scope<InstallationMecanique>): number => {
+	formule: (ctx: Context, scope: Scope<InstallationMecanique>): number => {
 		switch (scope.type) {
 			case TypeVentilation.ventilation_hybride:
 			case TypeVentilation.ventilation_hybride_entrees_air_hygroreglables:
@@ -225,7 +188,7 @@ const smea_conv = defineRule({
 	titre: "Somme des modules d'entrée d'air sous 20 Pa",
 	unite: "m³/(h.m²)",
 	source: { texte: "3CL-DPE 2021", sections: ["§4"] },
-	evaluate: (ctx: Context, scope: Scope): number => {
+	formule: (ctx: Context, scope: Scope): number => {
 		switch (scope.type) {
 			case TypeVentilation.vmc_simple_flux_hygroreglable_b:
 			case TypeVentilation.vmc_basse_pression_hygroreglable_b:
@@ -255,7 +218,7 @@ const qvarep_conv = defineRule({
 	titre: "Débit volumique conventionnel à reprendre",
 	unite: "m³/(h.m²)",
 	source: { texte: "3CL-DPE 2021", sections: ["§4"] },
-	evaluate: ({ get }: Context, scope: Scope): number => {
+	formule: ({ evalue }: Context, scope: Scope): number => {
 		switch (scope.type) {
 			case TypeVentilation.ventilation_ouverture_fenetres:
 				return 1.2;
@@ -265,7 +228,7 @@ const qvarep_conv = defineRule({
 				return 2.23;
 		}
 
-		const annee_installation = get(
+		const annee_installation = evalue(
 			"ventilation . installation . annee installation",
 			scope,
 		);
@@ -296,7 +259,7 @@ const qvarep_conv = defineRule({
 			case TypeVentilation.vmc_basse_pression_hygroreglable_b:
 				return 1.24;
 			case TypeVentilation.vmc_double_flux:
-				if (!get("ventilation . installation . echangeur thermique", scope))
+				if (!evalue("ventilation . installation . echangeur thermique", scope))
 					return annee_installation <= 2012 ? 1.65 : 1.32;
 				else if (scope.installation_collective)
 					return annee_installation <= 2012 ? 0.75 : 0.46;
@@ -309,7 +272,7 @@ const qvarep_conv = defineRule({
 			case TypeVentilation.ventilation_mecanique_conduit:
 				return annee_installation <= 2012 ? 2.24 : 1.97;
 			case TypeVentilation.puits_climatique:
-				return get("ventilation . installation . echangeur thermique", scope)
+				return evalue("ventilation . installation . echangeur thermique", scope)
 					? annee_installation <= 2012
 						? 0.36
 						: 0.16
@@ -324,12 +287,12 @@ const qvasouf_conv = defineRule({
 	titre: "Débit volumique conventionnel à souffler",
 	unite: "m³/(h.m²)",
 	source: { texte: "3CL-DPE 2021", sections: ["§4"] },
-	evaluate: ({ get }: Context, scope: Scope): number => {
+	formule: ({ evalue }: Context, scope: Scope): number => {
 		switch (scope.type) {
 			case TypeVentilation.ventilation_ouverture_fenetres:
 			case TypeVentilation.vmc_double_flux:
 			case TypeVentilation.puits_climatique:
-				return get("ventilation . installation . qvarep conv", scope);
+				return evalue("ventilation . installation . qvarep conv", scope);
 			default:
 				return 0;
 		}
@@ -339,16 +302,17 @@ const qvasouf_conv = defineRule({
 const rdim = defineRule({
 	titre: "Ratio de dimensionnement",
 	source: { texte: "3CL-DPE 2021", sections: ["§4"] },
-	evaluate: ({ get }: Context, { surface }: Scope): number =>
-		surface / get("ventilation . surface"),
+	formule: ({ evalue }: Context, { surface }: Scope): number =>
+		surface / evalue("ventilation . surface"),
 });
 
 const annee_installation = defineRule({
 	titre: "Année d'installation",
+	export: false,
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/55" },
 	],
-	evaluate: (
+	formule: (
 		{ situation }: Context,
 		scope: Scope<InstallationMecanique>,
 	): number =>
@@ -357,17 +321,17 @@ const annee_installation = defineRule({
 
 const echangeur_thermique = defineRule({
 	titre: "Présence d'un échangeur thermique",
+	export: false,
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/55" },
 	],
-	evaluate: (
+	formule: (
 		ctx: Context,
 		scope: Scope<PuitsClimatique | VMCDoubleFlux>,
 	): boolean => scope.echangeur_thermique ?? false,
 });
 
 export default {
-	"ventilation . installation": installation,
 	"ventilation . installation . cef": cef,
 	"ventilation . installation . cep": cep,
 	"ventilation . installation . eges": eges,

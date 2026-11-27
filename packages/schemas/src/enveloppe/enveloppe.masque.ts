@@ -1,5 +1,5 @@
 import * as z from "zod";
-import type { EnumValues } from "../utils.js";
+import { type EnumValues, parseSchema } from "../utils.js";
 import { reference, description } from "../common/common.js";
 
 export const TypeMasque = {
@@ -43,48 +43,52 @@ const MasqueBaseDto = z.object({
 	secteur: z.enum(SecteurOrientation).meta({ title: "Secteur d'orientation" }),
 });
 
-const MasqueLointainHomogeneDto = MasqueBaseDto
-	.omit({ profondeur: true, secteur: true })
-	.extend({ type: MasqueBaseDto.shape.type.extract([TypeMasque.homogene]) });
+const MasqueLointainHomogeneDto = MasqueBaseDto.omit({
+	profondeur: true,
+	secteur: true,
+}).extend({ type: MasqueBaseDto.shape.type.extract([TypeMasque.homogene]) });
 
 export type MasqueLointainHomogeneDto = z.infer<
 	typeof MasqueLointainHomogeneDto
 >;
 export type MasqueLointainHomogene = MasqueLointainHomogeneDto;
 
-const MasqueLointainNonHomogeneDto = MasqueBaseDto
-	.omit({ profondeur: true })
-	.extend({
-		type: MasqueBaseDto.shape.type.extract([TypeMasque.non_homogene]),
-	});
+const MasqueLointainNonHomogeneDto = MasqueBaseDto.omit({
+	profondeur: true,
+}).extend({
+	type: MasqueBaseDto.shape.type.extract([TypeMasque.non_homogene]),
+});
 
 export type MasqueLointainNonHomogeneDto = z.infer<
 	typeof MasqueLointainNonHomogeneDto
 >;
 export type MasqueLointainNonHomogene = MasqueLointainNonHomogeneDto;
 
-const MasqueProcheParoiLateraleDto = MasqueBaseDto
-	.omit({ hauteur: true, profondeur: true, secteur: true })
-	.extend({
-		type: MasqueBaseDto.shape.type.extract([
-			TypeMasque.paroi_laterale_sans_obstacle_au_sud,
-			TypeMasque.paroi_laterale_avec_obstacle_au_sud,
-		]),
-	});
+const MasqueProcheParoiLateraleDto = MasqueBaseDto.omit({
+	hauteur: true,
+	profondeur: true,
+	secteur: true,
+}).extend({
+	type: MasqueBaseDto.shape.type.extract([
+		TypeMasque.paroi_laterale_sans_obstacle_au_sud,
+		TypeMasque.paroi_laterale_avec_obstacle_au_sud,
+	]),
+});
 
 export type MasqueProcheParoiLateraleDto = z.infer<
 	typeof MasqueProcheParoiLateraleDto
 >;
 export type MasqueProcheParoiLaterale = MasqueProcheParoiLateraleDto;
 
-const MasqueProcheFondBalconOuLoggiasDto = MasqueBaseDto
-	.omit({ hauteur: true, secteur: true })
-	.extend({
-		type: MasqueBaseDto.shape.type.extract([
-			TypeMasque.fond_balcon,
-			TypeMasque.fond_et_flanc_loggias,
-		]),
-	});
+const MasqueProcheFondBalconOuLoggiasDto = MasqueBaseDto.omit({
+	hauteur: true,
+	secteur: true,
+}).extend({
+	type: MasqueBaseDto.shape.type.extract([
+		TypeMasque.fond_balcon,
+		TypeMasque.fond_et_flanc_loggias,
+	]),
+});
 
 export type MasqueProcheFondBalconOuLoggiasDto = z.infer<
 	typeof MasqueProcheFondBalconOuLoggiasDto
@@ -92,11 +96,12 @@ export type MasqueProcheFondBalconOuLoggiasDto = z.infer<
 export type MasqueProcheFondBalconOuLoggias =
 	MasqueProcheFondBalconOuLoggiasDto;
 
-const MasqueProcheBalconOuAuventDto = MasqueBaseDto
-	.omit({ hauteur: true, secteur: true })
-	.extend({
-		type: MasqueBaseDto.shape.type.extract([TypeMasque.balcon_ou_auvent]),
-	});
+const MasqueProcheBalconOuAuventDto = MasqueBaseDto.omit({
+	hauteur: true,
+	secteur: true,
+}).extend({
+	type: MasqueBaseDto.shape.type.extract([TypeMasque.balcon_ou_auvent]),
+});
 
 export type MasqueProcheBalconOuAuventDto = z.infer<
 	typeof MasqueProcheBalconOuAuventDto
@@ -223,3 +228,10 @@ export function isMasqueProcheBalconOuAuvent(
 ): value is MasqueProcheBalconOuAuvent | MasqueProcheBalconOuAuventDto {
 	return value.type === TypeMasque.balcon_ou_auvent;
 }
+
+/**
+ * Valide un masque.
+ * @throws {ValidationError}
+ */
+export const parseMasqueDto = (val: unknown): MasqueDto =>
+	parseSchema(val, MasqueDto);

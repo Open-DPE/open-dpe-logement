@@ -147,4 +147,5 @@ export {
 	isGenerateurChauffage,
 	isGenerateurEcs,
 	isGenerateurRefroidissement,
+	parseGenerateurDto,
 } from "./generateur.js";

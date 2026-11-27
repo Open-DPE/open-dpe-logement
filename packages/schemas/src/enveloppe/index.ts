@@ -3,6 +3,7 @@ export {
 	type Enveloppe,
 	ConfortEte,
 	Inertie,
+	parseEnveloppeDto,
 } from "./enveloppe.js";
 
 export * as baie from "./enveloppe.baie.index.js";

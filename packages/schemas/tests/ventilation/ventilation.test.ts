@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ventilation } from "../../src/index.js";
+import { ValidationError, ventilation } from "../../src/index.js";
+import { DIAGNOSTIC } from "../diagnostic/diagnostic.fixtures.js";
 import {
+	MESSAGES,
 	expectNoIssueAt,
 	expectStructureIssue,
 	expectValid,
@@ -73,5 +75,84 @@ describe("Ventilation", () => {
 			"ventilation",
 			"installations",
 		]);
+	});
+});
+
+/** Issues levées par `parse`, au format `chemin : message` (vide si valide). */
+function issuesOf(parse: () => unknown): string[] {
+	try {
+		parse();
+		return [];
+	} catch (error) {
+		if (!(error instanceof ValidationError)) throw error;
+		return error.issues.map(
+			({ path, message }) => `${path.join(".")} : ${message}`,
+		);
+	}
+}
+
+describe("Validation de la ventilation seule", () => {
+	const VENTILATION = DIAGNOSTIC.ventilation;
+	const [VMC] = VENTILATION.installations;
+
+	it("valide et normalise une ventilation", () => {
+		const result = ventilation.parseVentilationDto({
+			installations: [{ ...VMC, reference: "  VMC  Principale " }],
+		});
+		expect(result.installations[0]!.reference).toBe("vmc principale");
+	});
+
+	it("valide une installation", () => {
+		expect(ventilation.installation.parseInstallationDto(VMC)).toEqual(VMC);
+	});
+
+	it("rejette une donnée non conforme, chemins relatifs à l'entité", () => {
+		expect(() => ventilation.parseVentilationDto(null)).toThrow(
+			ValidationError,
+		);
+		expect(
+			issuesOf(() =>
+				ventilation.installation.parseInstallationDto({ ...VMC, surface: -1 }),
+			),
+		).toHaveLength(1);
+		expect(
+			issuesOf(() => ventilation.parseVentilationDto({ installations: [] })),
+		).toHaveLength(1);
+	});
+
+	it("rejette des installations de même référence", () => {
+		expect(
+			issuesOf(() =>
+				ventilation.parseVentilationDto({ installations: [VMC, VMC, VMC] }),
+			),
+		).toEqual([
+			`installations.1.reference : ${MESSAGES.reference_dupliquee}`,
+			`installations.2.reference : ${MESSAGES.reference_dupliquee}`,
+		]);
+	});
+
+	it("compare les références normalisées", () => {
+		expect(
+			issuesOf(() =>
+				ventilation.parseVentilationDto({
+					installations: [
+						VMC,
+						{ ...VMC, reference: ` ${VMC!.reference.toUpperCase()} ` },
+					],
+				}),
+			),
+		).toEqual([`installations.1.reference : ${MESSAGES.reference_dupliquee}`]);
+	});
+
+	// Les années dépendent du bâtiment et de la date de visite : hors périmètre.
+	it("n'applique pas les règles qui dépendent du reste du diagnostic", () => {
+		expect(
+			issuesOf(() =>
+				ventilation.installation.parseInstallationDto({
+					...VMC,
+					annee_installation: 1800,
+				}),
+			),
+		).toEqual([]);
 	});
 });

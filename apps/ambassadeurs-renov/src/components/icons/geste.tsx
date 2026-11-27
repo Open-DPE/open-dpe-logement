@@ -18,27 +18,27 @@ interface Props {
 export function IconGeste({ geste, className = "" }: Props) {
   switch (geste) {
     case "chauffage":
-      return <img src={ChauffageIcon} className={className} />;
+      return <img src={ChauffageIcon} className={className} alt="" />;
     case "ecs":
-      return <img src={ECSIcon} className={className} />;
+      return <img src={ECSIcon} className={className} alt="" />;
     case "isolation-murs":
-      return <img src={IsolationMursIcon} className={className} />;
+      return <img src={IsolationMursIcon} className={className} alt="" />;
     case "isolation-planchers-bas":
-      return <img src={IsolationPlanchersBasIcon} className={className} />;
+      return <img src={IsolationPlanchersBasIcon} className={className} alt="" />;
     case "isolation-planchers-hauts":
-      return <img src={IsolationPlanchersHautsIcon} className={className} />;
+      return <img src={IsolationPlanchersHautsIcon} className={className} alt="" />;
     case "isolation-baies":
-      return <img src={IsolationBaiesIcon} className={className} />;
+      return <img src={IsolationBaiesIcon} className={className} alt="" />;
     case "isolation-portes":
-      return <img src={IsolationPortesIcon} className={className} />;
+      return <img src={IsolationPortesIcon} className={className} alt="" />;
     case "production":
-      return <img src={ProductionIcon} className={className} />;
+      return <img src={ProductionIcon} className={className} alt="" />;
     case "protection-solaire":
-      return <img src={ProtectionSolaireIcon} className={className} />;
+      return <img src={ProtectionSolaireIcon} className={className} alt="" />;
     case "refroidissement":
-      return <img src={RefroidissementIcon} className={className} />;
+      return <img src={RefroidissementIcon} className={className} alt="" />;
     case "ventilation":
-      return <img src={VentilationIcon} className={className} />;
+      return <img src={VentilationIcon} className={className} alt="" />;
     default:
       return null;
   }

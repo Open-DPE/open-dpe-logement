@@ -1,4 +1,3 @@
-import { enveloppe } from "@open-dpe-logement/schemas";
 import type { Context } from "../context.js";
 import { mapBaies } from "./enveloppe.baie.js";
 import { mapLocalNonChauffe } from "./enveloppe.local-non-chauffe.js";
@@ -10,7 +9,10 @@ import { mapPlancherHaut } from "./enveloppe.plancher-haut.js";
 import { mapPorte } from "./enveloppe.porte.js";
 import { mapPontThermique } from "./enveloppe.pont-thermique.js";
 
-export const mapEnveloppe = (ctx: Context): enveloppe.EnveloppeSchema => ({
+import { type EnveloppeDto } from "@open-dpe-logement/schemas/enveloppe";
+import { TypeParoi } from "@open-dpe-logement/schemas/enveloppe/paroi";
+
+export const mapEnveloppe = (ctx: Context): EnveloppeDto => ({
 	exposition_multiple: ctx
 		.ventilation_collection()
 		.some((item) => item.donnee_entree.plusieurs_facade_exposee),
@@ -22,21 +24,25 @@ export const mapEnveloppe = (ctx: Context): enveloppe.EnveloppeSchema => ({
 		...ctx.ets_collection().map((value) => mapEts({ value, ctx })),
 		...ctx
 			.mur_collection()
-			.map((value) => mapLocalNonChauffe({ kind: "mur", value, ctx })),
+			.map((value) => mapLocalNonChauffe({ kind: TypeParoi.mur, value, ctx })),
 		...ctx
 			.plancher_bas_collection()
-			.map((value) => mapLocalNonChauffe({ kind: "plancher-bas", value, ctx })),
+			.map((value) =>
+				mapLocalNonChauffe({ kind: TypeParoi.plancher_bas, value, ctx }),
+			),
 		...ctx
 			.plancher_haut_collection()
 			.map((value) =>
-				mapLocalNonChauffe({ kind: "plancher-haut", value, ctx }),
+				mapLocalNonChauffe({ kind: TypeParoi.plancher_haut, value, ctx }),
 			),
 		...ctx
 			.baie_vitree_collection()
-			.map((value) => mapLocalNonChauffe({ kind: "baie", value, ctx })),
+			.map((value) => mapLocalNonChauffe({ kind: TypeParoi.baie, value, ctx })),
 		...ctx
 			.porte_collection()
-			.map((value) => mapLocalNonChauffe({ kind: "porte", value, ctx })),
+			.map((value) =>
+				mapLocalNonChauffe({ kind: TypeParoi.porte, value, ctx }),
+			),
 	].filter((item) => item !== null),
 
 	murs: ctx.mur_collection().map((value) => mapMur({ value, ctx })),
@@ -52,7 +58,8 @@ export const mapEnveloppe = (ctx: Context): enveloppe.EnveloppeSchema => ({
 	portes: ctx.porte_collection().map((value) => mapPorte({ value, ctx })),
 	ponts_thermiques: ctx
 		.pont_thermique_collection()
-		.map((value) => mapPontThermique({ value, ctx })),
+		.map((value) => mapPontThermique({ value, ctx }))
+		.filter((item) => item !== null),
 });
 
 const mapQ4paConv = (ctx: Context): number | null => {

@@ -1,4 +1,3 @@
-import * as s from "@open-dpe-logement/schemas";
 import { type Context } from "../../context.js";
 import { defineRule } from "../rule.js";
 import type { Totalise, ParMois, Performance } from "../../types.js";
@@ -10,68 +9,36 @@ import {
 	createParMois,
 } from "../../mecanisms/index.js";
 
-import { Energie, ZoneClimatique } from "@open-dpe-logement/schemas/common";
+import { ZoneClimatique } from "@open-dpe-logement/schemas/common";
+import { TypeBatiment } from "@open-dpe-logement/schemas/batiment";
 import { TypeChauffage } from "@open-dpe-logement/schemas/chauffage";
 
-type Scope = s.chauffage.installation.Installation;
+import {
+	isEmetteurElectrique,
+	isGenerateurAirChaudElectrique,
+	isPacGeothermique,
+	isChaudiereBois,
+	isChaudiere,
+} from "@open-dpe-logement/schemas/generateur";
 
-const installation = defineRule({
-	titre: "Données calculées de l'installation de chauffage",
-	evaluate: (
-		{ get }: Context,
-		scope: Scope,
-	): {
-		cef: Performance;
-		cep: Performance;
-		eges: Performance;
-		bch: Totalise<ParMois<number>>;
-		cch: number;
-		cch_elec: number;
-		caux: number;
-		caux_dist: number;
-		caux_gen: number;
-		rdim: number;
-		fch: number;
-		effet_joule: boolean;
-		type: TypeChauffage;
-		regulation: boolean;
-		mixte: boolean;
-		configuration_individuelle: ConfigurationChauffage;
-		configuration_collective: ConfigurationChauffage;
-	} => ({
-		cef: get("chauffage . installation . cef", scope),
-		cep: get("chauffage . installation . cep", scope),
-		eges: get("chauffage . installation . eges", scope),
-		bch: get("chauffage . installation . bch", scope),
-		cch: get("chauffage . installation . cch", scope),
-		cch_elec: get("chauffage . installation . cch . elec", scope),
-		caux: get("chauffage . installation . caux", scope),
-		caux_dist: get("chauffage . installation . caux . dist", scope),
-		caux_gen: get("chauffage . installation . caux . gen", scope),
-		rdim: get("chauffage . installation . rdim", scope),
-		fch: get("chauffage . installation . fch", scope),
-		effet_joule: get("chauffage . installation . effet joule", scope),
-		type: get("chauffage . installation . type", scope),
-		regulation: get("chauffage . installation . regulation", scope),
-		mixte: get("chauffage . installation . mixte", scope),
-		configuration_individuelle: get(
-			"chauffage . installation . configuration individuelle",
-			scope,
-		),
-		configuration_collective: get(
-			"chauffage . installation . configuration collective",
-			scope,
-		),
-	}),
-});
+import {
+	type Installation,
+	TypeRegulation,
+} from "@open-dpe-logement/schemas/chauffage/installation";
+import {
+	Role,
+	isSystemeCentral,
+} from "@open-dpe-logement/schemas/chauffage/systeme";
+
+type Scope = Installation;
 
 const cef = defineRule({
 	titre: "Consommations d'énergie finale",
 	unite: "kWh/an",
-	evaluate: ({ get }: Context, scope: Scope): Performance =>
+	formule: ({ evalue }: Context, scope: Scope): Performance =>
 		mergePerformances(
-			...get("chauffage . installation . systemes", scope).map((item) =>
-				get("chauffage . systeme . cef", item),
+			...evalue("chauffage . installation . systemes", scope).map((item) =>
+				evalue("chauffage . systeme . cef", item),
 			),
 		),
 });
@@ -79,10 +46,10 @@ const cef = defineRule({
 const cep = defineRule({
 	titre: "Consommations d'énergie primaire",
 	unite: "kWh/an",
-	evaluate: ({ get }: Context, scope: Scope): Performance =>
+	formule: ({ evalue }: Context, scope: Scope): Performance =>
 		mergePerformances(
-			...get("chauffage . installation . systemes", scope).map((item) =>
-				get("chauffage . systeme . cep", item),
+			...evalue("chauffage . installation . systemes", scope).map((item) =>
+				evalue("chauffage . systeme . cep", item),
 			),
 		),
 });
@@ -90,10 +57,10 @@ const cep = defineRule({
 const eges = defineRule({
 	titre: "Émissions de gaz à effet de serre",
 	unite: "kgCO2e/an",
-	evaluate: ({ get }: Context, scope: Scope): Performance =>
+	formule: ({ evalue }: Context, scope: Scope): Performance =>
 		mergePerformances(
-			...get("chauffage . installation . systemes", scope).map((item) =>
-				get("chauffage . systeme . eges", item),
+			...evalue("chauffage . installation . systemes", scope).map((item) =>
+				evalue("chauffage . systeme . eges", item),
 			),
 		),
 });
@@ -102,9 +69,9 @@ const bch = defineRule({
 	titre: "Besoin de chauffage proratisé",
 	unite: "kWh",
 	source: { texte: "3CL-DPE 2021", sections: ["§9"] },
-	evaluate: ({ get }: Context, scope: Scope): Totalise<ParMois<number>> => {
-		const bch = get("chauffage . bch");
-		const rdim = get("chauffage . installation . rdim", scope);
+	formule: ({ evalue }: Context, scope: Scope): Totalise<ParMois<number>> => {
+		const bch = evalue("chauffage . bch");
+		const rdim = evalue("chauffage . installation . rdim", scope);
 		return totalise(createParMois((m) => bch[m] * rdim));
 	},
 });
@@ -112,9 +79,9 @@ const bch = defineRule({
 const cch = defineRule({
 	titre: "Consommation de chauffage",
 	unite: "kWh/an",
-	evaluate: ({ get }: Context, scope: Scope): number =>
-		get("chauffage . installation . systemes", scope).reduce(
-			(acc, item) => acc + get("chauffage . systeme . cch", item),
+	formule: ({ evalue }: Context, scope: Scope): number =>
+		evalue("chauffage . installation . systemes", scope).reduce(
+			(acc, item) => acc + evalue("chauffage . systeme . cch", item),
 			0,
 		),
 });
@@ -122,9 +89,9 @@ const cch = defineRule({
 const cch_elec = defineRule({
 	titre: "Consommation électrique de chauffage",
 	unite: "kWh/an",
-	evaluate: ({ get }: Context, scope: Scope): number =>
-		get("chauffage . installation . systemes", scope).reduce(
-			(acc, item) => acc + get("chauffage . systeme . cch . elec", item),
+	formule: ({ evalue }: Context, scope: Scope): number =>
+		evalue("chauffage . installation . systemes", scope).reduce(
+			(acc, item) => acc + evalue("chauffage . systeme . cch . elec", item),
 			0,
 		),
 });
@@ -133,9 +100,9 @@ const caux = defineRule({
 	titre: "Consommation des auxiliaires",
 	unite: "kWh/an",
 	source: { texte: "3CL-DPE 2021", sections: ["§15.1", "§15.2.3"] },
-	evaluate: ({ get }: Context, scope: Scope): number =>
-		get("chauffage . installation . systemes", scope).reduce(
-			(acc, item) => acc + get("chauffage . systeme . caux", item),
+	formule: ({ evalue }: Context, scope: Scope): number =>
+		evalue("chauffage . installation . systemes", scope).reduce(
+			(acc, item) => acc + evalue("chauffage . systeme . caux", item),
 			0,
 		),
 });
@@ -144,9 +111,9 @@ const caux_dist = defineRule({
 	titre: "Consommation des auxiliaires de distribution",
 	unite: "kWh/an",
 	source: { texte: "3CL-DPE 2021", sections: ["§15.2"] },
-	evaluate: ({ get }: Context, scope: Scope): number =>
-		get("chauffage . installation . systemes", scope).reduce(
-			(acc, item) => acc + get("chauffage . systeme . caux . dist", item),
+	formule: ({ evalue }: Context, scope: Scope): number =>
+		evalue("chauffage . installation . systemes", scope).reduce(
+			(acc, item) => acc + evalue("chauffage . systeme . caux . dist", item),
 			0,
 		),
 });
@@ -155,9 +122,9 @@ const caux_gen = defineRule({
 	titre: "Consommation des auxiliaires de génération",
 	unite: "kWh/an",
 	source: { texte: "3CL-DPE 2021", sections: ["§15.1.1"] },
-	evaluate: ({ get }: Context, scope: Scope): number =>
-		get("chauffage . installation . systemes", scope).reduce(
-			(acc, item) => acc + get("chauffage . systeme . caux . gen", item),
+	formule: ({ evalue }: Context, scope: Scope): number =>
+		evalue("chauffage . installation . systemes", scope).reduce(
+			(acc, item) => acc + evalue("chauffage . systeme . caux . gen", item),
 			0,
 		),
 });
@@ -165,22 +132,22 @@ const caux_gen = defineRule({
 const rdim = defineRule({
 	titre: "Ratio de dimensionnement",
 	source: { texte: "3CL-DPE 2021", sections: ["§9.10"] },
-	evaluate: ({ get }: Context, { surface }: Scope): number =>
-		surface / get("chauffage . surface thermique"),
+	formule: ({ evalue }: Context, { surface }: Scope): number =>
+		surface / evalue("chauffage . surface thermique"),
 });
 
 const fch = defineRule({
 	titre: "Facteur de couverture solaire",
 	source: { texte: "3CL-DPE 2021", sections: ["§9.2"] },
-	evaluate: (
-		{ get, situation }: Context,
+	formule: (
+		{ evalue, situation }: Context,
 		{ solaire_thermique }: Scope,
 	): number => {
 		if (!solaire_thermique) return 0;
-		if (situation.batiment.type === s.batiment.TypeBatiment.immeuble) return 0;
+		if (situation.batiment.type === TypeBatiment.immeuble) return 0;
 		if (solaire_thermique.fch) return solaire_thermique.fch;
 
-		switch (get("climat . zone climatique")) {
+		switch (evalue("climat . zone climatique")) {
 			case ZoneClimatique.H1a:
 				return 0.25;
 			case ZoneClimatique.H1b:
@@ -203,40 +170,41 @@ const fch = defineRule({
 
 const effet_joule = defineRule({
 	titre: "Installation chauffée par effet joule",
+	description:
+		"Une installation est considérée comme chauffée par effet joule si la majorité des systèmes principaux sont électriques.",
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/46" },
 	],
-	evaluate: ({ get }: Context, scope: Scope): boolean => {
-		switch (get("chauffage . installation . type", scope)) {
-			case TypeChauffage.central:
-				return scope.systemes
-					.filter((item) => s.chauffage.systeme.isSystemeCentral(item))
-					.some(({ generateur }) => generateur.energie === Energie.electricite);
-
-			case TypeChauffage.divise: {
-				const systemes_electrique = scope.systemes.filter(
-					({ generateur }) => generateur.energie === Energie.electricite,
-				);
-				return systemes_electrique.length > scope.systemes.length / 2;
-			}
-		}
+	formule: ({ evalue }: Context, scope: Scope): boolean => {
+		const systemes = evalue(
+			"chauffage . installation . systemes",
+			scope,
+		).filter(
+			(systeme) => evalue("chauffage . systeme . role", systeme) === Role.base,
+		);
+		const systemes_electrique = systemes.filter(
+			({ generateur }) =>
+				isEmetteurElectrique(generateur) ||
+				isGenerateurAirChaudElectrique(generateur),
+		);
+		return systemes_electrique.length > scope.systemes.length / 2;
 	},
 });
 
 const type = defineRule({
 	titre: "Type de chauffage",
-	evaluate: (ctx: Context, { systemes }: Scope): TypeChauffage =>
-		systemes.some((item) => s.chauffage.systeme.isSystemeCentral(item))
+	formule: (ctx: Context, { systemes }: Scope): TypeChauffage =>
+		systemes.some((item) => isSystemeCentral(item))
 			? TypeChauffage.central
 			: TypeChauffage.divise,
 });
 
 const regulation = defineRule({
 	titre: "Régulation pièce par pièce",
-	evaluate: (ctx: Context, scope: Scope): boolean => {
+	formule: (ctx: Context, scope: Scope): boolean => {
 		switch (scope.regulation) {
-			case s.chauffage.installation.TypeRegulation.avec_detection_presence:
-			case s.chauffage.installation.TypeRegulation.sans_detection_presence:
+			case TypeRegulation.avec_detection_presence:
+			case TypeRegulation.sans_detection_presence:
 				return true;
 			default:
 				return false;
@@ -246,16 +214,16 @@ const regulation = defineRule({
 
 const mixte = defineRule({
 	titre: "Installation mixte individuelle / collective",
-	evaluate: (ctx: Context, scope: Scope): boolean => {
+	formule: (ctx: Context, scope: Scope): boolean => {
 		return (
 			scope.systemes.some(
 				(item) =>
-					s.chauffage.systeme.isSystemeCentral(item) &&
+					isSystemeCentral(item) &&
 					item.generateur.position.generateur_collectif,
 			) &&
 			scope.systemes.some(
 				(item) =>
-					s.chauffage.systeme.isSystemeCentral(item) &&
+					isSystemeCentral(item) &&
 					!item.generateur.position.generateur_collectif,
 			)
 		);
@@ -270,8 +238,8 @@ export type ConfigurationChauffage = {
 const configuration_individuelle = defineRule({
 	titre: "Configuration individuelle",
 	source: { texte: "3CL-DPE 2021", sections: ["§9.1.4.1", "§9.1.4.2"] },
-	evaluate: ({ get }: Context, scope: Scope): ConfigurationChauffage =>
-		get("chauffage . installation . configuration", {
+	formule: ({ evalue }: Context, scope: Scope): ConfigurationChauffage =>
+		evalue("chauffage . installation . configuration", {
 			...scope,
 			collectif: false,
 		}),
@@ -280,8 +248,8 @@ const configuration_individuelle = defineRule({
 const configuration_collective = defineRule({
 	titre: "Configuration collective",
 	source: { texte: "3CL-DPE 2021", sections: ["§9.1.4.1", "§9.1.4.2"] },
-	evaluate: ({ get }: Context, scope: Scope): ConfigurationChauffage =>
-		get("chauffage . installation . configuration", {
+	formule: ({ evalue }: Context, scope: Scope): ConfigurationChauffage =>
+		evalue("chauffage . installation . configuration", {
 			...scope,
 			collectif: true,
 		}),
@@ -294,8 +262,8 @@ const configuration = defineRule({
 	references: [
 		{ issue: "https://github.com/Open-DPE/open-dpe-logement/issues/66" },
 	],
-	evaluate: (
-		{ get }: Context,
+	formule: (
+		{ evalue }: Context,
 		scope: Scope & { collectif: boolean },
 	): ConfigurationChauffage => {
 		let config = {
@@ -303,25 +271,24 @@ const configuration = defineRule({
 			chaudiere_releve_pac: false,
 		};
 
-		switch (get("chauffage . installation . type", scope)) {
+		switch (evalue("chauffage . installation . type", scope)) {
 			case TypeChauffage.divise:
 				return config;
 			case TypeChauffage.central: {
 				const systemes = scope.systemes.filter(
 					(item) =>
-						s.chauffage.systeme.isSystemeCentral(item) &&
+						isSystemeCentral(item) &&
 						item.generateur.position.generateur_collectif === scope.collectif,
 				);
 				const pac = systemes.filter((item) =>
-					s.generateur.isPacGeothermique(item.generateur),
+					isPacGeothermique(item.generateur),
 				).length;
 				const chaudieres_bois = systemes.filter((item) =>
-					s.generateur.isChaudiereBois(item.generateur),
+					isChaudiereBois(item.generateur),
 				).length;
 				const chaudieres = systemes.filter(
 					(item) =>
-						s.generateur.isChaudiere(item.generateur) &&
-						!s.generateur.isChaudiereBois(item.generateur),
+						isChaudiere(item.generateur) && !isChaudiereBois(item.generateur),
 				).length;
 
 				config.pac_ou_chaudiere_releve_chaudiere_bois =
@@ -346,12 +313,11 @@ const configuration = defineRule({
 const systems = defineRule({
 	titre: "Systèmes de chauffage",
 	prive: true,
-	evaluate: (ctx: Context, scope: Scope): ScopeSysteme[] =>
+	formule: (ctx: Context, scope: Scope): ScopeSysteme[] =>
 		scope.systemes.map((item) => ({ ...item, installation: scope })),
 });
 
 export default {
-	"chauffage . installation": installation,
 	"chauffage . installation . cef": cef,
 	"chauffage . installation . cep": cep,
 	"chauffage . installation . eges": eges,

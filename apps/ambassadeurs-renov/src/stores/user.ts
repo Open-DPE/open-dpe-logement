@@ -1,83 +1,35 @@
 import { persistentAtom } from "@nanostores/persistent";
-import type * as models from "@open-dpe-logement/models";
+import { DEFAULT_USER, type User, decodeUser } from "@/models/user";
 
-type Store = {
-	scenario: string | null;
-	diagnostic: models.diagnostic.DiagnosticWithData | null;
-	simulation: models.diagnostic.DiagnosticWithData | null;
-	gestes: string[];
-};
+/** Clé de sauvegarde d'une donnée illisible, avant qu'elle ne soit écrasée. */
+const SAUVEGARDE = "user-illisible";
 
-const DEFAULT: Store = {
-	scenario: null,
-	diagnostic: null,
-	simulation: null,
-	gestes: [],
-};
-
-export const $user = persistentAtom<Store>("user", DEFAULT, {
+/**
+ * Store persistant (localStorage). Les simulations non conformes sont
+ * écartées une à une. Une donnée d'une autre version (ancien store, ou
+ * version plus récente ouverte dans un autre onglet) est sauvegardée telle
+ * quelle avant d'être remplacée par le store par défaut.
+ */
+export const $user = persistentAtom<User>("user", DEFAULT_USER, {
 	encode: JSON.stringify,
-	decode: JSON.parse,
+	decode: (value) => {
+		const user = decodeUser(value);
+		if (!user) {
+			try {
+				localStorage.setItem(SAUVEGARDE, value);
+			} catch {
+				// Stockage indisponible ou plein : rien à sauvegarder
+			}
+			return DEFAULT_USER;
+		}
+		return user;
+	},
 });
 
-// --- Getters ---
-
-export function getScenario() {
-	return $user.get().scenario;
-}
-
-export function getDiagnostic() {
-	return $user.get().diagnostic;
-}
-
-export function getSimulation() {
-	return $user.get().simulation;
-}
-
-export function getGestes() {
-	return $user.get().gestes;
-}
-
-// --- Setters ---
-
-export function setDiagnostic(props: {
-	diagnostic: models.diagnostic.DiagnosticWithData;
-	scenario?: string;
-}) {
-	const { diagnostic } = props;
-	const scenario = props.scenario ?? null;
-	$user.set({ ...$user.get(), scenario, diagnostic });
-}
-
-export function setSimulation(
-	simulation: models.diagnostic.DiagnosticWithData,
-	gestes: string[],
-) {
-	$user.set({ ...$user.get(), simulation, gestes });
-}
-
-// --- Reset ---
-
-export function clearDiagnostic() {
-	const { scenario, diagnostic } = DEFAULT;
-	$user.set({ ...$user.get(), scenario, diagnostic });
-}
-
-export function clearSimulation() {
-	const { simulation, gestes } = DEFAULT;
-	$user.set({ ...$user.get(), simulation, gestes });
-}
-
-export function clearUser() {
-	clearDiagnostic();
-	clearSimulation();
-}
-
-export function useUserStore() {
-	return {
-		scenario: getScenario(),
-		diagnostic: getDiagnostic(),
-		simulation: getSimulation(),
-		gestes: getGestes(),
-	};
+/**
+ * Applique une transformation immuable au store : nanostores ne notifie ses
+ * abonnés que si la valeur est remplacée.
+ */
+export function updateUser(update: (user: User) => User): void {
+	$user.set(update($user.get()));
 }

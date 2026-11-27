@@ -13,7 +13,7 @@ import {
 const kpcs = defineRule({
 	titre: "Facteur de conversion PCI/PCS",
 	source: { texte: "3CL-DPE 2021", sections: ["§13.2.1.4"] },
-	evaluate: (ctx: Context): ParEnergie<number> => ({
+	formule: (ctx: Context): ParEnergie<number> => ({
 		[Energie.electricite]: 1,
 		[Energie.electricite_renouvelable]: 1,
 		[Energie.gaz_naturel]: 1.11,
@@ -32,8 +32,8 @@ const cef = defineRule({
 	unite: "kWh/an",
 	source: { texte: "3CL-DPE 2021", sections: ["§16.2"] },
 	prive: true,
-	evaluate: (
-		{ get }: Context,
+	formule: (
+		{ evalue }: Context,
 		params: {
 			energie: Energie;
 			usage: Usage;
@@ -42,8 +42,8 @@ const cef = defineRule({
 		},
 	): Performance => {
 		const { cef } = params;
-		const celec = get("production . celec")[params.usage_enr];
-		const celec_ac = get("production . celec ac")[params.usage_enr];
+		const celec = evalue("production . celec")[params.usage_enr];
+		const celec_ac = evalue("production . celec ac")[params.usage_enr];
 		const cef_enr =
 			params.energie === Energie.electricite && celec
 				? celec_ac * (cef / celec)
@@ -66,8 +66,8 @@ const cep = defineRule({
 	unite: "kWh/an",
 	prive: true,
 	source: { texte: "Arrêté du 15 septembre 2006", sections: ["Annexe 3"] },
-	evaluate: (
-		{ get }: Context,
+	formule: (
+		{ evalue }: Context,
 		scope: {
 			energie: Energie;
 			usage: Usage;
@@ -75,7 +75,7 @@ const cep = defineRule({
 			cef: number;
 		},
 	): Performance => {
-		const cef = get("cef", scope);
+		const cef = evalue("cef", scope);
 		return createPerformances(({ usage, energie }) => {
 			const value = cef[usage][energie];
 			if (0 === value) return 0;
@@ -96,8 +96,8 @@ const eges = defineRule({
 	unite: "kgCO2e/an",
 	prive: true,
 	source: { texte: "Arrêté du 15 septembre 2006", sections: ["Annexe 4"] },
-	evaluate: (
-		{ get }: Context,
+	formule: (
+		{ evalue }: Context,
 		scope: {
 			energie: Energie;
 			usage: Usage;
@@ -106,7 +106,7 @@ const eges = defineRule({
 			identifiant_reseau?: string | null;
 		},
 	): Performance => {
-		const cef = get("cef", scope);
+		const cef = evalue("cef", scope);
 		return createPerformances(({ usage, energie }): number => {
 			const value = cef[usage][energie];
 			if (0 === value) return 0;

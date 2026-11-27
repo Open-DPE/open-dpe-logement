@@ -1,8 +1,12 @@
 import * as z from "zod";
 import type { Context } from "../parser.js";
-import type { EnumValues, Override } from "../utils.js";
+import { type EnumValues, type Override, parseSchema } from "../utils.js";
 import { reference, description, annee } from "../common/common.js";
-import { parseParoiOpaque, parsePosition } from "./enveloppe.paroi.js";
+import {
+	checkParoiOpaque,
+	parseParoiOpaque,
+	parsePosition,
+} from "./enveloppe.paroi.js";
 
 import {
 	Inertie,
@@ -54,7 +58,11 @@ export type Doublage = EnumValues<typeof Doublage>;
 
 const ComposantDto = z.object({
 	materiau: z.enum(Materiau).meta({ title: "Matériau" }),
-	epaisseur: z.number().positive().meta({ title: "Épaisseur", unit: "cm" }),
+	epaisseur: z
+		.number()
+		.positive()
+		.nullable()
+		.meta({ title: "Épaisseur", unit: "cm" }),
 	materiau_ancien: z.boolean().meta({ title: "Matériau ancien" }),
 	u0: z.number().positive().nullable().meta({
 		title: "Coefficient de transmission thermique nu connu et justifié",
@@ -103,6 +111,7 @@ export const MurDto = z
 		position: PositionDto.meta({ title: "Position" }),
 		isolation: IsolationDto.meta({ title: "Isolation" }),
 	})
+	.superRefine(checkParoiOpaque)
 	.meta({ title: "Mur" });
 
 export type MurDto = z.infer<typeof MurDto>;
@@ -123,3 +132,9 @@ export const parseMur = (val: MurDto, ctx: Context): Mur => {
 		}),
 	};
 };
+
+/**
+ * Valide un mur, sans les règles qui dépendent du reste du diagnostic.
+ * @throws {ValidationError}
+ */
+export const parseMurDto = (val: unknown): MurDto => parseSchema(val, MurDto);
