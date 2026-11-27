@@ -13,7 +13,8 @@ export function NouvelleSimulation() {
         <p>Recherchez le logement par son adresse et choisissez son DPE. Il servira de point de départ à vos scénarios de travaux.</p>
       </header>
 
-      <Card>
+      {/* overflow-visible : le pied du formulaire de recherche est collant */}
+          <Card className="overflow-visible">
         <CardHeader>
           <CardTitle>Rechercher un Diagnostic de Performance Énergétique (DPE) existant</CardTitle>
         </CardHeader>

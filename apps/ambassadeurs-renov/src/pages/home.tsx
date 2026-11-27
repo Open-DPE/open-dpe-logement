@@ -39,7 +39,7 @@ export function Home() {
             <SimulationsList simulations={simulations} />
           </>
         ) : (
-          <Card>
+          <Card className="overflow-visible">
             <CardHeader>
               <CardTitle>Rechercher un Diagnostic de Performance Énergétique (DPE) existant</CardTitle>
               <CardDescription>Renseignez votre adresse et sélectionnez un DPE dans la liste.</CardDescription>

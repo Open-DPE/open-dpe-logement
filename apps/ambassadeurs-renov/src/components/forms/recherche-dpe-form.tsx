@@ -16,6 +16,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { importeDiagnostic } from "@/handlers/importe-diagnostic";
 import { type Adresse } from "@/services/search-adresse";
 import { searchDPE, type DPE } from "@/services/search-dpe";
+import { ClasseClimat, ClasseEnergie } from "@/components/web-components";
 import { AdresseAutocomplete } from "./adresse-autocomplete";
 
 interface Props {
@@ -105,20 +106,16 @@ export function RechercheDpeForm({ onSuccess }: Props) {
 							className="flex-1 bg-white"
 							onChange={handleAdresseChange}
 						/>
+						{/* Icône seule : même hauteur que le champ (44 px sur smartphone) */}
 						<Button
 							type="button"
+							size="icon"
+							aria-label={searchPending ? "Recherche en cours" : "Rechercher les DPE"}
+							title="Rechercher les DPE"
 							onClick={handleSearch}
 							disabled={searchPending || !adresse}
 						>
-							{searchPending ? (
-								<>
-									<Spinner data-icon="inline-start" /> Recherche...
-								</>
-							) : (
-								<>
-									<SearchIcon /> Rechercher
-								</>
-							)}
+							{searchPending ? <Spinner /> : <SearchIcon />}
 						</Button>
 					</ButtonGroup>
 					{searchError && (
@@ -134,7 +131,10 @@ export function RechercheDpeForm({ onSuccess }: Props) {
 
 				{results && results.length > 0 && (
 					<Field>
+						{/* Liste à hauteur limitée, qui défile : le bouton Valider et
+						    l'aide restent visibles sous la liste */}
 						<RadioGroup
+							className="max-h-[40dvh] overflow-y-auto overscroll-contain pr-1"
 							name="numero_dpe"
 							required
 							value={selectedNumero}
@@ -155,11 +155,22 @@ export function RechercheDpeForm({ onSuccess }: Props) {
 												{dpe.adresse_ban ?? dpe.adresse_complete_brut}
 											</FieldTitle>
 											<FieldDescription>
+												DPE n° {dpe.numero_dpe} <br />
 												Type de bâtiment : {dpe.type_batiment} <br />
 												Date d'établissement :{" "}
 												{formatDate(dpe.date_etablissement_dpe)}
 											</FieldDescription>
 										</FieldContent>
+										{/* Étiquettes déclarées par le diagnostiqueur : elles peuvent
+										    différer du recalcul de l'application */}
+										<div
+											className="flex shrink-0 gap-1"
+											role="img"
+											aria-label={`Étiquette énergie ${dpe.etiquette_dpe ?? "inconnue"}, climat ${dpe.etiquette_ges ?? "inconnue"}`}
+										>
+											<ClasseEnergie value={dpe.etiquette_dpe} size={24} />
+											<ClasseClimat value={dpe.etiquette_ges} size={24} />
+										</div>
 										<RadioGroupItem
 											value={dpe.numero_dpe}
 											id={dpe.numero_dpe}
@@ -174,31 +185,36 @@ export function RechercheDpeForm({ onSuccess }: Props) {
 					</Field>
 				)}
 
-				{error && <FieldError>{error}</FieldError>}
+				{/* Pied du formulaire collé au-dessus de la barre de navigation : le
+				    bouton Valider et l'aide restent visibles pendant le défilement
+				    (marges négatives : pleine largeur de la carte) */}
+				<div className="sticky bottom-(--navbar-height) z-10 -mx-6 -mb-6 flex flex-col gap-3 rounded-b-xl border-t bg-card px-6 py-4">
+					{error && <FieldError>{error}</FieldError>}
 
-				{results && results.length > 0 && (
-					<Button
-						type="submit"
-						className="w-full"
-						disabled={pending || !selectedNumero}
-					>
-						{pending ? (
-							<>
-								<Spinner data-icon="inline-start" /> En cours...
-							</>
-						) : (
-							"Valider"
-						)}
-					</Button>
-				)}
+					{results && results.length > 0 && (
+						<Button
+							type="submit"
+							className="w-full"
+							disabled={pending || !selectedNumero}
+						>
+							{pending ? (
+								<>
+									<Spinner data-icon="inline-start" /> En cours...
+								</>
+							) : (
+								"Valider"
+							)}
+						</Button>
+					)}
+
+					{/* Seule la méthode 3CL-DPE 2021 est supportée (DPE v2 et suivants) */}
+					<p className="text-xs text-muted-foreground">
+						Seuls les DPE établis depuis juillet 2021 sont proposés.
+						Plusieurs DPE peuvent exister pour une même adresse : vérifiez le
+						type de bâtiment et la date.
+					</p>
+				</div>
 			</form>
-
-			{/* Seule la méthode 3CL-DPE 2021 est supportée (DPE v2 et suivants) */}
-			<p className="text-xs text-muted-foreground">
-				Seuls les DPE établis depuis juillet 2021 sont pris en charge. Plusieurs
-				DPE peuvent exister pour une même adresse : vérifiez le type de bâtiment
-				et la date.
-			</p>
 		</div>
 	);
 }
