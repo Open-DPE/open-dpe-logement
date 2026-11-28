@@ -6,7 +6,7 @@ import {
 	mapDPE,
 	serializeDiagnostic,
 } from "@open-dpe-logement/client";
-import { journaliseRejet } from "./_rejets";
+import { journaliseRejet } from "./_rejets.js";
 
 /**
  * Endpoint serverless (Vercel) : récupère un DPE auprès de l'observatoire
