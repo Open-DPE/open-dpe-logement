@@ -1,6 +1,6 @@
-import { StrictMode } from "react";
+import { StrictMode, ViewTransition } from "react";
 import { createRoot } from "react-dom/client";
-import { createBrowserRouter } from "react-router";
+import { Outlet, createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { Home } from "./pages/home";
 import { NouvelleSimulation } from "./pages/nouvelle-simulation";
@@ -18,52 +18,71 @@ import { SIMULATION_ROUTE_ID, shouldRevalidateSimulation, simulationLoader } fro
 import "@open-dpe-logement/web-components";
 import "./index.css";
 
+/**
+ * Racine des routes : frontière `<ViewTransition>` persistante autour des
+ * pages. React Router enveloppe ses navigations dans `startTransition` : React
+ * anime alors le changement de page (fondu enchaîné), sans option par lien.
+ */
+function Racine() {
+  return (
+    <ViewTransition>
+      <Outlet />
+    </ViewTransition>
+  );
+}
+
 const router = createBrowserRouter([
   {
-    path: "/",
-    Component: Home,
-  },
-  {
-    path: "/simulations",
-    Component: NouvelleSimulation,
-  },
-  {
-    // Route statique : prioritaire sur `/simulations/:numero`
-    path: "/simulations/import",
-    Component: ImportSimulation,
-  },
-  {
-    id: SIMULATION_ROUTE_ID,
-    path: "/simulations/:numero",
-    loader: simulationLoader,
-    shouldRevalidate: shouldRevalidateSimulation,
-    Component: Simulation,
-    HydrateFallback: SimulationFallback,
-    ErrorBoundary: SimulationError,
+    Component: Racine,
     children: [
       {
-        // Erreurs de calcul affichées dans la page, sous les onglets
-        ErrorBoundary: CalculError,
+        path: "/",
+        Component: Home,
+      },
+      {
+        path: "/simulations",
+        Component: NouvelleSimulation,
+        handle: { navbar: false },
+      },
+      {
+        // Route statique : prioritaire sur `/simulations/:numero`
+        path: "/simulations/import",
+        Component: ImportSimulation,
+      },
+      {
+        id: SIMULATION_ROUTE_ID,
+        path: "/simulations/:numero",
+        loader: simulationLoader,
+        shouldRevalidate: shouldRevalidateSimulation,
+        Component: Simulation,
+        HydrateFallback: SimulationFallback,
+        ErrorBoundary: SimulationError,
         children: [
-          { index: true, Component: SituationInitiale },
-          { path: "scenarios", Component: NouveauScenario },
-          { path: "scenarios/:scenario", Component: ScenarioPage },
-          { path: "scenarios/:scenario/gestes", Component: GestesScenario },
+          {
+            // Erreurs de calcul affichées dans la page, sous les onglets
+            ErrorBoundary: CalculError,
+            children: [
+              { index: true, Component: SituationInitiale },
+              { path: "scenarios", Component: NouveauScenario, handle: { navbar: false } },
+              { path: "scenarios/:scenario", Component: ScenarioPage },
+              { path: "scenarios/:scenario/gestes", Component: GestesScenario, handle: { navbar: false } },
+            ],
+          },
         ],
       },
+      {
+        path: "/ressources",
+        Component: Ressources,
+      },
+      {
+        path: "/mentions-legales",
+        Component: MentionsLegales,
+      },
+      {
+        path: "*",
+        Component: NotFound,
+      },
     ],
-  },
-  {
-    path: "/ressources",
-    Component: Ressources,
-  },
-  {
-    path: "/mentions-legales",
-    Component: MentionsLegales,
-  },
-  {
-    path: "*",
-    Component: NotFound,
   },
 ]);
 

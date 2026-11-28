@@ -55,11 +55,11 @@ export function Simulation() {
       <div className="flex items-center justify-between gap-2">
         <ScrollArea className="min-w-0">
           <nav className="flex w-max items-center gap-2 pb-3">
-            <NavLink to="." end className={onglet} viewTransition>
+            <NavLink to="." end className={onglet}>
               Situation initiale
             </NavLink>
             {simulation.scenarios.map((scenario) => (
-              <NavLink key={scenario.id} to={`scenarios/${scenario.id}`} className={onglet} viewTransition>
+              <NavLink key={scenario.id} to={`scenarios/${scenario.id}`} className={onglet}>
                 {scenario.nom}
               </NavLink>
             ))}
@@ -74,7 +74,6 @@ export function Simulation() {
           className={({ isActive }) =>
             cn(buttonVariants({ variant: isActive ? "default" : "outline", size: "icon-sm" }), "shrink-0 mb-3")
           }
-          viewTransition
         >
           <PlusIcon />
         </NavLink>

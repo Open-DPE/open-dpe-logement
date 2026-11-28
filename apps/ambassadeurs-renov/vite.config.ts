@@ -49,7 +49,12 @@ function apiMiddleware(
 		const route = path.join(apiDir, `${url.pathname.slice("/api/".length)}.ts`);
 
 		// Interdit toute sortie de `api/` par un chemin traversant (`/api/../…`).
-		if (!route.startsWith(apiDir + path.sep) || !fs.existsSync(route)) {
+		// Les modules préfixés `_` sont partagés, pas des routes (comme sur Vercel).
+		if (
+			!route.startsWith(apiDir + path.sep) ||
+			path.basename(route).startsWith("_") ||
+			!fs.existsSync(route)
+		) {
 			return next();
 		}
 

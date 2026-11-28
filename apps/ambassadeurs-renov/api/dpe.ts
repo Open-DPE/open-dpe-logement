@@ -6,6 +6,7 @@ import {
 	mapDPE,
 	serializeDiagnostic,
 } from "@open-dpe-logement/client";
+import { journaliseRejet } from "./_rejets";
 
 /**
  * Endpoint serverless (Vercel) : récupère un DPE auprès de l'observatoire
@@ -27,6 +28,9 @@ import {
  *
  * Le message des erreurs natives n'est jamais relayé : il peut contenir les
  * identifiants de l'API.
+ *
+ * Les rejets utiles au mapper (422 et 500 inattendue) sont journalisés : seul
+ * le numéro du DPE est conservé (`_rejets.ts`, `npm run rejets`).
  *
  * Cette fonction ne renvoie jamais de 429 : ce statut est réservé à la limite
  * de débit du pare-feu Vercel (WAF), configurée hors du code (voir README).
@@ -77,8 +81,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 		return;
 	}
 
+	// Étape atteinte : seule une erreur de conversion intéresse le mapper
+	let conversion = false;
+
 	try {
 		const dpe = await fetchDPE(numero, { client_id, client_secret });
+		conversion = true;
 		const body = serializeDiagnostic(mapDPE(dpe));
 		res.setHeader("Cache-Control", CACHE_SUCCES);
 		res.status(200).json(body);
@@ -92,6 +100,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 		// Donnée incompatible : cache court, pour qu'un correctif du mapper
 		// ou des schémas s'applique rapidement.
 		if (error instanceof AdemeValidationError) {
+			await journaliseRejet(numero);
 			res.setHeader("Cache-Control", CACHE_COURT);
 			res.status(422).json({
 				code: "ademe_validation_error",
@@ -101,6 +110,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 		}
 
 		if (error instanceof ValidationError) {
+			await journaliseRejet(numero);
 			res.setHeader("Cache-Control", CACHE_COURT);
 			res.status(422).json({ code: "validation_error", issues: error.issues });
 			return;
@@ -122,6 +132,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 		}
 
 		// Erreur native : son message peut contenir les identifiants.
+		if (conversion) await journaliseRejet(numero);
 		console.error("Erreur inattendue", error instanceof Error ? error.name : error);
 		res.status(500).json({ code: "unexpected_error" });
 	}

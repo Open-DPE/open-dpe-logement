@@ -104,7 +104,8 @@ export function MentionsLegales() {
             Pour retrouver un DPE, l'adresse saisie est envoyée au service de géocodage de l'IGN et à l'API de
             l'ADEME. Le numéro du DPE choisi est transmis à l'ADEME par le serveur de l'application. Comme tout
             hébergeur, Vercel enregistre des journaux techniques (dont l'adresse IP) pour assurer la sécurité du
-            service.
+            service. Les numéros des DPE que l'application ne parvient pas à traiter sont conservés, sans
+            autre information, pour améliorer l'outil.
           </p>
           <p>
             Pour toute question sur vos données, contactez l'éditeur. Vous pouvez aussi adresser une réclamation

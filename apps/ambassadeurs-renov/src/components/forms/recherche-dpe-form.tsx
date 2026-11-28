@@ -16,12 +16,18 @@ import { Spinner } from "@/components/ui/spinner";
 import { importeDiagnostic } from "@/handlers/importe-diagnostic";
 import { type Adresse } from "@/services/search-adresse";
 import { searchDPE, type DPE } from "@/services/search-dpe";
-import { ClasseClimat, ClasseEnergie } from "@/components/web-components";
+import { cn } from "@/lib/utils";
 import { AdresseAutocomplete } from "./adresse-autocomplete";
 
 interface Props {
 	/** Appelé avec l'identifiant de la simulation créée (ou existante). */
 	onSuccess: (identifiant: string) => void;
+	/**
+	 * Pleine hauteur : le formulaire occupe la hauteur de son parent, la liste
+	 * des DPE prend l'espace restant et défile seule. Sinon, liste de hauteur
+	 * limitée et pied collant (page qui défile, ex. l'accueil).
+	 */
+	plein?: boolean;
 }
 
 function formatDate(value: string): string {
@@ -30,7 +36,7 @@ function formatDate(value: string): string {
 	return date.toLocaleDateString("fr-FR");
 }
 
-export function RechercheDpeForm({ onSuccess }: Props) {
+export function RechercheDpeForm({ onSuccess, plein = false }: Props) {
 	const [adresse, setAdresse] = useState<Adresse | null>(null);
 
 	const [searchPending, setSearchPending] = useState(false);
@@ -98,8 +104,8 @@ export function RechercheDpeForm({ onSuccess }: Props) {
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
-			<form onSubmit={handleSubmit} className="flex flex-col gap-4">
+		<div className={cn("flex flex-col gap-4", plein && "min-h-0 flex-1")}>
+			<form onSubmit={handleSubmit} className={cn("flex flex-col gap-4", plein && "min-h-0 flex-1")}>
 				<Field>
 					<ButtonGroup>
 						<AdresseAutocomplete
@@ -130,11 +136,14 @@ export function RechercheDpeForm({ onSuccess }: Props) {
 				)}
 
 				{results && results.length > 0 && (
-					<Field>
+					<Field className={cn(plein && "min-h-0 flex-1")}>
 						{/* Liste à hauteur limitée, qui défile : le bouton Valider et
 						    l'aide restent visibles sous la liste */}
 						<RadioGroup
-							className="max-h-[40dvh] overflow-y-auto overscroll-contain pr-1"
+							className={cn(
+								"relative overflow-y-auto overscroll-contain pr-1",
+								plein ? "min-h-0 flex-1" : "max-h-[40dvh]",
+							)}
 							name="numero_dpe"
 							required
 							value={selectedNumero}
@@ -151,26 +160,17 @@ export function RechercheDpeForm({ onSuccess }: Props) {
 								>
 									<Field orientation="horizontal">
 										<FieldContent>
-											<FieldTitle>
+											<FieldTitle className="select-text">
 												{dpe.adresse_ban ?? dpe.adresse_complete_brut}
 											</FieldTitle>
-											<FieldDescription>
-												DPE n° {dpe.numero_dpe} <br />
-												Type de bâtiment : {dpe.type_batiment} <br />
-												Date d'établissement :{" "}
-												{formatDate(dpe.date_etablissement_dpe)}
+											{/* Texte sélectionnable (ex. copier le numéro) : le
+											    composant Label l'interdit par défaut */}
+											<FieldDescription className="select-text">
+												DPE n° {dpe.numero_dpe} du{" "}
+												{formatDate(dpe.date_etablissement_dpe)} <br />
+												Type de bâtiment : {dpe.type_batiment}
 											</FieldDescription>
 										</FieldContent>
-										{/* Étiquettes déclarées par le diagnostiqueur : elles peuvent
-										    différer du recalcul de l'application */}
-										<div
-											className="flex shrink-0 gap-1"
-											role="img"
-											aria-label={`Étiquette énergie ${dpe.etiquette_dpe ?? "inconnue"}, climat ${dpe.etiquette_ges ?? "inconnue"}`}
-										>
-											<ClasseEnergie value={dpe.etiquette_dpe} size={24} />
-											<ClasseClimat value={dpe.etiquette_ges} size={24} />
-										</div>
 										<RadioGroupItem
 											value={dpe.numero_dpe}
 											id={dpe.numero_dpe}
@@ -188,7 +188,12 @@ export function RechercheDpeForm({ onSuccess }: Props) {
 				{/* Pied du formulaire collé au-dessus de la barre de navigation : le
 				    bouton Valider et l'aide restent visibles pendant le défilement
 				    (marges négatives : pleine largeur de la carte) */}
-				<div className="sticky bottom-(--navbar-height) z-10 -mx-6 -mb-6 flex flex-col gap-3 rounded-b-xl border-t bg-card px-6 py-4">
+				<div
+					className={cn(
+						"z-10 -mx-6 -mb-6 flex flex-col gap-3 rounded-b-xl border-t bg-card px-6 py-4",
+						plein ? "mt-auto" : "sticky bottom-(--navbar-height)",
+					)}
+				>
 					{error && <FieldError>{error}</FieldError>}
 
 					{results && results.length > 0 && (

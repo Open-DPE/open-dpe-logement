@@ -9,6 +9,9 @@ const zodError = (path: string, message: string) =>
 
 // API de l'observatoire simulée : seules `fetchDPE` et `mapDPE` sont remplacées
 const client = vi.hoisted(() => ({ fetchDPE: vi.fn(), mapDPE: vi.fn() }));
+// Journal des rejets simulé : aucune base Redis pendant les tests
+const rejets = vi.hoisted(() => ({ journaliseRejet: vi.fn(async () => {}) }));
+vi.mock("../api/_rejets", () => rejets);
 
 vi.mock("@open-dpe-logement/client", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@open-dpe-logement/client")>()),
@@ -48,6 +51,7 @@ beforeEach(() => {
 	vi.stubEnv("ADEME_API_CLIENT_SECRET", "secret");
 	client.fetchDPE.mockReset();
 	client.mapDPE.mockReset();
+	rejets.journaliseRejet.mockClear();
 	vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -117,5 +121,40 @@ describe("/api/dpe", () => {
 		const res = await appel("2330E3002772M");
 		expect(res.statut).toBe(500);
 		expect(client.fetchDPE).not.toHaveBeenCalled();
+	});
+
+	describe("journal des rejets", () => {
+		it("journalise le numéro d'un DPE non conforme, incompatible ou en erreur de conversion", async () => {
+			client.fetchDPE.mockRejectedValue(new AdemeValidationError(zodError("enum_version_id", "v1")));
+			await appel("2330E3002772M");
+
+			client.fetchDPE.mockResolvedValue({});
+			client.mapDPE.mockImplementation(() => {
+				throw new ValidationError(zodError("batiment", "invalide"));
+			});
+			await appel("2330E3002772M");
+
+			client.mapDPE.mockImplementation(() => {
+				throw new TypeError("mapper");
+			});
+			await appel("2330E3002772M");
+
+			expect(rejets.journaliseRejet).toHaveBeenCalledTimes(3);
+			expect(rejets.journaliseRejet).toHaveBeenCalledWith("2330E3002772M");
+		});
+
+		it.each([
+			["succès", () => {
+				client.fetchDPE.mockResolvedValue({});
+				client.mapDPE.mockReturnValue({});
+			}],
+			["introuvable", () => client.fetchDPE.mockRejectedValue(new HttpError(404, "Not found"))],
+			["quota ADEME", () => client.fetchDPE.mockRejectedValue(new HttpError(429, "Too many"))],
+			["panne réseau avant conversion", () => client.fetchDPE.mockRejectedValue(new TypeError("fetch failed"))],
+		])("ne journalise pas : %s", async (_, preparer) => {
+			preparer();
+			await appel("2330E3002772M");
+			expect(rejets.journaliseRejet).not.toHaveBeenCalled();
+		});
 	});
 });

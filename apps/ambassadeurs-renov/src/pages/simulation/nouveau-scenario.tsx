@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { ScenarioForm } from "@/components/forms";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useSimulation } from "@/hooks/use-simulation";
 import { calcule } from "@/services/simulation";
 import { addScenario, createScenario, nomDisponible } from "@/models/simulation";
@@ -16,26 +17,28 @@ export function NouveauScenario() {
   const { identifiant } = simulation;
 
   return (
-    <>
-      <header>
-        <h2 className="font-medium">Nouveau scénario</h2>
-        <p className="text-sm">Sélectionnez les travaux à simuler sur ce logement.</p>
-      </header>
-
+    // overflow-visible : la barre d'actions du formulaire est collante
+    <Card className="overflow-visible">
+      <CardHeader>
+        <CardTitle>Nouveau scénario</CardTitle>
+        <CardDescription>Sélectionnez les travaux à simuler sur ce logement.</CardDescription>
+      </CardHeader>
+      <CardContent>
       <ScenarioForm
         engine={calcule(diagnostic)}
         // `key` : nom proposé recalculé après chaque création
         key={simulation.scenarios.length}
         defaultNom={nomDisponible(simulation, `Scénario ${simulation.scenarios.length + 1}`)}
         submitLabel="Créer"
-        onCancel={() => navigate(`/simulations/${identifiant}`, { viewTransition: true })}
+        onCancel={() => navigate(`/simulations/${identifiant}`)}
         onSubmit={({ nom, gestes }) => {
           const scenario = createScenario(nom, gestes);
           updateUser((user) => updateSimulation(user, identifiant, (s) => addScenario(s, scenario)));
           toast.success("Scénario créé.");
-          navigate(`/simulations/${identifiant}/scenarios/${scenario.id}`, { viewTransition: true });
+          navigate(`/simulations/${identifiant}/scenarios/${scenario.id}`);
         }}
       />
-    </>
+      </CardContent>
+    </Card>
   );
 }

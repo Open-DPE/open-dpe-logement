@@ -35,7 +35,7 @@ export function ImportSimulation() {
     if (!simulation) return;
     updateUser((current) => importSimulation(current, simulation));
     toast.success(existante ? "Scénarios ajoutés à la simulation existante." : "Simulation importée.");
-    navigate(`/simulations/${simulation.identifiant}`, { replace: true, viewTransition: true });
+    navigate(`/simulations/${simulation.identifiant}`, { replace: true });
   }
 
   return (
@@ -49,7 +49,7 @@ export function ImportSimulation() {
         <Card>
           <CardContent>
             <ImportSimulationForm
-              onSuccess={(value) => navigate(`/simulations/import#${value}`, { viewTransition: true })}
+              onSuccess={(value) => navigate(`/simulations/import#${value}`)}
             />
           </CardContent>
         </Card>

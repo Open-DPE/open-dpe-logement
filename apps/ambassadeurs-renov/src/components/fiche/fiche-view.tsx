@@ -1,44 +1,12 @@
 import type { Context } from "@open-dpe-logement/client";
-import type { ReactNode } from "react";
 import { HardHatIcon, HouseIcon, LightbulbIcon } from "lucide-react";
 import type { Fiche } from "@/content/fiches";
+import { Contenu, Encadre, Section } from "./blocs";
 
 interface Props {
   fiche: Fiche;
   /** Contexte de calcul du logement affiché, pour « Dans ce logement ». */
   engine?: Context;
-}
-
-function Section({ titre, children }: { titre: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{titre}</h3>
-      {children}
-    </section>
-  );
-}
-
-/** Encadré coloré avec icône : « Dans ce logement », « À retenir », « Sur le chantier ». */
-function Encadre({
-  titre,
-  icone,
-  className,
-  children,
-}: {
-  titre: string;
-  icone: ReactNode;
-  className: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className={`flex flex-col gap-2 rounded-xl border p-4 ${className}`}>
-      <h3 className="flex items-center gap-2 font-semibold">
-        {icone}
-        {titre}
-      </h3>
-      <div className="flex flex-col gap-2">{children}</div>
-    </section>
-  );
 }
 
 /**
@@ -49,7 +17,7 @@ export function FicheView({ fiche, engine }: Props) {
   const { essentiel, schema, contexte: Contexte, aRetenir, chantier, sources } = fiche;
 
   return (
-    <article className="flex flex-col gap-6 text-sm leading-relaxed [&_p]:m-0">
+    <Contenu>
       <Section titre="L'essentiel">
         <div className="flex flex-col gap-2">{essentiel}</div>
       </Section>
@@ -108,6 +76,6 @@ export function FicheView({ fiche, engine }: Props) {
           ))}
         </ul>
       </footer>
-    </article>
+    </Contenu>
   );
 }

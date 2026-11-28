@@ -11,8 +11,8 @@ Monorepo communautaire pour la transparence, la fiabilité et la compréhension 
 ## Support
 
 - ✅ Logement existant - Maison individuelle
-- ✅ Logement existant - Immeuble collectif
 - ✅ Logement existant - Appartement
+- ⏳ Logement existant - Immeuble collectif
 - ⏳ Logement existant - Appartement depuis les données d'un immeuble collectif  
 - ❌ Logement neuf
 - ❌ Tertiaire
@@ -69,3 +69,10 @@ Ce monorepo est également un **espace d'échange collaboratif** pour les exploi
 ## Licence
 
 Voir [`LICENSE`](./LICENSE)
+
+## @next
+
+- [ ] Améliorer `ademe-mapper` pour augmenter le taux de couverture des DPE/Audit existants
+- [ ] Valider le modèle de calcul pour les immeubles collectifs
+- [ ] Publier une page de démonstration
+- [ ] Publier une page de documentation

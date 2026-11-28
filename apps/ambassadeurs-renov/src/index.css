@@ -252,3 +252,26 @@ strong {
 		font-weight: 600;
 	}
 }
+
+/* Transitions de page (<ViewTransition>) : désactivées si l'utilisateur limite les animations */
+@media (prefers-reduced-motion: reduce) {
+	::view-transition-group(*),
+	::view-transition-old(*),
+	::view-transition-new(*) {
+		animation: none !important;
+	}
+}
+
+/* Bandeau des partenaires : défilement continu d'une liste dupliquée (-50 % = une occurrence) */
+@theme {
+	--animate-defilement: defilement 30s linear infinite;
+
+	@keyframes defilement {
+		from {
+			transform: translateX(0);
+		}
+		to {
+			transform: translateX(-50%);
+		}
+	}
+}

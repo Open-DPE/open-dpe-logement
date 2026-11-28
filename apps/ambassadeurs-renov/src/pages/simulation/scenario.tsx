@@ -72,7 +72,7 @@ export function ScenarioPage() {
               }}
             />
             <Button variant="outline" size="icon-sm" asChild>
-              <NavLink to="gestes" aria-label="Modifier les gestes du scénario" title="Gestes" viewTransition>
+              <NavLink to="gestes" aria-label="Modifier les gestes du scénario" title="Gestes">
                 <SlidersHorizontalIcon />
               </NavLink>
             </Button>

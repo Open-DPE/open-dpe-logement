@@ -63,8 +63,9 @@ export function ScenarioForm({ defaultNom, defaultGestes = [], submitLabel, onSu
         }}
       />
 
-      {/* Actions toujours visibles : collées au-dessus de la barre de navigation */}
-      <div className="sticky bottom-(--navbar-height) z-10 -mx-4 px-4 py-3 bg-background/95 backdrop-blur border-t">
+      {/* Actions toujours visibles, collées en bas de l'écran (au-dessus de la
+          navigation si elle est affichée), sur toute la largeur de la carte */}
+      <div className="sticky bottom-(--navbar-height) z-10 -mx-6 -mb-6 rounded-b-xl px-6 py-3 bg-card/95 backdrop-blur border-t">
         {gestesError && <FieldError className="mb-2">{gestesError}</FieldError>}
         <div className="flex items-center gap-2">
           <span className="grow text-sm text-muted-foreground">
